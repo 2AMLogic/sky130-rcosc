@@ -287,12 +287,12 @@ are reported as such and are not a claim.
 | R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the code; adjacent-code step at most 0.5 % of `f_nom` at every code | at most 0.25 % per code | G_cal | README; ST trims at 0.3 % per code typical [R25] | proposed |
 | R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz (−25 % / +29 % of `f_nom`) | at least 10 unused codes at each end on every corner (engineering choice) | G_cal | Derived, Section 2.3 | proposed |
 | R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
-| R6 | Post-trim drift, code held | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % at every temperature and supply point | at most 1.2 % | G_vt | README; [R25] −2 % / +1.5 %, [R28] −0.8 % / +1.3 %; Section 5 | proposed |
+| R6 | Post-trim drift, code held | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % at every temperature and supply point | at most 1.2 % | G_vt | README; [R25] −2 % / +1.5 %, [R28] −2.1 % / +1.6 % with its internal resistor (−0.8 % / +1.3 % assumes an ideal external resistor); Section 5 | proposed |
 | R7 | Startup time | at most 2.0 µs from `EN` rising to the end of the first steady-state cycle (Section 7.2) | at most 0.8 µs | G_vt | README; [R25] 0.8 µs typ, [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
 | R8 | Output duty cycle | 48–52 %, high time over period at 50 % `VDD`, 20 fF load | 49–51 % | G_vt | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
 | R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW is 13.5 µW/MHz against 2.8–3.75 µW/MHz published [R21], [R22] | proposed |
 | R10 | Standby supply current | at most 200 nA with `EN` = 0 at the reference point | at most 50 nA | G_ref | README; engineering choice | proposed |
-| R11 | RMS period jitter | at most 0.1 % of `T` (62.5 ps), the RMS deviation of at least 256 steady-state periods about their mean, `trnoise` | at most 0.04 % (25 ps) | G_ref; worst grid point recorded | Engineering choice; published 63–390 ppm [R12], [R16], [R9], [R24]; Section 7.4 | proposed |
+| R11 | RMS period jitter | at most 0.1 % of `T` (62.5 ps), the RMS deviation of at least 256 steady-state periods about their mean, from the device-noise stimulus of Section 7.4 | at most 0.04 % (25 ps) | G_ref; worst grid point recorded | Engineering choice; published 63–390 ppm [R12], [R16], [R9], [R24]; Section 7.4 | proposed |
 | R12 | Area | at most 0.025 mm² (25 000 µm²), composed bounding box of the DRC-clean, LVS-matched layout | at most 0.015 mm² | layout | README; published 0.007–0.048 mm², Section 3.1 | proposed |
 | R13 | Area-Eff | `klt economy`: `bbox_tightness` = 1.0; dead margin at most 10 µm on any edge; largest empty region at most 20 % of the bounding box | additionally utilization at least 0.30, once an economy-review verdict supports a floor | layout | Fleet AREA-EFF convention; `klt economy --area-eff-*` (klayout-tools issue 1086); limits are an engineering choice | proposed |
 
@@ -330,13 +330,22 @@ to be replaced by measured attribution; none is a result.
 | **Sum** | **2.30 %** of 2.5 % | **1.20 %** of 1.2 % | 0.20 % unallocated at target |
 
 The comparator delay sits inside the temperature line. With `T = A + B`, where
-`A` is the RC term and `B = 2·t_comp`, and with delay share `d = B / T`,
+`A` is the RC term and `B = 2·t_comp`, and with delay share `d = B / T_core`,
 
 ```
 df/f  =  -(1 - d) · dA/A  -  d · dB/B
 ```
 
-so a delay share `d` whose delay changes by a factor `k` over the range contributes
+where the share is taken at the oscillator core, not at `CLK_OUT`: `T_core`
+is the period of the core's own charge-discharge cycle and `B` is the sum of the
+comparator propagation delays of every comparator event in one core period
+(both polarities counted separately when their delays differ; `2·t_comp` only
+when they are equal). A 32 MHz core divided by two to 16 MHz with two 1 ns
+comparator delays has `d = 2 ns / 31.25 ns = 6.4 %`; dividing by the 62.5 ns output
+period would report 3.2 %. The harness record states `T_core` and the divide
+ratio next to `d`.
+
+So a delay share `d` whose delay changes by a factor `k` over the range contributes
 `d · (k - 1)` of drift. A share of 2 % with a twofold change already costs 2 %,
 more than the temperature line allows. The design must keep the share small,
 cancel it, or both; Section 6.3 requires the evidence to show which.
@@ -347,9 +356,17 @@ cancel it, or both; Section 6.3 requires the evidence to show which.
 
 A process corner `p = (mos, r, c)` takes `mos` from {tt, ss, ff, sf, fs} and `r`
 and `c` each from {min, nom, max}. The installed library names the passive
-skews `ll` (r min, c min), `lh`, `hl` and `hh`, and ships them combined with
-every MOS corner: 20 sections such as `tt_ll` and `ff_hh`, plus the five
-nominal-passive sections `tt`, `ss`, `ff`, `sf`, `fs`. The four mixed passive
+skews `ll` (r min, c min), `lh`, `hl` and `hh`, and ships them in two forms. For typical MOS the passive
+skew is the bare section: `ll`, `lh`, `hl` and `hh` (there is no `tt_ll` or
+`tt_hh`; ngspice exits 1 with "section definition ... not found"). For the
+four other MOS corners the library ships combined sections such as `ss_ll`,
+`sf_hh` and `ff_hh`. The five nominal-passive sections are `tt`, `ss`, `ff`,
+`sf` and `fs`. A corner in this spec is a logical name `(mos, r, c)`; the
+library selector that realises it is the `.lib` section name, and the two are
+recorded separately in every calibration record (Section 6.4). The logical
+corner (tt, r min, c min) is the selector `ll`; (ss, r min, c min) is `ss_ll`.
+Each selector used in a record is checked against the installed library's
+section list before any run, so a missing section fails fast. The four mixed passive
 corners with one axis at nominal (for example r min, c nom) have no named
 section. They exist only as the separate parameter files the named sections
 are built from: `continuous/parameters_fet_<mos>.spice`,
@@ -369,7 +386,8 @@ composing them is one of the gaps listed in Section 11.
 Five temperatures rather than three is an engineering choice: the resistor
 drift is quadratic (Section 2.4) and a compensated design can put an interior
 extremum between the endpoints. A claim on a subset of G_vt is not a claim on
-the row. `tt_ll`, `tt`, `tt_hh`, `ss` and `ff` make a smoke set only. The
+the row. The selectors `ll`, `tt`, `hh`, `ss` and `ff` (logical corners tt/min/min,
+tt/nom/nom, tt/max/max, ss/nom/nom, ff/nom/nom) make a smoke set only. The
 README's "all 45 PVT corners" (five MOS corners at three temperatures and three
 supplies) is the MOS-only grid; G_vt replaces it for every row.
 
@@ -384,16 +402,19 @@ they must show; the gaps between the two are listed in Section 11.
    monotone (a flat or reversed adjacent step is a violation) and the largest
    adjacent-code step (R3).
 2. **One-point trim.** `code_opt(p)` is the code whose measured frequency is
-   closest to `f_nom`, ties taken at the lower code. R5 and R4 pass when the
-   residual is at most 0.5 % and `0 < code_opt < 2^N - 1`. An end code is a
+   closest to `f_nom`, ties taken at the lower code. R5 passes when the residual is at most 0.5 %. R4 passes when `0 < code_opt < 2^N - 1`
+   on every process corner and, in addition, the reference sweep (G_ref, tt
+   with nominal passives) has minimum frequency at most 12.0 MHz and maximum
+   frequency at least 20.64 MHz. Interior code alone does not grade the span: a
+   sweep covering only 15.36–16.63 MHz has an interior `code_opt` and misses
+   both endpoints. An end code is a
    trim clip (`TRIM_CLIP`, the harness's `clipped` flag) and fails whether the
    target fell outside the range or merely landed nearest the end.
 3. **Code held, sweep.** With `code_opt(p)` fixed, measure `f` at every G_vt
    point of that corner. A point measured at any other code is refused, so a
    re-trimmed sweep cannot be reported as a held-code one. R6 and R8 pass when
    every point is inside its bound. Each point records `f`, its signed error,
-   duty cycle, active current, and the comparator delay `t_comp` with its delay
-   share, measured on the same netlist at that point by the harness's
+   duty cycle, active current, and the comparator delay `t_comp` (each polarity) with its core-period delay share `d` (Section 5), measured on the same netlist at that point by the harness's
    companion probe. The delay term is part of the sweep; it is never assumed
    away.
 4. **Startup.** At every G_vt point, with `code_opt(p)` held, run the startup
@@ -405,7 +426,8 @@ reporting a re-trimmed sweep as a held-code sweep.
 
 ### 6.4 Record fields
 
-Each calibration record carries: process corner and library sections; PDK
+Each calibration record carries: logical process corner and library
+selectors; the reference sweep's minimum and maximum frequency (R4); PDK
 revision, simulator version, netlist hash and solver settings; the sweep's
 largest step and monotonicity; `code_opt`, its residual and the unused codes at
 each end; per G_vt point the values of step 3; and the netlist basis
@@ -422,8 +444,12 @@ The definitions are those of `sim/harness/waveform.py`:
   from one rising crossing to the next; only crossings at or after the `EN`
   rising edge count.
 - **Steady state** is the longest suffix of complete periods in which every
-  period lies within ±5 % of that suffix's own mean, holding at least 10
-  periods and reaching the end of the trace.
+  period's frequency (its reciprocal) lies within ±5 % of the suffix's mean
+  frequency, taken as the reciprocal of the suffix's mean period, holding at
+  least 10 periods and reaching the end of the trace. The band is on
+  frequency, as in `waveform.py` and the harness README, not on period: a
+  period of 59.45 ns against a 62.5 ns mean is 5.1 % fast in frequency and
+  outside the band, though only 4.9 % short in period.
 - **Frequency** is the reciprocal of the mean steady-state period. **Duty
   cycle** is total high time over total time of the steady-state periods.
 
@@ -438,8 +464,8 @@ maximum step must change the mean period by less than 0.05 %.
 ### 7.2 Startup time
 
 From the `EN` rising edge to the end of the first steady-state cycle, since a
-cycle is known to be in band only once it completes. The band is the corner's
-own steady-state mean, so R7 measures startup and does not double-count R6.
+cycle is known to be in band only once it completes. The band is the ±5 % frequency band of Section 7.1 about the corner's own
+steady-state mean frequency, so R7 measures startup and does not double-count R6.
 The bench drives `EN` with a 10 ns linear ramp from 0 to `VDD`, with `VDD` and
 `TRIM` already stable, and starts from the true DC operating point with no
 imposed initial condition on the timing capacitor: a design that needs one to
@@ -460,12 +486,20 @@ bound.
 
 ### 7.4 RMS period jitter
 
-Transient noise analysis (`trnoise`) on the noise-enabled device models at the
-reference point. The figure is the RMS deviation of the steady-state periods
+Transient noise analysis at the reference point. The pinned combined PDK
+carries no `TRNOISE` sources, and in ngspice `TRNOISE` is a source waveform
+with a stated amplitude and sampling interval, so the stimulus must be derived,
+not chosen by the bench author. The record therefore states, from a device-noise
+basis (the thermal and flicker noise the models give the comparator input pair,
+bias devices and resistors at the reference point): each injection point; each
+source's spectral density and bandwidth; and its `TRNOISE` amplitude, sampling
+interval and corner frequency. A verification run before grading injects the same
+sources into a linear test load, and its measured spectral density must agree
+with the stated density within 20 % over the stated bandwidth; a netlist whose
+injected noise is unverified is not graded against R11. The figure is the RMS deviation of the steady-state periods
 about their mean, over at least 256 steady-state periods (a 20 µs trace at
 16 MHz). Cycle-to-cycle jitter, the RMS of consecutive period differences, is
-recorded alongside without a bound. Two checks ride with the figure, and the
-record states the `trnoise` parameters. A noise-free run on the same netlist
+recorded alongside without a bound. Two checks ride with the figure, and the record states the injection parameters above. A noise-free run on the same netlist
 and settings must show a period spread below one tenth of the reported figure.
 Halving the maximum step must move it by less than 10 %. Deterministic period
 spread is not jitter [R33].
@@ -482,11 +516,11 @@ controls below are those detectors applied to the real netlist.
 
 | Control | Injection | Required outcome |
 |---|---|---|
-| NC-1 trim-range clipping at the RC extremes | Allow only the codes whose frequency at `tt` lies within ±10 % of `f_nom` | `TRIM_CLIP` on the `ll` and `hh` corners of `tt`; `tt` with nominal passives still calibrates |
+| NC-1 trim-range clipping at the RC extremes | Keep the full `2^N`-code domain and all `2^N` measurements, and compress the hardware step instead: scale the trim weights so the `2^N` codes at `tt` span only ±10 % of `f_nom`, still strictly monotone. `TrimSweep` then receives a full-length sweep and `calibrate` must choose an end code wherever the target lies outside the compressed span | `TRIM_CLIP` on the `ll` and `hh` corners of `tt`; `tt` with nominal passives still calibrates |
 | NC-2 startup deadlock | Disable the start-up circuit, or bias the timing capacitor to the comparator threshold before `EN` | `NON-START`; the unmodified design then passes R7 on the same bench |
 | NC-3 duty-cycle asymmetry | Add delay to one output edge, or bypass a divide-by-2 stage if the raw core is asymmetric | duty cycle outside 48–52 % and reported as a failure |
-| NC-4 code-hold self-test | Re-trim at every G_vt point and feed the sweep to the evaluator | refused as measured at another code; the re-trimmed frequencies differ from the held-code sweep somewhere |
-| NC-5 jitter noise floor | `trnoise` disabled | period spread below one tenth of the reported jitter |
+| NC-4 code-hold self-test | Take the held-code sweep and set the code at one chosen G_vt point to `code_opt + 1` (a deterministic mismatch, never the saved code), measure it there, and feed the sweep to the evaluator; re-trimming everywhere is not used, since it can return the saved code at every point | refused as measured at another code; the mismatched point's frequency differs from the held-code value there |
+| NC-5 jitter noise floor | noise injection disabled | period spread below one tenth of the reported jitter |
 
 NC-1 to NC-3 are the three the issue requires. NC-4 and NC-5 are part of the
 protocol and jitter definitions.

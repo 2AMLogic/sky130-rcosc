@@ -54,7 +54,7 @@ of the block, all thirteen rows at `Status: proposed`:
    (R12), with the README's stretch values.
 3. **New rows**: trim coverage without clipping (R4), one-point calibration
    within ±0.5 % at 25 °C and 1.80 V (R5), RMS period jitter of at most 0.1 %
-   of the period by `trnoise` (R11), and an `Area-Eff` row checked by
+   of the period by device-noise transient injection (R11), and an `Area-Eff` row checked by
    `klt economy` (R13).
 4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
    then that code held across −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V.
@@ -62,7 +62,8 @@ of the block, all thirteen rows at `Status: proposed`:
 5. **Joint corner matrix.** Five MOS corners crossed with resistor and
    capacitor corners at min, nominal and max: 45 process corners, 675
    temperature and supply points. Every point carries the comparator delay
-   and its share of the period, because `T = 2·R·C·ln(...) + 2·t_comp`.
+   and its share of the oscillator core period (the core's own cycle, before any
+   divider; Section 5 of the spec), because `T = 2·R·C·ln(...) + 2·t_comp`.
 6. **Negative controls**: trim-range clipping at the RC extremes, startup
    deadlock, duty-cycle asymmetry, plus a code-hold self-test and a jitter
    noise floor.
