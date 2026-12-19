@@ -1,0 +1,141 @@
+# DR-0001: Adopt the SKY130 trimmed 16 MHz RC relaxation oscillator target specification
+
+- **Status**: proposed
+- **Date**: 2026-12-19
+- **Decided by**: Builder agent, issue #1. Proposed for the two-key review
+  that `CLAUDE.md` defines (an EE review and a market review by two distinct
+  reviewers who authored neither this PR nor the design, then the operator).
+  Neither this record nor its author ratifies anything.
+
+## Context
+
+This repository opened with a DRAFT target-specification table in its top-level
+`README.md` and nothing under `spec/`: no decision record, no measurement
+definitions, no calibration protocol, no corner matrix. Design work cannot lock
+to bounds that do not say how they are measured or what they rest on. Issue #1
+asks for the evidence-backed target specification and the founding decision
+record that fixes that, filed at `Status: proposed`.
+
+Three readings changed what the specification has to say:
+
+- **The timing passives' corner spread is wider than a nominal design
+  tolerates.** At the fleet's PDK pin the xhrpoly sheet moves −14.77 % /
+  +13.85 % and the MIM area −11.0 % / +11.5 % between corner files. Crossed,
+  they require a trim pull of −24.5 % / +28.4 % (spec Section 2.3).
+- **An xhrpoly-timed oscillator drifts −5.79 % / +2.78 % over −40..125 °C**
+  from the resistor's own temperature coefficients (spec Section 2.4). That is
+  2.3× the ±2.5 % post-trim target at the hot end, before any comparator delay.
+- **Two simulator-model findings limit future evidence**: ngspice-47.1 does
+  not apply the uhrpoly body's temperature coefficient, and the process Monte
+  Carlo of the timing devices is absent in the installed models (spec
+  Section 2.5).
+
+The sibling `gf180-rcosc` wrote its founding record from recollection and had
+to supersede four of its rows the same day once the sources were read
+(`2AMLogic/gf180-rcosc`, records 0002 and 0003). Every PDK, paper and datasheet
+number cited here was therefore read from a source on 2026-12-19; the
+assumptions that remain are marked as such.
+
+No schematic exists. Nothing in the specification or this record is a
+simulated or measured result about a circuit.
+
+## Decision
+
+Propose [`spec/target-spec.md`](../target-spec.md) as the target specification
+of the block, all thirteen rows at `Status: proposed`:
+
+1. **Interface.** `VDD` 1.8 V ± 10 %, `VSS`, active-high `EN` with power-down,
+   a static `TRIM[N-1:0]` calibration word, and `CLK_OUT` on 20 fF, over
+   −40..125 °C.
+2. **Bounds carried from the README draft table unchanged**: 16.0 MHz nominal
+   (R2), trim step at most 0.5 % per code (R3), post-trim drift within ±2.5 %
+   with the code held (R6), startup at most 2.0 µs (R7), duty cycle 48–52 %
+   (R8), 120 µA active and 200 nA standby (R9, R10), area at most 0.025 mm²
+   (R12), with the README's stretch values.
+3. **New rows**: trim coverage without clipping (R4), one-point calibration
+   within ±0.5 % at 25 °C and 1.80 V (R5), RMS period jitter of at most 0.1 %
+   of the period by `trnoise` (R11), and an `Area-Eff` row checked by
+   `klt economy` (R13).
+4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
+   then that code held across −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V.
+   Re-trimming at a sweep point is a different claim and is not allowed.
+5. **Joint corner matrix.** Five MOS corners crossed with resistor and
+   capacitor corners at min, nominal and max: 45 process corners, 675
+   temperature and supply points. Every point carries the comparator delay
+   and its share of the period, because `T = 2·R·C·ln(...) + 2·t_comp`.
+6. **Negative controls**: trim-range clipping at the RC extremes, startup
+   deadlock, duty-cycle asymmetry, plus a code-hold self-test and a jitter
+   noise floor.
+7. **Measurement definitions**, including a solver-convergence requirement on
+   every frequency-graded record.
+
+This record does not decide the topology, the compensation, chopping or delay
+technique, the trim word length beyond the minimum the step and coverage rows
+imply, or the resistor flavor.
+
+**Ratification.** Each row of the specification carries `Status: proposed`. The
+ratifying PR sets `RATIFIED` on the rows it ratifies, or on all of them, before
+any review is requested, per `CLAUDE.md`. A change to a spec row or bound
+needs the EE review and the market review.
+
+## Alternatives considered
+
+- **Ratify the specification in this PR** — rejected. `CLAUDE.md` makes
+  ratification a separate act by distinct reviewers and the operator.
+- **Keep the target table only in the top-level README**, as `sky130-comparator`
+  and `sky130-bandgap` do — rejected. Issue #1 names `spec/target-spec.md`, and
+  the protocol, matrix and definitions do not fit a README summary table. The
+  README keeps its draft table as the fixed-location summary.
+- **Carry `gf180-rcosc`'s bounds across** — rejected. Its trim range, accuracy
+  and current rows rest on gf180mcu device data that does not transfer.
+- **Write bounds from recollection and flag them**, the pattern
+  `gf180-rcosc`'s record 0002 used — rejected where a source could be read.
+  The remaining assumptions are the budget lines of spec Section 5 and the
+  limits of R13, each marked.
+- **Three temperatures per sweep**, the harness default of −40, 27, 125 °C —
+  rejected. The trim point is 25 °C, the resistor drift is quadratic, and a
+  compensated design can hold an interior extremum.
+- **Fix the trim word at 8 bits now** — rejected. The word length follows from
+  the step and coverage rows: at least 7 bits at the target tier, 8 at the
+  stretch tier.
+- **Relax the ±2.5 % drift bound to fit the uncompensated resistor drift** —
+  rejected. No result exists to fit, and `CLAUDE.md` forbids relaxing a bound
+  to make one pass. The need for compensation is the finding; the bound stands.
+- **Bind a utilization floor in the `Area-Eff` row now** — rejected. The fleet
+  convention sets no floor for an analog, isolation-heavy block without the
+  block's own evidence.
+
+## Spec lines affected
+
+Every row R1–R13 of `spec/target-spec.md` is new; this is the founding record.
+Against the README draft table: supply is R1; nominal frequency R2; post-trim
+accuracy R6; trim resolution R3; startup time R7; duty cycle R8; active and
+standby current R9 and R10; area R12. R4, R5, R11 and R13 have no README row.
+No README bound is changed. `spec/README.md`, which said the directory was
+empty until issue #1 closed, now indexes this record and states the proposed
+status. The top-level README is untouched: its draft table stays the
+fixed-location summary until ratification.
+
+## Consequences
+
+- **Design work has a target but not a free one.** Meeting R6 requires
+  first-order temperature compensation, and the arithmetic of spec Section 5
+  shows that a comparator-delay share of even 2 % with a twofold change over
+  the range spends more than the temperature line allows. A later record
+  chooses the technique.
+- **The harness needs three things it does not have**: composition of the
+  passive corners that have no named library section, a companion probe for
+  comparator delay, and the convergence check of spec Section 7.1 on every
+  frequency record.
+- **The full claim is large.** 45 calibration points, 675 swept points each
+  with a startup run, and the noise runs belong on the batch fleet, not on a
+  shared worker.
+- **The two simulator findings must be raised** against the model or the
+  simulator before any design that relies on uhrpoly's temperature
+  coefficient, or any Monte Carlo campaign, is attempted.
+- **A schematic-stage pass is not a claim.** The bounds apply to the extracted
+  netlist; `gf180-rcosc` reads 27–32 % slower extracted than schematic.
+- **Deferred, deliberately**: the Monte Carlo evidence plan, a hot-temperature
+  standby bound, a shutdown-time bound, and live `TRIM` behaviour.
+- **Until ratification**, any change to a bound is a push to this PR, and a
+  push restarts the reviews that apply.
