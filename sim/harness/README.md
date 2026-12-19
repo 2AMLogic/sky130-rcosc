@@ -34,6 +34,22 @@ paragraph (what a block is expected to add, and how). Read those before
 editing — they say which changes belong in *this* package versus which
 belong in a block-specific replacement or subclass.
 
+## Block-specific modules (added by this repository)
+
+These are sky130-rcosc's own layers on the core; each docstring opens with a
+`BLOCK-SPECIFIC` paragraph instead of `GENERIC CORE`, and none of them is
+part of the scaffold:
+
+| Module | Block-specific content |
+|---|---|
+| `targets.py` | The draft target numbers every extractor defaults to. |
+| `waveform.py` | CLK_OUT period / frequency / duty-cycle / startup / jitter extraction from a sampled trace. |
+| `trim.py` | The 1-point digital trim calibration: strict-monotonicity check, bracketed search, trim-clip flag. |
+| `vtsweep.py` | Voltage/temperature sweep evaluation at the single nominal trim code. |
+| `oscmodel.py` | The synthetic behavioural oscillator the hermetic tests in `sim/tests/` run against. |
+
+See `../README.md` for what each extracts and how to run the tests.
+
 ## Extension points — what a block layers on top
 
 This core deliberately does not know:
