@@ -288,11 +288,11 @@ are reported as such and are not a claim.
 | R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz (−25 % / +29 % of `f_nom`) | at least 10 unused codes at each end on every corner (engineering choice) | G_cal | Derived, Section 2.3 | proposed |
 | R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
 | R6 | Post-trim drift, code held | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % at every temperature and supply point | at most 1.2 % | G_vt | README; [R25] −2 % / +1.5 %, [R28] −0.8 % / +1.3 %; Section 5 | proposed |
-| R7 | Startup time | at most 2.0 µs from `EN` rising to a settled window (Section 7.3) | at most 0.8 µs | G_vt | README; [R25] 0.8 µs typ, [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
+| R7 | Startup time | at most 2.0 µs from `EN` rising to the end of the first steady-state cycle (Section 7.2) | at most 0.8 µs | G_vt | README; [R25] 0.8 µs typ, [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
 | R8 | Output duty cycle | 48–52 %, high time over period at 50 % `VDD`, 20 fF load | 49–51 % | G_vt | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
 | R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW is 13.5 µW/MHz against 2.8–3.75 µW/MHz published [R21], [R22] | proposed |
 | R10 | Standby supply current | at most 200 nA with `EN` = 0 at the reference point | at most 50 nA | G_ref | README; engineering choice | proposed |
-| R11 | RMS period jitter | at most 0.1 % of `T` (62.5 ps), one sigma over at least 256 periods, `trnoise` | at most 0.04 % (25 ps) | G_ref; worst grid point recorded | Engineering choice; published 63–390 ppm [R12], [R16], [R9], [R24]; Section 7.5 | proposed |
+| R11 | RMS period jitter | at most 0.1 % of `T` (62.5 ps), the RMS deviation of at least 256 steady-state periods about their mean, `trnoise` | at most 0.04 % (25 ps) | G_ref; worst grid point recorded | Engineering choice; published 63–390 ppm [R12], [R16], [R9], [R24]; Section 7.4 | proposed |
 | R12 | Area | at most 0.025 mm² (25 000 µm²), composed bounding box of the DRC-clean, LVS-matched layout | at most 0.015 mm² | layout | README; published 0.007–0.048 mm², Section 3.1 | proposed |
 | R13 | Area-Eff | `klt economy`: `bbox_tightness` = 1.0; dead margin at most 10 µm on any edge; largest empty region at most 20 % of the bounding box | additionally utilization at least 0.30, once an economy-review verdict supports a floor | layout | Fleet AREA-EFF convention; `klt economy --area-eff-*` (klayout-tools issue 1086); limits are an engineering choice | proposed |
 
@@ -351,10 +351,12 @@ skews `ll` (r min, c min), `lh`, `hl` and `hh`, and ships them combined with
 every MOS corner: 20 sections such as `tt_ll` and `ff_hh`, plus the five
 nominal-passive sections `tt`, `ss`, `ff`, `sf`, `fs`. The four mixed passive
 corners with one axis at nominal (for example r min, c nom) have no named
-section. The harness composes them from the separate parameter files
-`parameters_fet_<mos>.spice`, `parameters_res_<r>.spice` and
-`parameters_cap_<c>.spice`, which is the extension point `sim/harness/corners.py`
-documents.
+section. They exist only as the separate parameter files the named sections
+are built from: `continuous/parameters_fet_<mos>.spice`,
+`continuous/parameters_res_<r>.spice` and
+`continuous/parameters_cap_<c>.spice`. The harness core emits one `.lib` line
+per corner section and cannot include a parameter file on its own, so
+composing them is one of the gaps listed in Section 11.
 
 ### 6.2 Grids
 
@@ -373,23 +375,29 @@ supplies) is the MOS-only grid; G_vt replaces it for every row.
 
 ### 6.3 Protocol
 
-1. **Code sweep.** At 25 °C and 1.80 V, measure `f(code)` on every process
-   corner. On at least `tt_ll`, `tt`, `tt_hh`, `ss_ll` and `ff_hh` sweep all
-   `2^N` codes; elsewhere a search that finds the minimum is enough. Record the
-   largest adjacent-code step and whether the sweep is monotone (R3).
-2. **One-point trim.** `code_opt(p)` is the code minimising
-   `abs(f(code) / f_nom - 1)`, ties taken at the lower code. R5 and R4 pass
-   when the residual is at most 0.5 % and `0 < code_opt < 2^N - 1`. A minimum
-   at an end code, or no code within 0.5 %, is recorded as `TRIM_CLIP` and
-   fails.
+The mechanics are on `main` as `sim/harness/trim.py`, `vtsweep.py` and
+`waveform.py`, with the draft numbers in `targets.py`. This section states what
+they must show; the gaps between the two are listed in Section 11.
+
+1. **Code sweep.** At 25 °C and 1.80 V, measure `f(code)` at every one of the
+   `2^N` codes on every process corner. Record whether `f(code)` is strictly
+   monotone (a flat or reversed adjacent step is a violation) and the largest
+   adjacent-code step (R3).
+2. **One-point trim.** `code_opt(p)` is the code whose measured frequency is
+   closest to `f_nom`, ties taken at the lower code. R5 and R4 pass when the
+   residual is at most 0.5 % and `0 < code_opt < 2^N - 1`. An end code is a
+   trim clip, recorded as `TRIM_CLIP`, and fails whether the target fell
+   outside the range or merely landed nearest the end.
 3. **Code held, sweep.** With `code_opt(p)` fixed, measure `f` at every G_vt
-   point of that corner. R6 and R8 pass when every point is inside its bound.
-   Each point records `f`, its error, duty cycle, active current, and the
-   comparator delay `t_comp` with its delay share, measured on the same netlist
-   at that point by the harness's companion probe. The delay term is part of
-   the sweep; it is never assumed away.
+   point of that corner. A point measured at any other code is refused, so a
+   re-trimmed sweep cannot be reported as a held-code one. R6 and R8 pass when
+   every point is inside its bound. Each point records `f`, its signed error,
+   duty cycle, active current, and the comparator delay `t_comp` with its delay
+   share, measured on the same netlist at that point by the harness's
+   companion probe. The delay term is part of the sweep; it is never assumed
+   away.
 4. **Startup.** At every G_vt point, with `code_opt(p)` held, run the startup
-   bench of Section 7.3 (R7).
+   bench of Section 7.2 (R7).
 
 Not allowed under any row: re-optimising the code at a temperature or supply
 point (a different, laxer claim); trimming at a temperature other than 25 °C;
@@ -405,48 +413,60 @@ each end; per G_vt point the values of step 3; and the netlist basis
 
 ## 7. Measurement definitions
 
-### 7.1 Frequency and solver convergence
+### 7.1 Waveform extraction and solver convergence
 
-`f` is the reciprocal of the mean of at least 64 consecutive rising-edge
-periods of `CLK_OUT` in the settled window. The sibling `gf180-rcosc` found
-that default solver settings moved a relaxation oscillator's mean period by
-0.4–2 % when tightened [R33], the same size as the bounds here. Every
-frequency-graded record therefore states its tolerances and shows convergence:
-tightening `reltol` a further tenfold and halving the maximum step changes the
-mean period by less than 0.05 %.
+The definitions are those of `sim/harness/waveform.py`:
 
-### 7.2 Settled window
+- A **crossing** is where `CLK_OUT` passes `VDD / 2`, located by linear
+  interpolation between the bracketing samples. A **complete period** runs
+  from one rising crossing to the next; only crossings at or after the `EN`
+  rising edge count.
+- **Steady state** is the longest suffix of complete periods in which every
+  period lies within ±5 % of that suffix's own mean, holding at least 10
+  periods and reaching the end of the trace.
+- **Frequency** is the reciprocal of the mean steady-state period. **Duty
+  cycle** is total high time over total time of the steady-state periods.
 
-A 10 µs transient after `EN` rises. The settled period is the mean period over
-its last 2 µs, and the two 1 µs halves of that window must agree within 0.5 %;
-otherwise the point is recorded as unsettled and fails.
+Two requirements sit above the harness defaults. A frequency-graded record
+holds at least 64 steady-state periods, so its steady-state window is long
+enough to average a 62.5 ns period. And the record shows solver convergence:
+the sibling `gf180-rcosc` found that default solver settings moved a
+relaxation oscillator's mean period by 0.4–2 % when tightened [R33], the same
+size as the bounds here. Tightening `reltol` a further tenfold and halving the
+maximum step must change the mean period by less than 0.05 %.
 
-### 7.3 Startup time
+### 7.2 Startup time
 
-The time from the `EN` 50 % crossing to the first rising edge of the earliest
-run of 8 consecutive periods whose mean is within ±5 % of that point's settled
-period. The bench drives `EN` with a 10 ns linear ramp from 0 to `VDD`. The band
-is centred on the corner's own settled period, so R7 measures startup and does
-not double-count R6. Fewer than 16 edges in the transient, or no settled
-window, is `NON-START` and fails. The bench starts from the true DC operating
-point with no imposed initial condition on the timing capacitor: a design that
-needs one to start fails R7.
+From the `EN` rising edge to the end of the first steady-state cycle, since a
+cycle is known to be in band only once it completes. The band is the corner's
+own steady-state mean, so R7 measures startup and does not double-count R6.
+The bench drives `EN` with a 10 ns linear ramp from 0 to `VDD`, with `VDD` and
+`TRIM` already stable, and starts from the true DC operating point with no
+imposed initial condition on the timing capacitor: a design that needs one to
+start fails R7.
 
-### 7.4 Duty cycle and currents
+`NON-START` is a startup failure and fails the row: no `CLK_OUT` crossing after
+the `EN` edge, fewer complete periods than the minimum, no sustained in-band
+run, or an output that stalls (no crossing for more than two periods before the
+trace ends).
 
-Duty cycle is the mean high time over the mean period of `CLK_OUT`, thresholds
-at 50 % `VDD`, 20 fF load, over the settled window. Active current is the mean
-`VDD` current with `EN` = 1 over the same window; standby current is the `VDD`
-current with `EN` = 0 after 10 µs. Both currents are also recorded at every
-G_vt point as characterization, without a bound.
+### 7.3 Duty cycle and currents
 
-### 7.5 RMS period jitter
+Duty cycle is as defined in Section 7.1, with the 20 fF load on `CLK_OUT`.
+Active current is the mean `VDD` current with `EN` = 1 over the steady-state
+window; standby current is the `VDD` current with `EN` = 0 after 10 µs. Both
+currents are also recorded at every G_vt point as characterization, without a
+bound.
+
+### 7.4 RMS period jitter
 
 Transient noise analysis (`trnoise`) on the noise-enabled device models at the
-reference point: the one-sigma standard deviation of at least 256 consecutive
-periods in the settled window. Two checks ride with the figure, and the record
-states the `trnoise` parameters. A noise-free run on the same netlist and
-settings must show a period spread below one tenth of the reported figure.
+reference point. The figure is the RMS deviation of the steady-state periods
+about their mean, over at least 256 steady-state periods (a 20 µs trace at
+16 MHz). Cycle-to-cycle jitter, the RMS of consecutive period differences, is
+recorded alongside without a bound. Two checks ride with the figure, and the
+record states the `trnoise` parameters. A noise-free run on the same netlist
+and settings must show a period spread below one tenth of the reported figure.
 Halving the maximum step must move it by less than 10 %. Deterministic period
 spread is not jitter [R33].
 
@@ -454,14 +474,18 @@ spread is not jitter [R33].
 
 Each control must fail in the way stated before the corresponding row's
 evidence is accepted. A control that passes proves the checker cannot see the
-defect, and the evidence is invalid until it is fixed.
+defect, and the evidence is invalid until it is fixed. The hermetic tests
+under `sim/tests/` already prove each detector on synthetic traces: a clip at
+either end is flagged, a trace that never starts or stalls is reported, an
+asymmetric duty cycle fails its window, and a re-trimmed sweep is refused. The
+controls below are those detectors applied to the real netlist.
 
 | Control | Injection | Required outcome |
 |---|---|---|
 | NC-1 trim-range clipping at the RC extremes | Allow only the codes whose frequency at `tt` lies within ±10 % of `f_nom` | `TRIM_CLIP` on the `ll` and `hh` corners of `tt`; `tt` with nominal passives still calibrates |
 | NC-2 startup deadlock | Disable the start-up circuit, or bias the timing capacitor to the comparator threshold before `EN` | `NON-START`; the unmodified design then passes R7 on the same bench |
 | NC-3 duty-cycle asymmetry | Add delay to one output edge, or bypass a divide-by-2 stage if the raw core is asymmetric | duty cycle outside 48–52 % and reported as a failure |
-| NC-4 code-hold self-test | Re-trim at every G_vt point | differs from the held-code sweep at at least one point |
+| NC-4 code-hold self-test | Re-trim at every G_vt point and feed the sweep to the evaluator | refused as measured at another code; the re-trimmed frequencies differ from the held-code sweep at at least one point |
 | NC-5 jitter noise floor | `trnoise` disabled | period spread below one tenth of the reported jitter |
 
 NC-1 to NC-3 are the three the issue requires. NC-4 and NC-5 are part of the
@@ -495,6 +519,7 @@ only when the block's own evidence supports one.
 |---|---|---|
 | Raw xhrpoly drift is −5.79 % / +2.78 % over the range | R6 needs compensation the design has not chosen yet | Carried by the temperature line of Section 5; a design that cannot meet R6 is reported against the bound, and the bound is not relaxed |
 | Comparator delay is unquantified | It adds to the hot-side drift at 1.8 V, where MOS delay is expected to rise with temperature | Section 6.3 step 3 requires the share in evidence |
+| Harness gaps against this specification | `sim/harness/` has the trim calibration, the held-code sweep and the waveform extractors, but no adjacent-code step check, no composition of the passive corners without a named section, no comparator-delay companion probe, no convergence check and no jitter controls | Each is follow-up harness work; evidence against the row it supports is not accepted until it exists |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
 | Process Monte Carlo of the passives is absent in ngspice (Section 2.5) | No Monte Carlo evidence can support R4 as the models stand | Open; a campaign must inject the documented sigmas and prove them with a control |
 | MIM has no temperature coefficient in the model or the documentation | An unmodelled drift of a few tens of ppm/°C is under 0.5 % over the range | Accepted as a stated limitation |

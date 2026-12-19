@@ -66,8 +66,10 @@ of the block, all thirteen rows at `Status: proposed`:
 6. **Negative controls**: trim-range clipping at the RC extremes, startup
    deadlock, duty-cycle asymmetry, plus a code-hold self-test and a jitter
    noise floor.
-7. **Measurement definitions**, including a solver-convergence requirement on
-   every frequency-graded record.
+7. **Measurement definitions**, following the extractors already on `main`
+   (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) so that the
+   specification and the harness agree at founding, plus a solver-convergence
+   requirement on every frequency-graded record.
 
 This record does not decide the topology, the compensation, chopping or delay
 technique, the trim word length beyond the minimum the step and coverage rows
@@ -123,11 +125,14 @@ fixed-location summary until ratification.
   shows that a comparator-delay share of even 2 % with a twofold change over
   the range spends more than the temperature line allows. A later record
   chooses the technique.
-- **The harness needs three things it does not have**: composition of the
-  passive corners that have no named library section, a companion probe for
-  comparator delay, and the convergence check of spec Section 7.1 on every
-  frequency record.
-- **The full claim is large.** 45 calibration points, 675 swept points each
+- **The harness is part of the way there.** `sim/harness/` on `main` already
+  carries the trim calibration with its clip flag, the held-code sweep that
+  refuses another code, and the waveform extractors. It still needs an
+  adjacent-code step check, composition of the passive corners that have no
+  named library section, a comparator-delay companion probe, the convergence
+  check of spec Section 7.1, and the jitter controls. Evidence against the row
+  each supports waits on it.
+- **The full claim is large.** 45 full code sweeps, 675 swept points each
   with a startup run, and the noise runs belong on the batch fleet, not on a
   shared worker.
 - **The two simulator findings must be raised** against the model or the
