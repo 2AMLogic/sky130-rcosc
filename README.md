@@ -76,6 +76,8 @@ layout/        physical verification (DRC/LVS) + its tooling; artifact locations
 measurements/  silicon characterization (empty until tape-out)
 sim/           analog testbenches + PVT corner results
 spec/          ratified spec + decision records
+WORK_LOG.md    chronological record of completed work
+WORK_PLAN.md   backlog snapshot from GitHub labels
 ```
 
 ## License
