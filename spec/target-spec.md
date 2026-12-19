@@ -40,10 +40,10 @@ Interface conventions proposed here:
   the standby current. No shutdown-time bound is proposed (Section 11).
 - **`EN` rising** starts the oscillator. R7 bounds the startup time, measured
   from the `EN` 50 % crossing with `VDD` and `TRIM` already stable.
-- **`TRIM`** is static. Its effect on frequency must be monotone in the code
-  (R3); the code-to-frequency direction is fixed by the design and recorded
-  before any calibration evidence is minted. Behaviour while `TRIM` changes
-  with the oscillator running is not specified (Section 11).
+- **`TRIM`** is static. Its effect on frequency must be strictly monotone in
+  the code (R3); the code-to-frequency direction is fixed by the design and
+  recorded before any calibration evidence is minted. Behaviour while `TRIM`
+  changes with the oscillator running is not specified (Section 11).
 - **`CLK_OUT`** frequency is written `f`; the period `T = 1/f`; the nominal
   calibrated frequency `f_nom` = 16.0 MHz, `T_nom` = 62.5 ns.
 
@@ -284,7 +284,7 @@ are reported as such and are not a claim.
 |---|---|---|---|---|---|---|
 | R1 | Supply and temperature range | `VDD` 1.8 V ± 10 % (1.62–1.98 V), −40..125 °C | — | every row | README; sky130 1.8 V core domain | proposed |
 | R2 | Nominal calibrated output frequency | 16.0 MHz on `CLK_OUT`, 20 fF load | 32.0 MHz | G_cal | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
-| R3 | Trim word and step | `TRIM[N-1:0]`, monotone; adjacent-code step at most 0.5 % of `f_nom` at every code | at most 0.25 % per code | G_cal | README; ST trims at 0.3 % per code typical [R25] | proposed |
+| R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the code; adjacent-code step at most 0.5 % of `f_nom` at every code | at most 0.25 % per code | G_cal | README; ST trims at 0.3 % per code typical [R25] | proposed |
 | R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz (−25 % / +29 % of `f_nom`) | at least 10 unused codes at each end on every corner (engineering choice) | G_cal | Derived, Section 2.3 | proposed |
 | R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
 | R6 | Post-trim drift, code held | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % at every temperature and supply point | at most 1.2 % | G_vt | README; [R25] −2 % / +1.5 %, [R28] −0.8 % / +1.3 %; Section 5 | proposed |
@@ -386,8 +386,8 @@ they must show; the gaps between the two are listed in Section 11.
 2. **One-point trim.** `code_opt(p)` is the code whose measured frequency is
    closest to `f_nom`, ties taken at the lower code. R5 and R4 pass when the
    residual is at most 0.5 % and `0 < code_opt < 2^N - 1`. An end code is a
-   trim clip, recorded as `TRIM_CLIP`, and fails whether the target fell
-   outside the range or merely landed nearest the end.
+   trim clip (`TRIM_CLIP`, the harness's `clipped` flag) and fails whether the
+   target fell outside the range or merely landed nearest the end.
 3. **Code held, sweep.** With `code_opt(p)` fixed, measure `f` at every G_vt
    point of that corner. A point measured at any other code is refused, so a
    re-trimmed sweep cannot be reported as a held-code one. R6 and R8 pass when
@@ -485,7 +485,7 @@ controls below are those detectors applied to the real netlist.
 | NC-1 trim-range clipping at the RC extremes | Allow only the codes whose frequency at `tt` lies within ±10 % of `f_nom` | `TRIM_CLIP` on the `ll` and `hh` corners of `tt`; `tt` with nominal passives still calibrates |
 | NC-2 startup deadlock | Disable the start-up circuit, or bias the timing capacitor to the comparator threshold before `EN` | `NON-START`; the unmodified design then passes R7 on the same bench |
 | NC-3 duty-cycle asymmetry | Add delay to one output edge, or bypass a divide-by-2 stage if the raw core is asymmetric | duty cycle outside 48–52 % and reported as a failure |
-| NC-4 code-hold self-test | Re-trim at every G_vt point and feed the sweep to the evaluator | refused as measured at another code; the re-trimmed frequencies differ from the held-code sweep at at least one point |
+| NC-4 code-hold self-test | Re-trim at every G_vt point and feed the sweep to the evaluator | refused as measured at another code; the re-trimmed frequencies differ from the held-code sweep somewhere |
 | NC-5 jitter noise floor | `trnoise` disabled | period spread below one tenth of the reported jitter |
 
 NC-1 to NC-3 are the three the issue requires. NC-4 and NC-5 are part of the
