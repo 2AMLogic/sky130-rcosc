@@ -302,12 +302,13 @@ no row for them.
 
 ### 4.1 Trim arithmetic
 
-- **Required pull** from the passive corners is −24.5 % / +28.4 % (Section 2.3),
-  so the reachable set must span 54 points of `f_nom`. At 0.5 % per code that is
-  108 codes; at 0.25 %, 216 codes.
-- **Word length.** N is a design choice constrained by R3 and R4: at least 7
-  bits for the target tier (128 codes, 63.5 % of span) and at least 8 bits for
-  the stretch tier (256 codes, 63.8 %).
+- **Required pull** from the passive corners is −24.5 % / +28.4 % (Section 2.3).
+  R4 rounds this to a span of 54 % of `f_nom`. With steps of at most 0.5 % of
+  `f_nom`, the span takes at least 108 intervals (109 codes including both
+  endpoints). At 0.25 % it takes at least 216 intervals (217 codes).
+- **Word length.** R3 and R4 require at least 7 bits for the target tier and
+  8 bits for the stretch tier. At the maximum step, 128 codes span 63.5 % of
+  `f_nom` (127 × 0.5 %) and 256 codes span 63.75 % (255 × 0.25 %).
 - **Quantisation.** A 0.5 % step puts every frequency within 0.25 % of a code;
   a 0.25 % step within 0.125 %. That is the whole residual at the trim point,
   which is why R5 is twice the half-step.
@@ -354,26 +355,43 @@ cancel it, or both; Section 6.3 requires the evidence to show which.
 
 ### 6.1 Process corners
 
-A process corner `p = (mos, r, c)` takes `mos` from {tt, ss, ff, sf, fs} and `r`
-and `c` each from {min, nom, max}. The installed library names the passive
-skews `ll` (r min, c min), `lh`, `hl` and `hh`, and ships them in two forms. For typical MOS the passive
-skew is the bare section: `ll`, `lh`, `hl` and `hh` (there is no `tt_ll` or
-`tt_hh`; ngspice exits 1 with "section definition ... not found"). For the
-four other MOS corners the library ships combined sections such as `ss_ll`,
-`sf_hh` and `ff_hh`. The five nominal-passive sections are `tt`, `ss`, `ff`,
-`sf` and `fs`. A corner in this spec is a logical name `(mos, r, c)`; the
-library selector that realises it is the `.lib` section name, and the two are
-recorded separately in every calibration record (Section 6.4). The logical
-corner (tt, r min, c min) is the selector `ll`; (ss, r min, c min) is `ss_ll`.
-Each selector used in a record is checked against the installed library's
-section list before any run, so a missing section fails fast. The four mixed passive
-corners with one axis at nominal (for example r min, c nom) have no named
-section. They exist only as the separate parameter files the named sections
-are built from: `continuous/parameters_fet_<mos>.spice`,
-`continuous/parameters_res_<r>.spice` and
-`continuous/parameters_cap_<c>.spice`. The harness core emits one `.lib` line
-per corner section and cannot include a parameter file on its own, so
-composing them is one of the gaps listed in Section 11.
+A process corner `p = (mos, r, c)` takes `mos` from {tt, ss, ff, sf, fs} and
+`r` and `c` independently from {min, nom, max}. At the Section 2 pin,
+`libs.tech/combined/sky130.lib.spice` provides 24 named sections for the 45
+corners. Check the actual `.lib` header and its three parameter includes before
+using a selector. The library's introductory comment also lists `sf_lh`,
+which has no section at this pin.
+
+| Passive axes (R, C) | Named selectors | Corners to compose |
+|---|---|---|
+| Both nominal | The MOS name alone (`tt`, `ss`, `ff`, `sf`, `fs`) | None |
+| Both at extremes | For `tt`, use `ll`, `lh`, `hl` or `hh` (R first, then C). For the other MOS corners, prefix the pair with the MOS name and an underscore, e.g. `ss_ll`. This gives 19 sections. | `(sf, min, max)` |
+| Exactly one nominal | None | All four passive pairs at each of the five MOS corners (20) |
+
+For each of the 21 composed corners, copy the body of the named nominal-passive
+section for the requested MOS into a bench-local library section. Keep its
+switches, `continuous/parameters_fet_<mos>.spice`, shared model includes,
+`corners/<mos>.spice` and `corners/<mos>/specialized_cells.spice`. Select
+`continuous/parameters_res_<r>.spice` and `continuous/parameters_cap_<c>.spice`
+independently, using the filename suffixes `low`, `nom` and `high` for min,
+nom and max. Resolve include paths against the pinned `libs.tech/combined/`.
+
+- For `(sf, min, max)`, the three parameter files end in `fet_sf.spice`,
+  `res_low.spice` and `cap_high.spice`. Use `rescap/res_low__cap_high.spice`
+  and `rescap/res_low__cap_high__lin.spice` for the two legacy includes,
+  as in the named `lh` section.
+- For a single nominal axis, keep the template's `rescap/res_typical__cap_typical.spice`
+  and `rescap/res_typical__cap_typical__lin.spice`. The PDK supplies no legacy
+  pair with just one nominal axis. This recipe varies the continuous poly
+  resistor and MIM models used here. If a design relies on a legacy device
+  for the swept R or C, its corner needs separate model evidence.
+
+Check a composed `(mos, r, c)` with Appendix A deck A. Compare its two resistor
+readings to the named `(mos, r, r)` corner and its two MIM readings to the
+named `(mos, c, c)` corner. For `(sf, min, max)`, deck A matches `sf_ll`
+on xhrpoly (2751.064 Ω) and uhrpoly (3023.319 Ω), and `sf_hh` on both MIM
+capacitors (22.4094 pF each). Bench-local section generation is a harness
+gap (Section 11).
 
 ### 6.2 Grids
 
@@ -426,12 +444,17 @@ reporting a re-trimmed sweep as a held-code sweep.
 
 ### 6.4 Record fields
 
-Each calibration record carries: logical process corner and library
-selectors; the reference sweep's minimum and maximum frequency (R4); PDK
-revision, simulator version, netlist hash and solver settings; the sweep's
-largest step and monotonicity; `code_opt`, its residual and the unused codes at
-each end; per G_vt point the values of step 3; and the netlist basis
-(schematic or extracted).
+Record the logical `(mos, r, c)` and the library file and section actually
+loaded. For a composed corner, also record the PDK template section and the
+ordered list of resolved component files, including the FET, R and C
+parameter files and both legacy `rescap` files. Use paths relative to the
+pinned PDK so the section can be reproduced on another host.
+
+Record the PDK revision, simulator version, netlist hash, solver settings
+and netlist basis (schematic or extracted). For each code sweep, record the
+largest step, monotonicity, `code_opt`, its residual and the unused codes at
+each end. Include the reference sweep's minimum and maximum frequency for R4
+and the Section 6.3 step 3 measurements for each G_vt point.
 
 ## 7. Measurement definitions
 
