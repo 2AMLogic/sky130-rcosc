@@ -10,6 +10,10 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #9**: docs: write the roadmap
+
 ### 2026-12-19
 
 - **PR #4**: feat: add oscillator trim, waveform and VT-sweep extractors plus CI
