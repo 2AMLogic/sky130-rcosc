@@ -543,8 +543,10 @@ point (a different, laxer claim); trimming at a temperature other than 25 °C;
 reporting a re-trimmed sweep as a held-code sweep.
 
 Passes from steps 1–3 are **deterministic corner passes**. The 45 process
-corners carry no local trim-element mismatch and no comparator offset, so they
-do not sign off R3–R6. Signoff also needs the die campaign of Section 6.5.
+corners omit local device mismatch, including random mismatch-induced
+comparator offset. Systematic shifts in comparator trip voltage are part of
+the measured corner behavior. Signoff of R3–R6 also needs the local mismatch
+and process variation in the die campaign of Section 6.5.
 
 ### 6.4 Record fields
 
@@ -770,30 +772,36 @@ mean draw indicates a polarity or probe error and cannot pass R9 or R10
 supply current has settled. From the first rising crossing at or after 10 µs
 following `EN` rising, divide the trace into successive windows of a whole
 number of complete periods, 160 at 16 MHz and 320 at 32 MHz (about 10 µs).
-Take the charge-based mean `I_k` of each. Over the latest three windows let
-`d1 = I_2 - I_1` and `d2 = I_3 - I_2`. The current is settled when either
+Take the charge-based mean `I_k` of each and use at least three windows.
+Establish an upper bound `r` on the absolute difference between the latest
+window mean and the periodic steady-state mean. Justify it from the circuit's
+settling modes at that operating point, including slow bias and filter states.
+For example, bound the mean contribution of each decaying mode over the latest
+window using its amplitude and decay time. Sum the absolute bounds and include
+any residual from the approximation. A verified periodic operating point can
+also establish the steady-state mean if the enabled transient converges to
+that solution and the bound includes the solution's numerical uncertainty.
+Small changes between successive windows can occur even when a slow mode
+still contributes substantial current (NC-16).
 
-- `abs(d1)` and `abs(d2)` are both at most 0.1 µA, with the remaining change
-  `r` taken as 0.1 µA; or
-- `d1` and `d2` have the same sign, `q = d2/d1 < 1`, and the geometric estimate
-  of the remaining change, `r = abs(d2)·q/(1-q)`, is at most 1.2 µA (1 % of
-  the Target limit; 0.6 µA for Stretch).
-
-Otherwise add a window and repeat. Declare the longest horizon before the run;
-a current still unsettled there is unresolved and cannot pass R9. Grade
-`I_3 + r` when `d2` is positive and `I_3` otherwise. The thresholds are
-engineering choices, and the estimate cannot exclude a change much slower than
-the observed horizon, so record every `I_k`, `r` and the horizon (NC-16).
+Require `r` to be at most 1.2 µA for Target or 0.6 µA for Stretch
+(1 % of the corresponding limit, an engineering choice). Declare the longest
+horizon before running. Extend the run by a window when the bound is missing
+or exceeds the cap. At the declared horizon either condition leaves R9
+unresolved. Record every `I_k`, the horizon, and `r` with its supporting evidence.
 
 **Numerical check of the current integrals (R9/R10).** Run each R9 and R10
 transient a second time with `reltol`, `abstol` and `chgtol` tightened tenfold
-and the maximum step halved. Integrate identical time windows in both runs: the
-three R9 windows, and the standby window of each disable phase. Record both
-means and take `u = abs(I_refined - I_previous)` for the graded window. A pass
-requires `u` at most 1 % of the limit and the refined graded value plus `u` at
-or below the limit. A refined value minus `u` above the limit fails. Anything
-else is refined again on the latest two settings, and cannot pass while
-unresolved (NC-18). The R9 settling test is applied to the refined run.
+and the maximum step halved. Integrate the latest three R9 windows and the
+standby window of each disable phase over identical time bounds in both runs.
+Record both means and take `u = abs(I_refined - I_previous)` for the graded
+window. For R9, apply the settling test to the refined run and use
+`I_refined + r + u` as the upper bound and `I_refined - r - u` as the lower
+bound. For R10, use `I_refined + u` and `I_refined - u`.
+A pass requires `u` at most 1 % of the limit and the upper bound at or below
+the limit. A lower bound above the limit fails. Otherwise refine again on the
+latest two settings or extend the R9 run within its declared horizon if the
+settling bound limits the grade. An unresolved point cannot pass (NC-18).
 
 The disabled state must also hold `CLK_OUT` low, because a capacitive load
 stuck high draws no steady current. Run two standby transients from steady
@@ -966,7 +974,7 @@ and other additional checks require the harness work listed in Section 11.
 | NC-13 duplicated device noise | In the joint linear-load test, feed two nominally independent comparator input-device sources the same realization, retaining their respective densities and gains. Repeat with independent streams | The duplicate passes the two auto-spectrum checks but gives unit-magnitude coherency in their common band. The pair check rejects the R11 stimulus. The independent pair must pass with the same estimator |
 | NC-14 delayed full swing | In a synthetic 20 fF output trace at `f_nom`, swing the output between 0.49 and 0.51·`VDD` for the first 4 µs after `EN` rising, then reach full swing for the rest of the 20 µs horizon, keeping the `VDD`/2 crossing times uniform throughout | R7 fails the startup time limit: the reported startup time is the end of the first full-level cycle, after 4 µs, even though every earlier cycle is in the frequency band. The same trace at full swing throughout passes |
 | NC-15 supply-current polarity and over-limit load | Run the R9 and R10 current checkers, with the bench's supply source and probe, on a known linear load from `VDD` to ground: 12 kΩ at 1.80 V (150 µA) for R9 and 1 MΩ (1.8 µA) for R10 | Each reports a positive mean draw equal to `VDD`/R and fails its row. Feeding the checker the sign-reversed current must be refused, not passed |
-| NC-16 supply current still rising | With a full-swing 16 MHz clock on 20 fF, draw `150 µA − 60 µA · exp(−t / 15 µs)` from `VDD`, `t` from `EN` rising | R9 does not pass on the early windows; the run extends until the current settles and then fails at about 150 µA, or stays unresolved |
+| NC-16 supply current still rising | Use a full-swing 16 MHz clock on 20 fF with a rising crossing at 10 µs. Draw `150 µA − 60 µA · exp(−t / 15 µs)` and, separately, `121 µA − 2 µA · exp(−t / 1 ms)` from `VDD`, with `t` from `EN` rising. Derive each settling bound from its analytic window mean | Both stay unresolved at 40 µs. For the 1 ms tail, the 30–40 µs mean is 119.069 µA and the remaining change is 1.931 µA, above the 1.2 µA cap. With numerically resolved integrals, the 15 µs fixture fails by 80 µs and the 1 ms fixture fails by 2 ms |
 | NC-17 low pulse in the jitter trace | On a passing noise-on trace, or a synthetic one with in-limit jitter, lower one pulse's peak to 1.12 V at 1.80 V while preserving its half-supply crossings | R11 fails on output level with RMS jitter, period count and gaps unchanged |
 | NC-18 under-resolved current pulses | Draw `115 µA + 220 µA · exp(100 · (cos(2π · 16 MHz · t) − 1))` (mean about 123.8 µA) and start from a 6.25 ns maximum step | R9 gives no pass while refinements disagree, and fails once they agree |
 

@@ -108,9 +108,9 @@ of the block, all thirteen rows at `Status: proposed`:
    NC-13 duplicates a comparator noise stream while preserving both spectra.
    NC-14 delays full output swing past the startup limit while keeping the
    frequency in band. NC-15 applies known over-limit loads to check the
-   supply-current sign for R9 and R10. NC-16 to NC-18 cover a current that is
-   still rising, a low pulse on the jitter trace and under-resolved current
-   pulses.
+   supply-current sign for R9 and R10. NC-16 covers rising current with
+   15 µs and 1 ms decay times. NC-17 and NC-18 cover a low pulse on the
+   jitter trace and under-resolved current pulses.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
@@ -131,11 +131,13 @@ of the block, all thirteen rows at `Status: proposed`:
    current is positive into the DUT and averaged as delivered charge over
    elapsed time. Frequency and duty grade every complete cycle from 5 µs after
    enable to the predeclared stop time, at least 21 µs; the waveform selects
-   no suffix. R9 applies to a current shown settled over successive windows,
-   R9 and R10 integrals must hold under solver refinement, and R11 checks
-   output levels on every period of the noise-on trace (spec Sections 7.1,
-   7.3 and 7.4).
-8. **Accuracy signoff.** The 45 corners give deterministic passes only.
+   no suffix. R9 requires a circuit-supported bound on the difference
+   between the latest window mean and the settled mean. R9 uses that bound
+   and the solver refinement margin to grade the current. R10 also requires
+   solver refinement of its integral. R11 checks output levels on every
+   period of the noise-on trace (spec Sections 7.1, 7.3 and 7.4).
+8. **Accuracy signoff.** The 45 deterministic corners retain systematic
+   comparator trip shifts and omit random mismatch-induced offset.
    R3–R6 also need the seeded die campaign of spec Section 6.5: verified
    process and mismatch variation, one calibration per die with the code held,
    and at least 99 % yield at one-sided 95 % confidence. Verify the shared draw
