@@ -67,7 +67,9 @@ of the block, all thirteen rows at `Status: proposed`:
    and 12.5 ps for the 0.04 % stretch bound at 32 MHz. Jitter counts every
    complete period in the fixed 256 µs window (5–261 µs after enable), with
    noise coverage down to at least 390.625 Hz and convergence as both edges
-   of the injection bandwidth extend. Independent device sources use
+   of the injection bandwidth extend. The pass/fail verdict must also agree
+   across timestep and bandwidth refinements; a straddling result stays
+   unresolved. Independent device sources use
    separate noise streams. Joint linear-load tests check the complex
    cross-spectra of independent and model-correlated pairs before grading
    jitter (spec Section 7.4). R10 requires both
@@ -104,6 +106,9 @@ of the block, all thirteen rows at `Status: proposed`:
    code sweep, slow startup drift and uncorrelated global process draws.
    NC-12 reduces the swing of one cycle while preserving its edge times.
    NC-13 duplicates a comparator noise stream while preserving both spectra.
+   NC-14 delays full output swing past the startup limit while keeping the
+   frequency in band. NC-15 applies known over-limit loads to check the
+   supply-current sign for R9 and R10.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
@@ -112,8 +117,10 @@ of the block, all thirteen rows at `Status: proposed`:
    including every held-code G_vt point. R7 uses a fixed 20 µs startup
    trace and a final-frequency reference
    independently checked in two fixed 5 µs windows. The startup limit applies
-   to the first completed cycle within ±5 % of that reference whose successors
-   remain in band through the horizon.
+   to the first completed cycle within ±5 % of that reference and meeting the
+   loaded output levels, whose successors do both through the horizon. Supply
+   current is positive into the DUT and averaged as delivered charge over
+   elapsed time.
 8. **Accuracy signoff.** The 45 corners give deterministic passes only.
    R3–R6 also need the seeded die campaign of spec Section 6.5: verified
    process and mismatch variation, one calibration per die with the code held,
@@ -185,7 +192,8 @@ fixed-location summary until ratification.
   solver-refined adjacent-code step and direction check, composition of the
   passive corners that have no named library section, a core phase-time
   probe, solver convergence, correlated die-campaign checks, fixed-reference
-  startup, per-cycle duty and output levels, fixed-window jitter extraction,
+  startup, per-cycle duty and output levels, signed supply-current
+  measurement, fixed-window jitter extraction with a verdict-stability check,
   both standby state checks and the joint noise controls. Evidence against
   each row waits on its corresponding checks.
 - **The sampled grid and die campaign require batch simulation.** Each claimed tier needs

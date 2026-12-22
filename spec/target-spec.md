@@ -308,8 +308,8 @@ The comparisons below apply to the proposed 16 MHz tier.
   factory calibration [R26]. The MSPM0G3507 gives −2.1 % / +1.6 % using
   its internal resistor [R28].
 - **Startup (R7).** The proposed 2.0 µs limit ends with the first complete
-  cycle within ±5 % of the final frequency whose successors also stay in band
-  through the observation horizon (Section 7.2). ST gives separate maxima of
+  cycle within ±5 % of the final frequency at valid output levels, whose
+  successors also meet both through the observation horizon (Section 7.2). ST gives separate maxima of
   1.2 µs for startup and 5 µs for stabilisation [R25].
 - **Power and area (R9, R12).** At 1.8 V the 120 µA ceiling permits
   216 µW, 3.6× the 60 µW Yun and Rhee measured at 16 MHz in 130 nm
@@ -646,9 +646,10 @@ independent references and windows in Sections 7.2 and 7.4.
 Two requirements sit above the harness defaults. A frequency-graded record
 holds at least 64 steady-state periods, so its steady-state window is long
 enough to average a 62.5 ns period. And the record shows solver convergence:
-the sibling `gf180-rcosc` found that default solver settings moved a
-relaxation oscillator's mean period by 0.4–2 % when tightened [R33], the same
-size as the bounds here. Tightening `reltol` a further tenfold and halving the
+in the sibling `gf180-rcosc`, one tightened-settings rerun of one corner moved
+a relaxation oscillator's mean period from 20.7811 to 20.7036 ns (−0.37 %) and
+its high-pulse width from 1.97441 to 1.93643 ns (−1.92 %) [R33]. The period
+shift is comparable to the bounds here. Tightening `reltol` a further tenfold and halving the
 maximum step must change the mean period by less than 0.05 %.
 
 For R3, recompute every signed adjacent step `D = s·(f_next - f_code)`
@@ -688,19 +689,24 @@ the measured steady-state frequency's total error from `f_nom`. For comparison, 
 both startup (1.2 µs max) and stabilisation (5 µs max) [R25]; its endpoints
 and R7's completed-cycle criterion have different definitions.
 
-Search the periods from `EN` rising for the earliest cycle whose frequency and
-all subsequent complete periods through the 20 µs horizon satisfy
-`abs((1/T_cycle)/f_final - 1) <= 0.05`. Startup time is from the `EN` rising
-crossing to the end of that cycle, since a cycle is known to be in band only
-once it completes. Use the fixed `f_final` throughout this search. Record both
-window means, counts, the final reference, and the first sustained in-band
-cycle's end time. Apply the R7 time limit to that end time. Apply the solver-
+A cycle **qualifies** when it satisfies
+`abs((1/T_cycle)/f_final - 1) <= 0.05` and meets both output levels of
+Section 7.1 on the 20 fF load (high at least 0.9·`VDD`, low at most
+0.1·`VDD`). Search the periods from `EN` rising for the earliest cycle that
+qualifies and whose subsequent complete periods through the 20 µs horizon all
+qualify. Startup time is from the `EN` rising crossing to the end of that
+cycle, since a cycle is known to qualify only once it completes. Use the fixed
+`f_final` throughout this search. Crossings at `VDD`/2 alone do not end
+startup: a partial swing can cross half supply at the final frequency before
+the pin delivers a usable clock (NC-14). Record both window means, counts, the
+final reference, the first sustained qualifying cycle's end time, and the last
+disqualified cycle before it with its reason. Apply the R7 time limit to that end time. Apply the solver-
 convergence check of Section 7.1 to the final reference period and verify that
 the R7 verdict is unchanged.
 
 `NON-START` is a startup failure and fails the row: no `CLK_OUT` crossing after
 the `EN` edge, insufficient periods in either final window, failure of the
-stationarity check, no sustained in-band run, or a stall (a gap between rising
+stationarity check, no sustained qualifying run, or a stall (a gap between rising
 crossings in the candidate run, or from the last rising crossing to the horizon,
 exceeding two periods at `f_final`). A trace ending before the horizon is
 incomplete evidence and cannot pass R7. The startup checker needs the fixed
@@ -710,7 +716,16 @@ final reference and horizon added to the harness (Section 11).
 
 Duty cycle is as defined in Section 7.1, with the 20 fF load on `CLK_OUT`.
 Active current is the mean `VDD` current with `EN` = 1 over the steady-state
-window; standby current is the `VDD` current with `EN` = 0 after 10 µs.
+window; standby current is the mean `VDD` current with `EN` = 0 after 10 µs.
+Supply current is **positive when it flows from the `VDD` source into the
+DUT**. The mean over a window is the net charge delivered into the DUT (the
+time integral of that current, with sign, interpolated at the window bounds)
+divided by the window's elapsed time, not the average of unevenly spaced
+samples. An ngspice voltage source `Vdd vdd 0 1.8` reports `i(Vdd)` as
+positive into its `+` terminal, so the DUT draw is `-i(Vdd)`; any other source
+orientation must be converted to the same convention and recorded. A negative
+mean draw indicates a polarity or probe error and cannot pass R9 or R10
+(NC-15).
 
 The disabled state must also hold `CLK_OUT` low, because a capacitive load
 stuck high draws no steady current. Run two standby transients from steady
@@ -828,6 +843,19 @@ Record the window times and period count. This finite-window definition fixes
 the time scale of slow period variation included when the window mean is
 removed.
 
+R11 also requires a **stable verdict** under refinement; the 10 % convergence
+allowances alone do not give one. At 16 MHz, 62 ps passes the 62.5 ps limit
+and 64 ps fails it although they differ by only about 3 %. Compare the
+pass/fail verdict against the tier's fractional limit (using each setting's
+own mean period and largest seed value) at the grading settings and at each
+refinement of them: the maximum step halved, the upper band edge doubled, the
+lower edge halved, and both edges extended together. Accept the verdict only
+if all of these agree. If they straddle the limit, take the finest settings
+as the new grading settings and repeat every comparison. The result stays
+**unresolved**, and cannot pass R11, until the latest set of settings agrees;
+a stable violation fails. Keep all settings and results, including the
+straddling ones, in the record.
+
 Use the RMS deviation of the included periods about their mean.
 Report the RMS in picoseconds and as a fraction of the measured mean period.
 The fractional limits of 0.1 % (Target) and 0.04 % (Stretch) correspond to
@@ -861,6 +889,8 @@ and other additional checks require the harness work listed in Section 11.
 | NC-11 gated output with running core | In both disable phases keep the timing loop enabled upstream of the output gate and clamp the loaded pin low. Replay the resulting core events with a synthetic in-limit standby current to isolate the core check | The enabled probe detects cycling before disable and the core check fails R10 during standby even when the pin and current pass |
 | NC-12 reduced clock swing | In a passing 20 fF output trace, scale one steady-state cycle about half supply so its low and high are 0.49 and 0.51·`VDD`. Preserve the crossing times and leave the other cycles at full swing | The modified cycle fails R2 and R8 despite nominal frequency and in-limit duty. The original trace passes the level check |
 | NC-13 duplicated device noise | In the joint linear-load test, feed two nominally independent comparator input-device sources the same realization, retaining their respective densities and gains. Repeat with independent streams | The duplicate passes the two auto-spectrum checks but gives unit-magnitude coherency in their common band. The pair check rejects the R11 stimulus. The independent pair must pass with the same estimator |
+| NC-14 delayed full swing | In a synthetic 20 fF output trace at `f_nom`, swing the output between 0.49 and 0.51·`VDD` for the first 4 µs after `EN` rising, then reach full swing for the rest of the 20 µs horizon, keeping the `VDD`/2 crossing times uniform throughout | R7 fails the startup time limit: the reported startup time is the end of the first full-level cycle, after 4 µs, even though every earlier cycle is in the frequency band. The same trace at full swing throughout passes |
+| NC-15 supply-current polarity and over-limit load | Run the R9 and R10 current checkers, with the bench's supply source and probe, on a known linear load from `VDD` to ground: 12 kΩ at 1.80 V (150 µA) for R9 and 1 MΩ (1.8 µA) for R10 | Each reports a positive mean draw equal to `VDD`/R and fails its row. Feeding the checker the sign-reversed current must be refused, not passed |
 
 For NC-1 record the two endpoint codes and frequencies at each corner.
 Require `min(f(0), f(2^N-1)) > f_nom` at `ll`,
@@ -874,8 +904,9 @@ For NC-7 also repeat the disconnected-driver case with leakage sufficient
 to bring the high-start pin below 0.1·`VDD` before 10 µs. The missing
 pull-down path must still fail R10 even if both voltage traces pass.
 
-NC-1 to NC-3 are the three the issue requires. NC-4 to NC-13 exercise the
-additional protocol, output-level, noise, standby and die-campaign checks.
+NC-1 to NC-3 are the three the issue requires. NC-4 to NC-15 exercise the
+additional protocol, startup, output-level, current, noise, standby and
+die-campaign checks.
 
 ## 9. Area and area efficiency
 
@@ -903,7 +934,7 @@ only when the block's own evidence supports one.
 |---|---|---|
 | Deck B xhrpoly with fixed C and `f ∝ 1/R` gives −5.78 % / +2.78 % frequency drift | This timing assumption alone exceeds R6 | Measure the implemented topology with its code held under Section 6 and compare its total error with R6 |
 | Comparator delay is unquantified | Delay and its effect on the next ramp can change the hot-side period | Section 6.3 step 3 requires the delay share and phase-time check |
-| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, passive corner composition, core phase-time probes, solver convergence, correlated die checks, fixed-reference startup, per-cycle duty and logic levels, standby output and core-state checks, fixed-window jitter and noise controls including joint cross-spectra | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
+| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, passive corner composition, core phase-time probes, solver convergence, correlated die checks, fixed-reference startup with per-cycle logic levels, per-cycle duty and logic levels, signed charge-based supply current, standby output and core-state checks, fixed-window jitter with its verdict-stability check and noise controls including joint cross-spectra | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
 | Process Monte Carlo omits the resistor sheet and MIM area variation in ngspice (Section 2.5) | The residual geometry variation cannot stand in for those terms | Open; a campaign must inject the documented sigmas and prove them with a control |
 | MIM has no temperature coefficient in the model or the documentation | At fixed R, 50 ppm/°C is 0.5 % of C over 100 °C, more than the 0.20 % target reserve; the stretch tier has none | Open uncertainty on R6; apply the signoff rule below |
@@ -1010,6 +1041,8 @@ Internet Archive snapshots. Datasheets [R35] and [R36] were read on 2026-12-22.
   (read via https://web.archive.org/web/20251209134736/https://www.analog.com/media/en/technical-documentation/data-sheets/max7375.pdf)
 - [R33] `2AMLogic/gf180-rcosc`, decision record 0025, on solver-artifact period
   spread. https://github.com/2AMLogic/gf180-rcosc/blob/main/spec/decision-records/0025-clock-pulse-width-informational.md
+  Original default-versus-tight measurement table:
+  https://github.com/2AMLogic/gf180-rcosc/blob/3ec00905c/sim/waveform/results/20261106T044600Z/README.md
 - [R34] `2AMLogic/gf180-rcosc`, README status block, on the schematic-to-extracted
   frequency shift. https://github.com/2AMLogic/gf180-rcosc
 - [R35] SiTime, SiT8008B Low Power Programmable Oscillator, rev. 1.08,
