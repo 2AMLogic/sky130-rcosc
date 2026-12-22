@@ -28,6 +28,10 @@ Three readings changed what the specification has to say:
   resistor, fixed C and `f ∝ 1/R`, the implied frequency drift is −5.78 % at
   125 °C and +2.78 % at −40 °C relative to 25 °C (spec Section 2.4).
   The hot magnitude is 2.3× the ±2.5 % post-trim target under those assumptions.
+  The 4.8:1 xhrpoly-to-uhrpoly ratio estimates compensation from body TC1
+  magnitudes at different reference temperatures. For first-order
+  compensation, the slopes of both terminal resistances, including their
+  heads, must sum to zero at 25 °C for the chosen geometries and bias.
 - **Two simulator-model findings limit future evidence**: ngspice-47.1 does
   not apply the uhrpoly body's temperature coefficient, and the resistor
   sheet and MIM area terms are inert in the installed process Monte Carlo
@@ -71,17 +75,20 @@ of the block, all thirteen rows at `Status: proposed`:
    complete period in the fixed 256 µs window (5–261 µs after enable), with
    noise coverage down to at least 390.625 Hz and convergence as both edges
    of the injection bandwidth extend. Match each realization across the
-   common band. Its paired change, including sampling and calibration
-   uncertainty, must stay within the strict 10 % convergence limit at each
-   extension. The absolute jitter grade includes circuit-weighted noise
+   common band. Its paired change, including numerical, sampling and
+   calibration uncertainty, must stay within the strict 10 % convergence
+   limit at each extension. The absolute jitter grade includes circuit-weighted noise
    below and above each injected band. An unbounded tail leaves the grade
    unresolved. The verdict must agree across timestep and bandwidth
    refinements. Independent device sources use
    separate noise streams. Joint linear-load tests check the complex
    cross-spectra of independent and model-correlated pairs before grading
-   jitter. The grade at each setting uses bounds on modeled-stimulus jitter
-   that account for spectral errors and their uncertainty, including
-   correlations (spec Section 7.4). R10 requires
+   jitter. At each setting enclose the noise-on crossing times and propagate
+   them through period differences, mean removal, RMS and normalization by
+   mean period. Carry the enclosure through the joint spectral uncertainty
+   (including correlations) and omitted-noise bounds. A final interval
+   straddling the tier limit leaves R11 unresolved
+   (spec Section 7.4). R10 requires
    standby runs with the falling 50 % crossing of the 10 ns `EN` ramp placed
    relative to the enabled core and divider events. Cover every interval,
    including those shorter than the ramp, and every event. Bound the shutdown
@@ -136,9 +143,9 @@ of the block, all thirteen rows at `Status: proposed`:
    NC-12 reduces the swing of one cycle while preserving its edge times.
    NC-13 duplicates a comparator noise stream while preserving both spectra.
    NC-14 delays full output swing past the startup limit while keeping the
-   frequency in band. NC-15 applies known over-limit loads to check the
-   supply-current sign for R9 and R10. NC-16 covers rising current with
-   15 µs and 1 ms decay times. NC-17 and NC-18 cover a low pulse on the
+   frequency in band. NC-15 checks probe polarity on known over-limit loads
+   and the signed R10 mean when a capacitor returns charge. NC-16 covers
+   rising current with 15 µs and 1 ms decay times. NC-17 and NC-18 cover a low pulse on the
    jitter trace and under-resolved current pulses, including two solver
    settings that agree while missing pulse charge. NC-19 exercises a
    false jitter pass caused by understated noise power. NC-20 demonstrates
@@ -153,7 +160,8 @@ of the block, all thirteen rows at `Status: proposed`:
    when the disable crossing falls inside a 2 ns core interval. NC-28
    tests ambiguous calibration and held-code frequency decisions, NC-29
    tests near-limit crossing times and levels, and NC-30 exposes a standby
-   path that exceeds the limit after passing the first window.
+   path that exceeds the limit after passing the first window. NC-31 puts
+   a shared noise-on timing error across the Target jitter limit.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
@@ -184,7 +192,9 @@ of the block, all thirteen rows at `Status: proposed`:
    proposed guarantee. Each disabled state is
    shown unique or startup is run or bounded from every reachable value (spec
    Section 7.2). Supply current is positive into the DUT and averaged as
-   delivered charge over elapsed time. Frequency and duty grade every complete cycle from 5 µs after
+   net delivered charge over elapsed time. With verified polarity, account
+   for charge returned to the supply and grade the signed window mean
+   against the upper limit. Frequency and duty grade every complete cycle from 5 µs after
    enable to the predeclared stop time, at least 21 µs. The gap at either
    end must be at most `1/(0.95·f_mean)` using that window's mean frequency.
    R9 requires a circuit-supported bound on the difference
@@ -274,8 +284,8 @@ fixed-location summary until ratification.
   die-campaign checks, fixed-reference startup, running-window edge
   deadlines and per-cycle duty and levels with crossing and voltage bounds,
   signed supply-current measurement with charge-resolution bounds,
-  fixed-window jitter extraction with matched realizations, a verdict-stability check and bounds on
-  in-band stimulus errors and omitted noise,
+  fixed-window jitter extraction with matched realizations, a verdict-stability
+  check and bounds on noise-on crossing errors, in-band stimulus errors and omitted noise,
   disabled-state startup and sustained standby coverage and the joint noise controls. Evidence against
   each row waits on its corresponding checks.
 - **The sampled grid and die campaign require batch simulation.** Each claimed tier needs
