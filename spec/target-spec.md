@@ -93,7 +93,7 @@ limits model validity to 0–5.0 V across the resistor and currents up to
 `RSCAPM` 5.8 Ω/sq. For uhrpoly it states that a separate implant sets 2000 Ω/sq
 and that "electrical and e-test specs are still TBD"; its spread therefore rests
 on the model corner files alone. The documentation publishes no temperature
-coefficient for either resistor or for MIM; those exist only in the models.
+coefficient for either resistor or for MIM. Only the resistor models supply one.
 
 ### 2.2 Measured corner values
 
@@ -294,8 +294,9 @@ The comparisons below apply to the proposed 16 MHz tier.
 - **Standby (R10).** The 1.8 V SiTime SiT8008B in standby (`ST` low)
   shuts down its internal circuits and weakly pulls the output low. Table 1
   gives 0.2 µA typical at 25 °C and 1.3 µA maximum over rated conditions
-  for the 1.8 V supply option [R35]. R10 proposes the same 200 nA as a
-  ceiling at G_ref, with the rail on and a 20 fF load. The packaged MEMS
+  for the 1.8 V supply option. Table 12 of the same revision lists 0.6 µA
+  typical for 1.8 V standby [R35]. R10 proposes a 200 nA ceiling at G_ref
+  (1.80 V, 25 °C), with the rail on and a 20 fF load. The packaged MEMS
   oscillator gives a powered-standby comparison. The SKY130 macro still
   needs its own stopped-core, output-low measurements (Section 7.3).
 - **Trim (R3, R4).** ST's ordinary steps reach 0.4 % maximum, with a
@@ -342,7 +343,7 @@ are reported as such and are not a claim.
 | R8 | Output duty cycle | 48–52 % in every complete steady-state cycle at 50 % `VDD`, 20 fF load | 49–51 % per cycle | G_vt for sampled results; Section 6.2 for full-range coverage | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
 | R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW at 1.80 V, 25 °C is 13.5 µW/MHz against 60 µW at 16 MHz (3.75 µW/MHz) [R22] and 2.8 µW/MHz [R21] | proposed |
 | R10 | Standby supply current and state | at most 200 nA with `EN` = 0 at the reference point, timing core stopped and `CLK_OUT` held low (Section 7.3) | at most 50 nA in the same state | G_ref | README budget; 1.8 V powered-standby comparison in Section 3.3 [R35] | proposed |
-| R11 | RMS period jitter | at most 0.1 % of the measured mean period (62.5 ps at 16 MHz), with the device-noise stimulus of Section 7.4 | at most 0.04 % (12.5 ps at 32 MHz) | G_ref; characterize G_vt and report its worst point | Engineering choice; published 63–390 ppm, including 160 ps (168 ppm) at 1.05 MHz [R16]; [R12], [R9], [R24]; transient-noise simulation target at G_ref (Section 7.4) | proposed |
+| R11 | RMS period jitter | at most 0.1 % of the measured mean period (62.5 ps at 16 MHz), including modeled device noise outside the simulated band (Section 7.4) | at most 0.04 % (12.5 ps at 32 MHz) | G_ref; characterize G_vt and report its worst point | Engineering choice; published 63–390 ppm, including 160 ps (168 ppm) at 1.05 MHz [R16]; [R12], [R9], [R24]; transient-noise simulation target at G_ref (Section 7.4) | proposed |
 | R12 | Area | at most 0.025 mm² (25 000 µm²), composed bounding box of the DRC-clean, LVS-matched layout | at most 0.015 mm² | layout | README; published active area 0.007–0.048 mm² (0.048 mm² at 16 MHz [R22]), Section 3.1 | proposed |
 | R13 | Area-Eff | `klt economy`: `bbox_tightness` = 1.0; dead margin at most 10 µm on any edge; largest empty region at most 20 % of the bounding box | additionally utilization at least 0.30, once an economy-review verdict supports a floor | layout | Fleet AREA-EFF convention; `klt economy --area-eff-*` (klayout-tools issue 1086); limits are an engineering choice | proposed |
 
@@ -391,7 +392,8 @@ MIM temperature drift has no line in this budget because the models carry no
 coefficient for it, and the unallocated 0.20 % does not cover it. As an
 illustration, not a measurement: at fixed R, a 50 ppm/°C capacitance
 coefficient changes C by 0.5 % from 25 °C to 125 °C. The term is an open
-uncertainty on R6 (Section 11).
+uncertainty on R6. The same drift can consume startup and duty margins
+when the ramp times change relative to the switching delays (Section 11).
 
 The comparator delay sits inside the temperature line. With `T_core = A + B`,
 where `A` is the time outside comparator propagation and `d = B / T_core`
@@ -454,12 +456,24 @@ nom and max. Resolve include paths against the pinned `libs.tech/combined/`.
   resistor and MIM models used here. If a design relies on a legacy device
   for the swept R or C, its corner needs separate model evidence.
 
-Check a composed `(mos, r, c)` with Appendix A deck A. Compare its two resistor
-readings to the named `(mos, r, r)` corner and its two MIM readings to the
-named `(mos, c, c)` corner. For `(sf, min, max)`, deck A matches `sf_ll`
-on xhrpoly (2751.064 Ω) and uhrpoly (3023.319 Ω), and `sf_hh` on both MIM
-capacitors (22.4094 pF each). Bench-local section generation is a harness
-gap (Section 11).
+Before accepting evidence from any composed `(mos, r, c)`, compare its
+resolved include list with the pinned MOS template. Only the R, C and
+legacy `rescap` substitutions specified above may differ. In particular
+verify the FET parameters, shared FET models and both MOS corner paths.
+Run Appendix A deck A on that section and its named references with the
+same geometry, biases, temperature and solver settings. Compare both
+resistances with `(mos, r, r)`, both capacitances with `(mos, c, c)`,
+and both drain-current magnitudes with the named nominal-passive `mos`
+section. Require each reading to agree within 0.1 % of its reference
+(comparison tolerance at this pin). Reject the composition if either the
+include check or any probe fails.
+
+For `(sf, min, max)`, the passive references are `sf_ll` for xhrpoly
+(2751.064 Ω) and uhrpoly (3023.319 Ω), and `sf_hh` for both MIMs
+(22.4094 pF each). The composed and named SF probes give 52.399 µA NMOS
+and 5.217 µA PMOS. The named `lh` section reproduces all four passive
+readings with TT transistors, which give 32.744 µA and 11.342 µA
+respectively (NC-21).
 
 ### 6.2 Grids
 
@@ -493,10 +507,12 @@ frequency alone does not establish startup or duty coverage. Subdivide and
 measure more points if the bounds exceed the available margins, keeping the
 original calibration code at each added point. Slopes inferred only from
 adjacent samples cannot exclude an interior extremum (NC-20). Record the
-bounding evidence, worst cell and margin for each row, including applicable
-Section 11 uncertainties. Until that evidence supports a row over every
-cell, label its results as sampled-grid only and keep its full-range signoff
-open. Apply the same qualification to R6 die yield.
+bounding evidence, worst cell and margin for each row. Include the
+Section 11 MIM drift bounds in the R6 error, R7 startup and R8 duty and
+level margins wherever the implemented circuit is sensitive. Until that
+evidence supports a row over every cell, label its results as sampled-grid
+only and keep its full-range signoff open. Apply the same qualification
+to R6 die yield.
 
 The sampled-grid grade requires every G_vt point. The selectors
 `ll`, `tt`, `hh`, `ss` and `ff` (logical corners tt/min/min,
@@ -571,8 +587,9 @@ Section 6.5.
 Record the logical `(mos, r, c)` and the library file and section actually
 loaded. For a composed corner, also record the PDK template section and the
 ordered list of resolved component files, including the FET, R and C
-parameter files and both legacy `rescap` files. Use paths relative to the
-pinned PDK so the section can be reproduced on another host.
+parameter files, both MOS corner paths and both legacy `rescap` files.
+Use paths relative to the pinned PDK. Save the deck A probe readings,
+their named references and the differences for all six comparisons.
 
 Record the tier, output configuration, `f_nom`, PDK revision, simulator
 version, netlist hash, solver settings and netlist basis (schematic or
@@ -927,15 +944,15 @@ uncertainty. If that uncertainty straddles the limit, collect more independent
 records. An unresolved or failed pair check prevents use of the jitter
 result, even if both individual densities pass. NC-13 tests that rejection.
 
-**Stimulus uncertainty in the jitter grade.** For every graded setting,
-bound the fractional RMS jitter of the modeled device-noise stimulus,
+**In-band stimulus uncertainty.** For each realization at every graded
+setting, bound the fractional RMS jitter due to the modeled in-band noise,
 including the measured errors and estimation uncertainty of the joint
 auto- and cross-spectra and their bias dependence. A stimulus within the
 20 % spectral tolerances can still understate jitter. Justify an interval
-`[J_lo, J_hi]` for the result that the modeled stimulus would produce under
-the declared period-statistic protocol. Include any approximation error of
-the mapping from noise to period variation and account for uncertainty in
-the mean period. For example, with a verified small-noise linear timing
+`[L_in, U_in]` for the modeled in-band result under the declared
+period-statistic protocol. Include sampling uncertainty, uncertainty in
+the mean period and approximation error in the mapping from noise to
+period variation. For example, with a verified small-noise linear timing
 response, propagate bounds on the joint spectral matrix through the timing
 sensitivity for the finite observation window, with residuals from the
 linear approximation and finite-window sampling uncertainty bounded.
@@ -951,11 +968,32 @@ period and a single contributing source (or a common power scale factor
 for the entire joint spectrum), a realized-to-modeled power ratio `k`
 scales RMS jitter by `sqrt(k)` for the same realization. If the ratio is
 bounded by `0 < k_min <= k <= k_max`, the measured fractional RMS `J` gives
-`J_lo = J/sqrt(k_max)` and `J_hi = J/sqrt(k_min)` in that case. For
-example, 61.2 ps at 81 % of the modeled power corresponds to 68 ps at
-modeled power, above the nominal Target limit (NC-19). Record the raw
+`L_in = J/sqrt(k_max)` and `U_in = J/sqrt(k_min)` for the power-scale
+uncertainty alone. For example, 61.2 ps at 81 % of the modeled power
+corresponds to 68 ps at modeled power, above the nominal Target limit
+(NC-19). Record the raw
 jitter, stimulus uncertainty, response evidence and modeled-stimulus
-bounds. Missing uncertainty evidence leaves the grade unresolved.
+bounds.
+
+**Noise below and above the injected band.** R11 covers the modeled
+device noise on both sides of the band at every graded setting. Bound the
+contribution to the same mean-removed, finite-window period statistic.
+For a verified linear timing response, integrate the joint source spectra
+in both omitted regions weighted by the circuit's phase-dependent
+sensitivity to period error. Include noise converted into timing error at
+switching and comparator decisions, source correlations, and uncertainty
+in the spectra and response. Document the integration limits and bound
+any remaining tails. A nonlinear response needs a validated bound on the
+change in the statistic when the omitted noise is included.
+
+For example, if that change in fractional RMS is at most `E_out`,
+including any change in the mean period, use
+`J_lo = max(0, L_in − E_out)` and `J_hi = U_in + E_out`.
+A tighter variance sum requires evidence that the cross term vanishes
+or a bound on it for the statistic being graded. Record both tail
+contributions and the resulting full-spectrum interval for each seed and
+setting. An unbounded tail leaves the jitter grade unresolved, even if
+successive bandwidth extensions agree (NC-24).
 
 Define the observation duration `W = 256 µs` at both tiers (engineering
 choice). This spans about 4096 periods at 16 MHz and 8192 at 32 MHz, including
@@ -970,20 +1008,29 @@ edges and the generator duration.
 A density match over a chosen band does not show that the band is wide enough.
 Independently double the upper edge (shorten the `TRNOISE` sampling interval,
 rescale its amplitude, and reduce the maximum step to match) and halve the
-lower edge, preserving the device spectral density on the overlap. For each
-extension the oscillator's fractional RMS jitter must change by less than 10 %.
-Also run with both edges extended together and require its change to be less
-than 10 % relative to the starting band. If any check fails, repeat from that
-wider band. Grade with the wider band when all three comparisons pass.
-Keep `W`, the window placement and the predeclared seeds fixed across these
-comparisons. Use at least 2048 complete periods for each compared measurement.
-If multiple seeds are needed to resolve sampling scatter against the 10 %
-limit, declare the seed set before the measurement campaign, report each
-seed's fixed-window result, and use the largest fractional RMS in the band
-comparisons. Establish that stimulus calibration uncertainty cannot mask a
-change of 10 % or more in those comparisons. A linear-load check supplements
-the oscillator convergence test. Use the corresponding modeled-stimulus
-bounds for grading at every compared setting.
+lower edge. Also extend both edges together. For each of the three
+comparisons use the same realization in the common band for every device
+channel, with the same phases, amplitudes and modeled cross-correlations.
+For example, generate one wideband source record per stream and derive
+each narrower input by selecting its frequency components on the same time
+origin. Verify that the common-band components match at the generator
+output when the sampling interval changes. A reused seed alone does not
+establish this. Keep the same window and at least 2048 complete periods.
+
+For **each predeclared seed and each extension** report the starting and
+extended in-band fractional RMS and their paired relative change
+`J_extended / J_start − 1`. Bound that change including stimulus calibration
+and paired sampling uncertainty (account for dependence between periods
+and between runs, for example by resampling matched time blocks longer
+than the justified correlation time). Record the uncertainty method and
+coverage. The interval for every pair must lie strictly inside (−10 %, +10 %). A
+straddling interval or an unresolved denominator prevents convergence.
+For a resolved violation widen the starting band and repeat all three
+comparisons. For unresolved sampling uncertainty obtain more paired
+evidence under a predeclared sampling plan. Keep all seed results (NC-23).
+Once all three comparisons pass, report the jointly extended band. Grade
+the absolute R11 limit using the full-spectrum intervals at every compared
+setting.
 
 The grading window is [5, 261] µs after the `EN` rising 50 % crossing.
 Include every consecutive complete period contained in that interval (no band
@@ -1060,6 +1107,10 @@ and other additional checks require the harness work listed in Section 11.
 | NC-18 under-resolved current pulses | Draw `115 µA + 220 µA · exp(100 · (cos(2π · 16 MHz · t) − 1))` (mean about 123.8 µA) and start from a 6.25 ns maximum step. Also draw `115 µA + 400 µA · exp(400 · (cos(2π · 16 MHz · (t − 12 ns)) − 1))` (mean about 123.0 µA); exercise the two initially agreeing, in-limit integrals described below. For the standby current checker, scale that second current by 1/600 (true mean about 205 nA) | Neither checker passes on agreement of under-resolved integrals. Both fail when the full charge is resolved with a justified error bound |
 | NC-19 understated noise stimulus | Use a synthetic linear timing response with 62.5 ns mean period, one contributing source, and 68 ps RMS period jitter at modeled power. Scale the source amplitude by 0.9, leaving the mean unchanged, and verify its 81 % power ratio | The raw 61.2 ps RMS passes the nominal limit and the density passes the 20 % check, but the modeled-stimulus grade fails at 68 ps when the scale is known. With insufficient stimulus bounds, the grade cannot pass |
 | NC-20 interior startup and duty excursion | Use synthetic per-point metrics with a valid full-swing clock at every sampled temperature: duty `50 + 3·exp(-((T − 55)/7)^2)` percent and sustained startup time `1 + 2·exp(-((T − 55)/7)^2)` µs, independent of supply and process (`T` in °C) | Target R7 and R8 pass at all grid points, but at 55 °C startup takes 3 µs and duty is 53 %. Report only sampled-grid passes; a full-range bound must expose the violation |
+| NC-21 wrong MOS, correct passives | Present named `lh` as composed `(sf, min, max)` at the Section 2 pin. Run deck A on the substitution and on the valid composition with their Section 6.1 references | All four passive readings agree. The TT include paths and MOS current pair reject the substitution. The valid SF composition passes all six comparisons and the include check |
+| NC-22 MIM temperature drift | Use a synthetic network with normalized capacitance `c = C(T)/C(25 °C)`, sustained startup `1.998c` µs, high time `30c + 2.49375` ns and period `55c + 7.5` ns. Keep the clock full-swing and the code fixed. Increase `c` from 1 to 1.005 at the hot point | Startup rises to 2.008 µs and duty rises from 51.990 % to 52.0012 %. Both Target rows fail over this range even though the fixed-C model passes |
+| NC-23 paired bandwidth change | At a fixed 62.5 ns mean period, supply exact matched-seed RMS pairs (starting, widened) of (60, 50) ps for A and (50, 60) ps for B | Both band maxima are 60 ps. The paired changes of −16.7 % and +20.0 % each fail the bandwidth check |
+| NC-24 excluded noise power | Use an analytic one-pole period-noise spectrum with variance through upper edge `B` proportional to `atan(B/fc)`, integrated from zero. Fix the mean at 62.5 ns and normalize to 54 ps RMS at `2fc`. Use exact in-band calibration | RMS at `4fc` and `8fc` is 59.09 and 61.72 ps. Each increase is below 10 %. The exact integral to infinity gives 64.32 ps and fails Target. With the tail bound withheld the result must stay unresolved |
 
 For NC-1 record the two endpoint codes and frequencies at each corner.
 Require `min(f(0), f(2^N-1)) > f_nom` at `ll`,
@@ -1092,9 +1143,9 @@ the same initially agreeing, in-limit pair scaled by 1/600 (about 191.667
 and 192.670 nA). The charge-resolution requirement leaves that pair
 unresolved.
 
-NC-1 to NC-3 are the three the issue requires. NC-4 to NC-20 exercise the
-additional protocol, startup, output-level, current, noise, standby and
-die-campaign checks.
+NC-1 to NC-3 are the three the issue requires. NC-4 to NC-24 exercise the
+additional protocol, startup, output-level, current, noise, standby,
+model and die-campaign checks.
 
 ## 9. Area and area efficiency
 
@@ -1122,10 +1173,10 @@ only when the block's own evidence supports one.
 |---|---|---|
 | Deck B xhrpoly with fixed C and `f ∝ 1/R` gives −5.78 % / +2.78 % frequency drift | This timing assumption alone exceeds R6 | Measure the implemented topology with its code held under Section 6 and compare its total error with R6 |
 | Comparator delay is unquantified | Delay and its effect on the next ramp can change the hot-side period | Section 6.3 step 3 requires the delay share and phase-time check |
-| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, passive corner composition, core phase-time probes, solver-stable calibration and held-code frequency grades, correlated die checks, fixed-reference startup with per-cycle logic levels, per-cycle duty and logic-level checks at both solver settings, signed charge-based supply current with settling, charge-resolution and refinement checks, a data-independent grading window in place of the suffix selection, output-level checks on the noise-on trace, standby output and core-state checks, fixed-window jitter with its verdict-stability check, modeled-stimulus uncertainty bounds and noise controls including joint cross-spectra | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
+| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, corner composition with MOS and passive reference probes, core phase-time probes, solver-stable calibration and held-code frequency grades, correlated die checks, fixed-reference startup with per-cycle logic levels, per-cycle duty and logic-level checks at both solver settings, signed charge-based supply current with settling, charge-resolution and refinement checks, a data-independent grading window in place of the suffix selection, output-level checks on the noise-on trace, standby output and core-state checks, fixed-window jitter with its verdict-stability check, paired bandwidth checks, bounds on in-band and omitted device noise, and joint cross-spectrum checks | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
 | Process Monte Carlo omits the resistor sheet and MIM area variation in ngspice (Section 2.5) | The residual geometry variation cannot stand in for those terms | Open; a campaign must inject the documented sigmas and prove them with a control |
-| MIM has no temperature coefficient in the model or the documentation | At fixed R, 50 ppm/°C is 0.5 % of C over 100 °C, more than the 0.20 % target reserve; the stretch tier has none | Open uncertainty on R6; apply the signoff rule below |
+| MIM has no temperature coefficient in the model or the documentation | A change in ramp time can alter frequency, the first qualifying cycle and the relative high and low durations | Open uncertainty on R6, R7 and R8. Apply the signoff rule below |
 | uhrpoly e-test limits are TBD [R1] | Its spread rests on model corner files | Carry this limitation into any trim-bank sizing that uses uhrpoly (Section 2.3) |
 | `VDD` = 1.98 V is 30 mV above the documented 1.95 V range for the 1.8 V FET models [R1] | Pinned-model results at 1.98 V are extrapolations | Keep the point in the sweep and apply the signoff rule below |
 | Layout parasitics | `gf180-rcosc` reads 27–32 % slower extracted than schematic [R34] | Bounds apply to the extracted netlist (Section 4) |
@@ -1142,12 +1193,18 @@ temperature range and bounding the applicable MOS and passive spreads.
 Document the coverage and measurement or model uncertainty for EE review.
 Until that evidence supports the affected bounds, 1.98 V signoff is open.
 
-For R6 signoff, characterize or bound the MIM temperature coefficient on the
-implemented timing network over −40..125 °C, from foundry characterization or
-independent silicon measurements. Add the resulting frequency bound to the
-magnitude of each simulated R6 error before comparing it with the limit, and
-document its uncertainty for EE review. Until then, simulated R6 results are
-reported as excluding MIM temperature drift, and R6 signoff is open.
+For full-range R6, R7 and R8, bound the change in the implemented MIM
+capacitances relative to the 25 °C trim point over −40..125 °C using
+foundry characterization or independent silicon measurements. Include its
+uncertainty. With the saved code held, propagate that range through each
+Section 6.2 cell. Add the adverse frequency shift to the R6 error bound.
+For R7 verify sustained startup and bound the latest qualifying cycle.
+For R8 bound duty in both directions and check both loaded output levels
+over the capacitance range (NC-22). A row can also use a topology-specific
+demonstration that its metric and qualifying conditions are insensitive to
+the drift. Report the resulting margin for each row. Where evidence is
+missing, identify the model's fixed-C assumption and leave that row's
+full-range signoff open.
 
 ## 12. References
 
@@ -1234,7 +1291,7 @@ Internet Archive snapshots. Datasheets [R35] and [R36] were read on 2026-12-22.
 - [R34] `2AMLogic/gf180-rcosc`, README status block, on the schematic-to-extracted
   frequency shift. https://github.com/2AMLogic/gf180-rcosc
 - [R35] SiTime, SiT8008B Low Power Programmable Oscillator, rev. 1.08,
-  Table 1 (`Vdd_1.8` standby current) and p. 9 (standby operation).
+  Tables 1 and 12 (1.8 V standby current), p. 9 (standby operation).
   https://www.sitime.com/datasheet/SiT8008
 - [R36] Microchip, PIC18(L)F2X/4XK22 Data Sheet DS40001412G, §2.6.1.1
   and register 2-3 (`OSCTUNE`).
@@ -1243,17 +1300,27 @@ Internet Archive snapshots. Datasheets [R35] and [R36] were read on 2026-12-22.
 ## Appendix A. Probe decks
 
 These four decks support the timing-device survey in Sections 2.2, 2.4
-and 2.5. Decks A–C were run on 2026-12-19 with ngspice-47.1. Deck D's
-seeded results are recorded below. Replace `PDK` with the absolute path to
+and 2.5. The original passive probes and decks B–C were run on 2026-12-19
+with ngspice-47.1. Deck A including the MOS probes was run on 2026-12-22
+with ngspice-47 on all 24 named sections and 21 compositions of Section 6.1.
+Deck D's seeded results are recorded below. Replace `PDK` with the absolute path to
 the installed `sky130A` directory at the pinned revision.
 
-**Deck A, corner values at 25 °C** (replace `CORNER` with `tt`, `ll`, `hh`, `hl`
-or `lh`). For the 10 µm MIM readings in Section 2.2, set `w=10 l=10` on
-both capacitor instances.
+**Deck A, corner values at 25 °C.** Select the named section for `CORNER`,
+or supply the bench-local library and section from Section 6.1. For the
+10 µm MIM readings in Section 2.2, set `w=10 l=10` on both capacitors.
+The MOS probes tie each body to its source and set both gate and drain
+0.9 V from the source in the conducting polarity.
 
 ```
-* A: passive-corner values of xhrpoly, uhrpoly and MIM
+* A: passive values and 1.8 V MOS operating points
 .lib PDK/libs.tech/combined/sky130.lib.spice CORNER
+Vg g 0 0.9
+Vdn dn 0 0.9
+Vdp dp 0 0.9
+Vsp sp 0 1.8
+Xn dn g 0 0 sky130_fd_pr__nfet_01v8 w=1 l=0.15
+Xp dp g sp sp sky130_fd_pr__pfet_01v8 w=1 l=0.15
 Vd 2 0 dc 0.5
 Xxh 2 3 0 sky130_fd_pr__res_high_po w=5.73 l=55.73
 Xuh 4 2 sub sky130_fd_pr__res_xhigh_po w=5.73 l=10
@@ -1269,7 +1336,7 @@ Vs sub 0 0
 op
 let rx = 0.5/abs(i(vm))
 let ru = 0.5/abs(i(vu))
-print rx ru
+print rx ru abs(i(vdn)) abs(i(vdp))
 ac dec 10 1e6 1.1e6
 let cx1 = -imag(i(vc))/(2*pi*frequency)
 let cx2 = -imag(i(vd2))/(2*pi*frequency)

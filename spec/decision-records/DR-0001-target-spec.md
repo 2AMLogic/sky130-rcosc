@@ -67,9 +67,13 @@ of the block, all thirteen rows at `Status: proposed`:
    and 12.5 ps for the 0.04 % stretch bound at 32 MHz. Jitter counts every
    complete period in the fixed 256 µs window (5–261 µs after enable), with
    noise coverage down to at least 390.625 Hz and convergence as both edges
-   of the injection bandwidth extend. The pass/fail verdict must also agree
-   across timestep and bandwidth refinements; a straddling result stays
-   unresolved. Independent device sources use
+   of the injection bandwidth extend. Match each realization across the
+   common band. Its paired change, including sampling and calibration
+   uncertainty, must stay within the strict 10 % convergence limit at each
+   extension. The absolute jitter grade includes circuit-weighted noise
+   below and above each injected band. An unbounded tail leaves the grade
+   unresolved. The verdict must agree across timestep and bandwidth
+   refinements. Independent device sources use
    separate noise streams. Joint linear-load tests check the complex
    cross-spectra of independent and model-correlated pairs before grading
    jitter. The grade at each setting uses bounds on modeled-stimulus jitter
@@ -91,7 +95,10 @@ of the block, all thirteen rows at `Status: proposed`:
    of every corner sweep.
 5. **Joint corner matrix.** Five MOS corners crossed with resistor and
    capacitor corners at min, nominal and max: 45 process corners, 675
-   temperature and supply points. Every point carries the comparator delay
+   temperature and supply points. Verify the resolved MOS includes of
+   each composed section against its named template. Compare both MOS
+   drain currents, both resistances and both capacitances with the named
+   references in spec Section 6.1. Every point carries the comparator delay
    and its share of the oscillator core period, counting both comparator
    polarities before any divider. Check the sum of both ramps and distinct
    delays against the observed core period using the actual ramp starts,
@@ -99,7 +106,9 @@ of the block, all thirteen rows at `Status: proposed`:
    simulations with the pinned models as extrapolated. Signoff there requires
    qualified models or independent silicon evidence (spec Section 11).
    The grid establishes sampled R6, R7 and R8 results; a full-range claim
-   needs the corresponding between-point bounds of spec Section 6.2.
+   needs the corresponding between-point bounds of spec Section 6.2,
+   including the effect of MIM temperature drift on the held-code
+   frequency, sustained startup, per-cycle duty and clock levels.
 6. **Negative controls.** Require measured endpoints both above nominal
    frequency at the faulted fast RC corner and both below at the slow
    corner before grading the two clips. Exercise startup deadlock with a
@@ -117,7 +126,11 @@ of the block, all thirteen rows at `Status: proposed`:
    jitter trace and under-resolved current pulses, including two solver
    settings that agree while missing pulse charge. NC-19 exercises a
    false jitter pass caused by understated noise power. NC-20 demonstrates
-   startup and duty violations between sampled temperatures.
+   startup and duty violations between sampled temperatures. NC-21
+   substitutes a TT section with the correct passives for an SF section.
+   NC-22 moves startup and duty beyond their limits with MIM drift.
+   NC-23 swaps the seed giving the largest RMS across bands, and NC-24
+   adds an analytically known noise tail that pushes jitter over Target.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
@@ -214,11 +227,13 @@ fixed-location summary until ratification.
   carries the trim calibration with its clip flag, the held-code sweep that
   refuses another code, and the waveform extractors. It still needs a
   solver-refined adjacent-code step and direction check, composition of the
-  passive corners that have no named library section, a core phase-time
+  passive corners that have no named library section with MOS and passive
+  reference checks, a core phase-time
   probe, solver convergence, correlated die-campaign checks, fixed-reference
   startup, per-cycle duty and output levels, signed supply-current
   measurement with charge-resolution bounds, fixed-window jitter extraction
-  with a verdict-stability check and modeled-stimulus uncertainty bounds,
+  with matched realizations, a verdict-stability check and bounds on
+  in-band stimulus errors and omitted noise,
   both standby state checks and the joint noise controls. Evidence against
   each row waits on its corresponding checks.
 - **The sampled grid and die campaign require batch simulation.** Each claimed tier needs
@@ -232,7 +247,9 @@ fixed-location summary until ratification.
   netlist; `gf180-rcosc` reads 27–32 % slower extracted than schematic.
 - **Full-range signoff is open.** R6 needs the die campaign, between-point
   error bounds and MIM temperature drift evidence. R7 and R8 need
-  between-point startup and duty/clock-level coverage, respectively.
+  between-point startup and duty/clock-level coverage, respectively,
+  including a bound on the effect of MIM drift or a demonstration of
+  insensitivity for the implemented topology.
   Qualification at 1.98 V also needs evidence.
 - **Deferred, deliberately**: a hot-temperature
   standby bound, a shutdown-time bound, and live `TRIM` behaviour.
