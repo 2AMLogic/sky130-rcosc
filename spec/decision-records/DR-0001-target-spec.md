@@ -72,7 +72,9 @@ of the block, all thirteen rows at `Status: proposed`:
    unresolved. Independent device sources use
    separate noise streams. Joint linear-load tests check the complex
    cross-spectra of independent and model-correlated pairs before grading
-   jitter (spec Section 7.4). R10 requires both
+   jitter. The grade at each setting uses bounds on modeled-stimulus jitter
+   that account for spectral errors and their uncertainty, including
+   correlations (spec Section 7.4). R10 requires both
    standby runs (disabling from verified high and low output phases) to meet
    the current and disabled-low bounds. Each run must also show the active
    pull-down path, zero core switching events in the standby window and the
@@ -94,8 +96,10 @@ of the block, all thirteen rows at `Status: proposed`:
    polarities before any divider. Check the sum of both ramps and distinct
    delays against the observed core period using the actual ramp starts,
    including any overshoot (spec Sections 3.2, 5 and 6.3). Mark 1.98 V
-   simulations with the pinned models as extrapolated. Signoff there requires qualified
-   models or independent silicon evidence (spec Section 11).
+   simulations with the pinned models as extrapolated. Signoff there requires
+   qualified models or independent silicon evidence (spec Section 11).
+   The grid establishes sampled R6, R7 and R8 results; a full-range claim
+   needs the corresponding between-point bounds of spec Section 6.2.
 6. **Negative controls.** Require measured endpoints both above nominal
    frequency at the faulted fast RC corner and both below at the slow
    corner before grading the two clips. Exercise startup deadlock with a
@@ -110,7 +114,10 @@ of the block, all thirteen rows at `Status: proposed`:
    frequency in band. NC-15 applies known over-limit loads to check the
    supply-current sign for R9 and R10. NC-16 covers rising current with
    15 µs and 1 ms decay times. NC-17 and NC-18 cover a low pulse on the
-   jitter trace and under-resolved current pulses.
+   jitter trace and under-resolved current pulses, including two solver
+   settings that agree while missing pulse charge. NC-19 exercises a
+   false jitter pass caused by understated noise power. NC-20 demonstrates
+   startup and duty violations between sampled temperatures.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
@@ -133,9 +140,10 @@ of the block, all thirteen rows at `Status: proposed`:
    enable to the predeclared stop time, at least 21 µs; the waveform selects
    no suffix. R9 requires a circuit-supported bound on the difference
    between the latest window mean and the settled mean. R9 uses that bound
-   and the solver refinement margin to grade the current. R10 also requires
-   solver refinement of its integral. R11 checks output levels on every
-   period of the noise-on trace (spec Sections 7.1, 7.3 and 7.4).
+   and the numerical margin to grade the current. Both R9 and R10 require
+   solver refinement of their integrals and an independently justified
+   bound on the refined integral's charge error, included in the margin.
+   R11 checks output levels on every period of the noise-on trace (spec Sections 7.1, 7.3 and 7.4).
 8. **Accuracy signoff.** The 45 deterministic corners retain systematic
    comparator trip shifts and omit random mismatch-induced offset.
    R3–R6 also need the seeded die campaign of spec Section 6.5: verified
@@ -209,7 +217,8 @@ fixed-location summary until ratification.
   passive corners that have no named library section, a core phase-time
   probe, solver convergence, correlated die-campaign checks, fixed-reference
   startup, per-cycle duty and output levels, signed supply-current
-  measurement, fixed-window jitter extraction with a verdict-stability check,
+  measurement with charge-resolution bounds, fixed-window jitter extraction
+  with a verdict-stability check and modeled-stimulus uncertainty bounds,
   both standby state checks and the joint noise controls. Evidence against
   each row waits on its corresponding checks.
 - **The sampled grid and die campaign require batch simulation.** Each claimed tier needs
@@ -221,8 +230,10 @@ fixed-location summary until ratification.
   coefficient, or any Monte Carlo campaign, is attempted.
 - **A schematic-stage pass is not a claim.** The bounds apply to the extracted
   netlist; `gf180-rcosc` reads 27–32 % slower extracted than schematic.
-- **Accuracy signoff is open.** The die campaign, between-point error
-  bounds, MIM temperature drift and qualification at 1.98 V still need evidence.
+- **Full-range signoff is open.** R6 needs the die campaign, between-point
+  error bounds and MIM temperature drift evidence. R7 and R8 need
+  between-point startup and duty/clock-level coverage, respectively.
+  Qualification at 1.98 V also needs evidence.
 - **Deferred, deliberately**: a hot-temperature
   standby bound, a shutdown-time bound, and live `TRIM` behaviour.
 - **Until ratification**, any change to a bound is a push to this PR, and a

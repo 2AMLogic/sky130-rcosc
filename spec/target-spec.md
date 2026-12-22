@@ -333,13 +333,13 @@ are reported as such and are not a claim.
 | # | Parameter | Target | Stretch | Graded on | Basis | Status |
 |---|---|---|---|---|---|---|
 | R1 | Supply and temperature range | `VDD` 1.8 V ± 10 % (1.62–1.98 V), −40..125 °C | — | every row | README; sky130 1.8 V core domain | proposed |
-| R2 | Nominal calibrated output frequency on `CLK_OUT`, 20 fF load | 16.0 MHz nominal, 15.92–16.08 MHz inclusive (R5) | 32.0 MHz nominal, 31.92–32.08 MHz inclusive (R5) | G_cal for frequency at `code_opt`. Separately grade high and low levels at G_cal and G_vt (Section 7.1) | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
+| R2 | Nominal calibrated output frequency on `CLK_OUT`, 20 fF load | 16.0 MHz nominal, 15.92–16.08 MHz inclusive (R5) | 32.0 MHz nominal, 31.92–32.08 MHz inclusive (R5) | G_cal for frequency at `code_opt`. Separately grade high and low levels at G_cal and G_vt (Section 7.1); Section 6.2 for full-range level coverage | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
 | R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the design-declared direction (Section 6.3); adjacent-code step at most 80 kHz (0.5 % of 16 MHz) at every code | same monotonicity; at most 80 kHz (0.25 % of 32 MHz) at every code | G_cal and dies (6.5) | README; ST ordinary steps are 0.3 % typical, with backward steps at segment boundaries [R25] | proposed |
 | R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz | reference span of at least 24.0–41.28 MHz and at least 10 unused codes at each end on every corner | G_cal and dies (6.5) | Reference spans derived from Section 2.3; code margins checked in Section 6.3 | proposed |
 | R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal and dies (6.5) | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
 | R6 | Held-code frequency accuracy | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % over the R1 temperature and supply range | at most 1.2 % | G_vt and dies (6.5) for sampled results, Section 6.2 for full-range coverage, Section 11 for model limits | README; total held-code error vs. TI factory ±3 % [R26]; ST reports initial error, temperature drift (−2 % / +1.5 %) and supply drift separately [R25]; [R28] −2.1 % / +1.6 % with its internal resistor (−0.8 % / +1.3 % assumes an ideal external resistor); Section 5 | proposed |
-| R7 | Startup time | at most 2.0 µs from `EN` rising to the end of the first sustained qualifying cycle (Section 7.2) | at most 0.8 µs | G_vt | README; [R25] startup 0.8 µs typ / 1.2 µs max, stabilisation 3 µs typ / 5 µs max; [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
-| R8 | Output duty cycle | 48–52 % in every complete steady-state cycle at 50 % `VDD`, 20 fF load | 49–51 % per cycle | G_vt | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
+| R7 | Startup time | at most 2.0 µs from `EN` rising to the end of the first sustained qualifying cycle (Section 7.2) | at most 0.8 µs | G_vt for sampled results; Section 6.2 for full-range coverage | README; [R25] startup 0.8 µs typ / 1.2 µs max, stabilisation 3 µs typ / 5 µs max; [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
+| R8 | Output duty cycle | 48–52 % in every complete steady-state cycle at 50 % `VDD`, 20 fF load | 49–51 % per cycle | G_vt for sampled results; Section 6.2 for full-range coverage | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
 | R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW at 1.80 V, 25 °C is 13.5 µW/MHz against 60 µW at 16 MHz (3.75 µW/MHz) [R22] and 2.8 µW/MHz [R21] | proposed |
 | R10 | Standby supply current and state | at most 200 nA with `EN` = 0 at the reference point, timing core stopped and `CLK_OUT` held low (Section 7.3) | at most 50 nA in the same state | G_ref | README budget; 1.8 V powered-standby comparison in Section 3.3 [R35] | proposed |
 | R11 | RMS period jitter | at most 0.1 % of the measured mean period (62.5 ps at 16 MHz), with the device-noise stimulus of Section 7.4 | at most 0.04 % (12.5 ps at 32 MHz) | G_ref; characterize G_vt and report its worst point | Engineering choice; published 63–390 ppm, including 160 ps (168 ppm) at 1.05 MHz [R16]; [R12], [R9], [R24]; transient-noise simulation target at G_ref (Section 7.4) | proposed |
@@ -470,18 +470,33 @@ gap (Section 11).
 | G_vt | every process corner at −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V, `code_opt` held | 675 |
 
 The five temperatures sample the quadratic resistor drift (Section 2.4).
-A pass at all 675 points establishes R6 **on the sampled grid only**.
-For full-range R6, bound the largest absolute held-code error inside every
-temperature–supply cell as well as on its boundaries, for each claimed
-process corner and die. For example, justify upper bounds on the absolute
-temperature and supply slopes of the signed error throughout a cell. Add
-each slope bound times half its axis spacing to the worst absolute error at
-the four vertices. Subdivide and measure more points if that bound exceeds
-the available margin, keeping the original calibration code at every added
-point. Slopes inferred only from adjacent samples cannot exclude an
-interior extremum. Record the bounding evidence, worst cell
-and margin including the Section 11 uncertainties. Without it, label the
-result and any die yield as sampled-grid only.
+A pass at all 675 points establishes R6, R7 and R8 **on the sampled grid
+only**. The R2 output-level results on G_vt have the same sampled-grid
+qualification as the R8 level checks. For full-range coverage, bound the
+behavior inside every temperature–supply cell as well as on its boundaries,
+for each claimed process corner and, for R6 yield, each claimed passing die. In particular:
+
+- R6 needs a bound on the largest absolute held-code frequency error.
+- R7 needs evidence of sustained qualifying startup throughout the cell,
+  including freedom from non-start and stalls, and an upper bound on the
+  startup time under the Section 7.2 definition.
+- R8 needs evidence of valid oscillation and output levels throughout the
+  cell and lower and upper bounds on the duty of every graded cycle.
+
+For example, if the relevant metric has justified upper bounds on its
+absolute temperature and supply slopes throughout a cell, add each slope
+bound times half its axis spacing to the worst value at the four vertices
+(for a lower bound, subtract from the minimum). For startup and per-cycle
+duty, justify any assumptions of continuity and the absence of changes in
+clock state or cycle behavior on which those bounds depend. A bound on
+frequency alone does not establish startup or duty coverage. Subdivide and
+measure more points if the bounds exceed the available margins, keeping the
+original calibration code at each added point. Slopes inferred only from
+adjacent samples cannot exclude an interior extremum (NC-20). Record the
+bounding evidence, worst cell and margin for each row, including applicable
+Section 11 uncertainties. Until that evidence supports a row over every
+cell, label its results as sampled-grid only and keep its full-range signoff
+open. Apply the same qualification to R6 die yield.
 
 The sampled-grid grade requires every G_vt point. The selectors
 `ll`, `tt`, `hh`, `ss` and `ff` (logical corners tt/min/min,
@@ -520,8 +535,9 @@ they must show; the gaps between the two are listed in Section 11.
 3. **Code held, sweep.** With `code_opt(p)` fixed, measure `f` at every G_vt
    point of that corner. A point measured at any other code is refused, so a
    re-trimmed sweep cannot be reported as a held-code one. Grade R6 on these
-   points as specified in Section 6.2 and R8 on each steady cycle. Use the
-   saved code at both solver settings for each point (Section 7.1). Each point
+   points and R8 on each steady cycle, with the coverage qualification in
+   Section 6.2. Use the saved code at both solver settings for each point
+   (Section 7.1). Each point
    records `f`, its signed error, minimum and maximum cycle duty, the
    worst high and low levels from Section 7.1, active current and both
    comparator delays with their summed core-period share
@@ -542,11 +558,13 @@ Not allowed under any row: re-optimising the code at a temperature or supply
 point (a different, laxer claim); trimming at a temperature other than 25 °C;
 reporting a re-trimmed sweep as a held-code sweep.
 
-Passes from steps 1–3 are **deterministic corner passes**. The 45 process
-corners omit local device mismatch, including random mismatch-induced
-comparator offset. Systematic shifts in comparator trip voltage are part of
-the measured corner behavior. Signoff of R3–R6 also needs the local mismatch
-and process variation in the die campaign of Section 6.5.
+Passes from steps 1–4 are **deterministic corner passes**. R6–R8 passes are
+sampled-grid results until the corresponding Section 6.2 coverage is
+established. The 45 process corners omit local device mismatch, including
+random mismatch-induced comparator offset. Systematic shifts in comparator
+trip voltage are part of the measured corner behavior. Signoff of R3–R6
+also needs the local mismatch and process variation in the die campaign of
+Section 6.5.
 
 ### 6.4 Record fields
 
@@ -565,8 +583,10 @@ step, the pairwise refinement results (Section 7.1), strict monotonicity,
 declared and observed directions, `code_opt`, its
 residual, and the unused code counts `code_opt` and `2^N - 1 - code_opt` at
 the two code ends. Record the
-Section 6.3 step 3 measurements for each G_vt point and flag all 1.98 V
-simulations with the pinned models as extrapolated per Section 11.
+Section 6.3 step 3 measurements and the startup grade for each G_vt point.
+Record the coverage qualification separately for R6, R7 and R8 (Section 6.2)
+and flag all 1.98 V simulations with the pinned models as extrapolated per
+Section 11.
 
 ### 6.5 Die campaign for accuracy signoff
 
@@ -794,14 +814,37 @@ unresolved. Record every `I_k`, the horizon, and `r` with its supporting evidenc
 transient a second time with `reltol`, `abstol` and `chgtol` tightened tenfold
 and the maximum step halved. Integrate the latest three R9 windows and the
 standby window of each disable phase over identical time bounds in both runs.
-Record both means and take `u = abs(I_refined - I_previous)` for the graded
-window. For R9, apply the settling test to the refined run and use
+Record both means and their absolute difference
+`dI = abs(I_refined - I_previous)` for the graded window.
+
+Two solver settings can both miss the same narrow supply-current pulse.
+Establish a separate, justified absolute error bound `q` (in coulombs) on
+the refined window's net delivered charge, including transient solution and
+integration errors. Identify supply-current paths and their shortest relevant
+transients at that operating point, including switching and displacement
+currents. Justify the actual time resolution of the solver and saved current
+trace against those transients, and bound any remaining unresolved charge
+over the entire window. For example, bound the current within each integration
+interval from circuit-supported current and slew limits, including intervals
+between pulses, and integrate the envelopes. Alternatively, use an
+independent charge calculation with justified error bounds, including all
+supply paths, the number of events and any returned charge. A pulse of
+unknown shape can be covered by an upper bound on its area and repetition
+count. Agreement of sampled integrals alone supplies no charge-error bound.
+Record the transient time scales, step sizes and the derivation of `q` for
+each graded window and disable phase.
+
+For a window of duration `D`, use `u = dI + q/D` as the numerical margin.
+For R9, apply the settling test to the refined run and use
 `I_refined + r + u` as the upper bound and `I_refined - r - u` as the lower
 bound. For R10, use `I_refined + u` and `I_refined - u`.
-A pass requires `u` at most 1 % of the limit and the upper bound at or below
-the limit. A lower bound above the limit fails. Otherwise refine again on the
-latest two settings or extend the R9 run within its declared horizon if the
-settling bound limits the grade. An unresolved point cannot pass (NC-18).
+A pass requires the justified charge bound, `u` at most 1 % of the limit
+and the upper bound at or below the limit. With justified bounds, a lower
+bound above the limit fails. Otherwise refine again on the latest two
+settings, improve the charge bound, or extend the R9 run within its declared
+horizon if the settling bound limits the grade. Missing charge-resolution
+evidence or an unresolved point prevents a pass even if the means agree
+(NC-18).
 
 The disabled state must also hold `CLK_OUT` low, because a capacitive load
 stuck high draws no steady current. Run two standby transients from steady
@@ -856,7 +899,9 @@ basis, injection points, source spectral density and bandwidth, and the
 `TRNOISE` amplitudes, sampling intervals, flicker parameters and seeds.
 Verify each distinct stimulus in a linear test load. Its estimated spectral
 density must agree with the stated density within 20 % over the stated
-bandwidth before the result can be used.
+bandwidth before the result can be used. The density tolerance is a stimulus
+qualification check; Section 7.4 grading also accounts for its effect on
+the jitter.
 
 Assign independent random streams to distinct device noise sources unless
 the device model specifies a physical correlation. Record the mapping from
@@ -882,6 +927,36 @@ uncertainty. If that uncertainty straddles the limit, collect more independent
 records. An unresolved or failed pair check prevents use of the jitter
 result, even if both individual densities pass. NC-13 tests that rejection.
 
+**Stimulus uncertainty in the jitter grade.** For every graded setting,
+bound the fractional RMS jitter of the modeled device-noise stimulus,
+including the measured errors and estimation uncertainty of the joint
+auto- and cross-spectra and their bias dependence. A stimulus within the
+20 % spectral tolerances can still understate jitter. Justify an interval
+`[J_lo, J_hi]` for the result that the modeled stimulus would produce under
+the declared period-statistic protocol. Include any approximation error of
+the mapping from noise to period variation and account for uncertainty in
+the mean period. For example, with a verified small-noise linear timing
+response, propagate bounds on the joint spectral matrix through the timing
+sensitivity for the finite observation window, with residuals from the
+linear approximation and finite-window sampling uncertainty bounded.
+An independently validated conservative upper jitter bound from a joint
+stimulus envelope is also acceptable for a pass (use zero as the lower
+bound when only the upper bound is justified). Its conservatism must be
+justified for the circuit's timing response, including physical source
+correlations. Merely increasing one source's
+power does not establish that bound for a correlated or nonlinear response.
+
+In the special case of a verified linear timing response, unchanged mean
+period and a single contributing source (or a common power scale factor
+for the entire joint spectrum), a realized-to-modeled power ratio `k`
+scales RMS jitter by `sqrt(k)` for the same realization. If the ratio is
+bounded by `0 < k_min <= k <= k_max`, the measured fractional RMS `J` gives
+`J_lo = J/sqrt(k_max)` and `J_hi = J/sqrt(k_min)` in that case. For
+example, 61.2 ps at 81 % of the modeled power corresponds to 68 ps at
+modeled power, above the nominal Target limit (NC-19). Record the raw
+jitter, stimulus uncertainty, response evidence and modeled-stimulus
+bounds. Missing uncertainty evidence leaves the grade unresolved.
+
 Define the observation duration `W = 256 µs` at both tiers (engineering
 choice). This spans about 4096 periods at 16 MHz and 8192 at 32 MHz, including
 slow period variation on a common time scale. The noise stimulus must represent
@@ -905,8 +980,10 @@ comparisons. Use at least 2048 complete periods for each compared measurement.
 If multiple seeds are needed to resolve sampling scatter against the 10 %
 limit, declare the seed set before the measurement campaign, report each
 seed's fixed-window result, and use the largest fractional RMS in the band
-comparisons and for grading. A linear-load check supplements the oscillator
-convergence test.
+comparisons. Establish that stimulus calibration uncertainty cannot mask a
+change of 10 % or more in those comparisons. A linear-load check supplements
+the oscillator convergence test. Use the corresponding modeled-stimulus
+bounds for grading at every compared setting.
 
 The grading window is [5, 261] µs after the `EN` rising 50 % crossing.
 Include every consecutive complete period contained in that interval (no band
@@ -922,15 +999,19 @@ removed.
 R11 also requires a **stable verdict** under refinement; the 10 % convergence
 allowances alone do not give one. At 16 MHz, 62 ps passes the 62.5 ps limit
 and 64 ps fails it although they differ by only about 3 %. Compare the
-pass/fail verdict against the tier's fractional limit (using each setting's
-own mean period and largest seed value) at the grading settings and at each
-refinement of them: the maximum step halved, the upper band edge doubled, the
-lower edge halved, and both edges extended together. Accept the verdict only
-if all of these agree. If they straddle the limit, take the finest settings
-as the new grading settings and repeat every comparison. The result stays
-**unresolved**, and cannot pass R11, until the latest set of settings agrees;
-a stable violation fails. Keep all settings and results, including the
-straddling ones, in the record.
+verdict against the tier's fractional limit at the grading settings and at
+each refinement of them: the maximum step halved, the upper band edge
+doubled, the lower edge halved, and both edges extended together. At each
+setting a pass requires `J_hi` at or below the limit; a failure requires
+`J_lo` above the limit or an observed clock failure. Take the maximum
+lower and upper bounds across the predeclared seeds, each using its own
+mean period. An interval crossing the limit, or missing bounds, leaves
+the jitter grade unresolved. All settings must have the same resolved
+verdict. For disagreement or straddling bounds, refine the solver, bandwidth
+or stimulus uncertainty as needed, take the finest settings as the new
+grading settings and repeat every comparison. An unresolved result cannot
+pass R11; a stable violation fails. Keep all settings and results,
+including the straddling ones, in the record.
 
 Apply the output-level check of Section 7.1 to every complete period in the
 window on the noise-on trace, at every seed and setting. Half-supply crossings
@@ -976,7 +1057,9 @@ and other additional checks require the harness work listed in Section 11.
 | NC-15 supply-current polarity and over-limit load | Run the R9 and R10 current checkers, with the bench's supply source and probe, on a known linear load from `VDD` to ground: 12 kΩ at 1.80 V (150 µA) for R9 and 1 MΩ (1.8 µA) for R10 | Each reports a positive mean draw equal to `VDD`/R and fails its row. Feeding the checker the sign-reversed current must be refused, not passed |
 | NC-16 supply current still rising | Use a full-swing 16 MHz clock on 20 fF with a rising crossing at 10 µs. Draw `150 µA − 60 µA · exp(−t / 15 µs)` and, separately, `121 µA − 2 µA · exp(−t / 1 ms)` from `VDD`, with `t` from `EN` rising. Derive each settling bound from its analytic window mean | Both stay unresolved at 40 µs. For the 1 ms tail, the 30–40 µs mean is 119.069 µA and the remaining change is 1.931 µA, above the 1.2 µA cap. With numerically resolved integrals, the 15 µs fixture fails by 80 µs and the 1 ms fixture fails by 2 ms |
 | NC-17 low pulse in the jitter trace | On a passing noise-on trace, or a synthetic one with in-limit jitter, lower one pulse's peak to 1.12 V at 1.80 V while preserving its half-supply crossings | R11 fails on output level with RMS jitter, period count and gaps unchanged |
-| NC-18 under-resolved current pulses | Draw `115 µA + 220 µA · exp(100 · (cos(2π · 16 MHz · t) − 1))` (mean about 123.8 µA) and start from a 6.25 ns maximum step | R9 gives no pass while refinements disagree, and fails once they agree |
+| NC-18 under-resolved current pulses | Draw `115 µA + 220 µA · exp(100 · (cos(2π · 16 MHz · t) − 1))` (mean about 123.8 µA) and start from a 6.25 ns maximum step. Also draw `115 µA + 400 µA · exp(400 · (cos(2π · 16 MHz · (t − 12 ns)) − 1))` (mean about 123.0 µA); exercise the two initially agreeing, in-limit integrals described below. For the standby current checker, scale that second current by 1/600 (true mean about 205 nA) | Neither checker passes on agreement of under-resolved integrals. Both fail when the full charge is resolved with a justified error bound |
+| NC-19 understated noise stimulus | Use a synthetic linear timing response with 62.5 ns mean period, one contributing source, and 68 ps RMS period jitter at modeled power. Scale the source amplitude by 0.9, leaving the mean unchanged, and verify its 81 % power ratio | The raw 61.2 ps RMS passes the nominal limit and the density passes the 20 % check, but the modeled-stimulus grade fails at 68 ps when the scale is known. With insufficient stimulus bounds, the grade cannot pass |
+| NC-20 interior startup and duty excursion | Use synthetic per-point metrics with a valid full-swing clock at every sampled temperature: duty `50 + 3·exp(-((T − 55)/7)^2)` percent and sustained startup time `1 + 2·exp(-((T − 55)/7)^2)` µs, independent of supply and process (`T` in °C) | Target R7 and R8 pass at all grid points, but at 55 °C startup takes 3 µs and duty is 53 %. Report only sampled-grid passes; a full-range bound must expose the violation |
 
 For NC-1 record the two endpoint codes and frequencies at each corner.
 Require `min(f(0), f(2^N-1)) > f_nom` at `ll`,
@@ -990,7 +1073,26 @@ For NC-7 also repeat the disconnected-driver case with leakage sufficient
 to bring the high-start pin below 0.1·`VDD` before 10 µs. The missing
 pull-down path must still fail R10 even if both voltage traces pass.
 
-NC-1 to NC-3 are the three the issue requires. NC-4 to NC-18 exercise the
+For NC-18, the second active-current fixture is periodic with zero settling
+error. Use a 16 MHz full-swing clock driving 20 fF from an independent
+source, with 0.5 ns rise and fall times and 30.75 ns high plateau. At
+1.80 V, run to 41 µs and average the signed supply draw over
+30.00025–40.00025 µs (160 periods). Start with maximum steps 6.25 ns
+and 3.125 ns and tighten `reltol`, `abstol` and `chgtol` from
+`1e-3`, `1e-12` and `1e-14` tenfold on the second run. The two
+under-resolved means can be about 115.0 and 115.6 µA despite the true
+mean of about 123.0 µA. Exercise the acceptance checker with that pair
+even on a simulator whose adaptive steps happen to resolve the pulse.
+Use an independent integral of the analytic load over a whole number of
+periods as the charge reference, and refine the actual trace until the
+derived bounds support the failure. For the scaled standby fixture,
+integrate over the 1 µs standby window (16 whole periods) with the
+core-state and output checks isolated in their passing states. Exercise
+the same initially agreeing, in-limit pair scaled by 1/600 (about 191.667
+and 192.670 nA). The charge-resolution requirement leaves that pair
+unresolved.
+
+NC-1 to NC-3 are the three the issue requires. NC-4 to NC-20 exercise the
 additional protocol, startup, output-level, current, noise, standby and
 die-campaign checks.
 
@@ -1020,7 +1122,7 @@ only when the block's own evidence supports one.
 |---|---|---|
 | Deck B xhrpoly with fixed C and `f ∝ 1/R` gives −5.78 % / +2.78 % frequency drift | This timing assumption alone exceeds R6 | Measure the implemented topology with its code held under Section 6 and compare its total error with R6 |
 | Comparator delay is unquantified | Delay and its effect on the next ramp can change the hot-side period | Section 6.3 step 3 requires the delay share and phase-time check |
-| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, passive corner composition, core phase-time probes, solver-stable calibration and held-code frequency grades, correlated die checks, fixed-reference startup with per-cycle logic levels, per-cycle duty and logic-level checks at both solver settings, signed charge-based supply current with its settling and refinement checks, a data-independent grading window in place of the suffix selection, output-level checks on the noise-on trace, standby output and core-state checks, fixed-window jitter with its verdict-stability check and noise controls including joint cross-spectra | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
+| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, passive corner composition, core phase-time probes, solver-stable calibration and held-code frequency grades, correlated die checks, fixed-reference startup with per-cycle logic levels, per-cycle duty and logic-level checks at both solver settings, signed charge-based supply current with settling, charge-resolution and refinement checks, a data-independent grading window in place of the suffix selection, output-level checks on the noise-on trace, standby output and core-state checks, fixed-window jitter with its verdict-stability check, modeled-stimulus uncertainty bounds and noise controls including joint cross-spectra | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
 | Process Monte Carlo omits the resistor sheet and MIM area variation in ngspice (Section 2.5) | The residual geometry variation cannot stand in for those terms | Open; a campaign must inject the documented sigmas and prove them with a control |
 | MIM has no temperature coefficient in the model or the documentation | At fixed R, 50 ppm/°C is 0.5 % of C over 100 °C, more than the 0.20 % target reserve; the stretch tier has none | Open uncertainty on R6; apply the signoff rule below |
