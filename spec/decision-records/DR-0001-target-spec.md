@@ -61,9 +61,12 @@ of the block, all thirteen rows at `Status: proposed`:
 3. **New rows**: trim coverage without clipping (R4), one-point calibration
    within ±0.5 % at 25 °C and 1.80 V (R5), RMS period jitter of at most 0.1 %
    of the measured mean period by device-noise transient injection (R11),
-   and an `Area-Eff` row checked by `klt economy` (R13). R11 grades the
-   reference point and reports worst-grid characterization with noise
-   derived at each point. Its nominal equivalents are 62.5 ps at 16 MHz
+   and an `Area-Eff` row (R13). R13 Target requires the three `klt economy`
+   geometry checks and a passing `economy-review` on the same GDSII and
+   top cell. Record the layout hash, report and spacing rationale. Stretch
+   inherits that review, independently of its conditional utilization floor.
+   R11 grades the reference point and reports worst-grid characterization
+   with noise derived at each point. Its nominal equivalents are 62.5 ps at 16 MHz
    and 12.5 ps for the 0.04 % stretch bound at 32 MHz. Jitter counts every
    complete period in the fixed 256 µs window (5–261 µs after enable), with
    noise coverage down to at least 390.625 Hz and convergence as both edges
@@ -85,8 +88,13 @@ of the block, all thirteen rows at `Status: proposed`:
    outcomes over the relative timings, including event races. Verify high
    and low output before disable in the respective runs. Every run must meet
    the current and disabled-low bounds and show the active pull-down path,
-   zero core switching events in the standby window and the
-   state that inhibits the next cycle (spec Section 7.3).
+   zero core switching events in the first 10–11 µs observation window
+   and the state that inhibits the next cycle. R10 bounds the mean over
+   **every** 1 µs window starting at least 10 µs after disable at G_ref
+   (200 nA Target, 50 nA Stretch). Bound the later draw from all reachable
+   disabled states, including slow bias or leakage tails, while the core
+   stays stopped and the pin driven low. Without that evidence the first
+   window alone leaves R10 unresolved (spec Section 7.3).
 4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
    then that code held across −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V.
    Check each point's recorded code against the code saved for the claimed
@@ -142,27 +150,38 @@ of the block, all thirteen rows at `Status: proposed`:
    NC-25 tests overdue edges and valid partial cycles at the startup horizon
    and both running-window boundaries. NC-26 hides a non-starting disabled
    state from the operating-point solve. NC-27 makes the inhibit fail only
-   when the disable crossing falls inside a 2 ns core interval.
+   when the disable crossing falls inside a 2 ns core interval. NC-28
+   tests ambiguous calibration and held-code frequency decisions, NC-29
+   tests near-limit crossing times and levels, and NC-30 exposes a standby
+   path that exceeds the limit after passing the first window.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
    record. R5 supplies R2's frequency tolerance at each tier. Both solver
    settings must agree on the selected code and on whether its residual,
    the R4 reference endpoints and code margins, and the R6 held-code error
-   at each point meet their respective limits.
+   at each point meet their respective limits. Require justified frequency
+   intervals for every code and every held-code point. All admissible values
+   must select the same nearest code under the lower-code tie rule before
+   assigning its code margins. Grade each endpoint, residual and held-code
+   frequency against its bound using the whole interval.
    Every graded cycle on the loaded output must reach at least
    0.9·`VDD` high and at most 0.1·`VDD` low to qualify for R2 and R8,
    including every held-code G_vt point. Grade high and low separately in
-   both runs, and duty per cycle in both runs at each G_vt point. A changed
-   verdict requires further refinement before the row can pass (spec
+   both runs, and duty per cycle in both runs at each G_vt point. Enclose
+   crossing times and phase voltage extrema. A changed verdict or a bound
+   straddling a limit requires better evidence before the row can pass (spec
    Section 7.1). R7 uses a fixed 20 µs startup
    trace and a final-frequency reference
    independently checked in two fixed 5 µs windows. The startup limit applies
    to the first completed cycle within ±5 % of that reference and meeting the
    loaded output levels, whose successors do both through the horizon, with no
    edge overdue at the horizon (more than `1/(0.95·f_final)` since the last
-   one). R7 applies after at least 10 µs of `EN` low. Startup following a
-   shorter low pulse is outside the proposed guarantee. Each disabled state is
+   one). Propagate edge and level bounds through both reference windows,
+   qualification and the horizon check. The latest admissible completion
+   relative to the enable crossing must meet R7. R7 applies after at least
+   10 µs of `EN` low. Startup following a shorter low pulse is outside the
+   proposed guarantee. Each disabled state is
    shown unique or startup is run or bounded from every reachable value (spec
    Section 7.2). Supply current is positive into the DUT and averaged as
    delivered charge over elapsed time. Frequency and duty grade every complete cycle from 5 µs after
@@ -175,7 +194,12 @@ of the block, all thirteen rows at `Status: proposed`:
    bound on the refined integral's charge error, included in the margin.
    R11 checks output levels on every period of the noise-on trace (spec Sections 7.1, 7.3 and 7.4).
 8. **Accuracy signoff.** The 45 deterministic corners retain systematic
-   comparator trip shifts and omit random mismatch-induced offset.
+   comparator trip shifts and omit random mismatch-induced offset. For the
+   Section 5 budget, normalize calibration residual, temperature shift at
+   1.80 V and supply shift at each temperature to the tier's `f_nom`.
+   Include temperature–supply interaction in the supply term. The absolute
+   allocations sum to 2.30 % for Target and 1.20 % for Stretch. Grade the
+   measured total separately against R6.
    R3–R6 also need the seeded die campaign of spec Section 6.5: verified
    process and mismatch variation, one calibration per die with the code held,
    and at least 99 % yield at one-sided 95 % confidence. Verify the shared draw
@@ -246,12 +270,13 @@ fixed-location summary until ratification.
   solver-refined adjacent-code step and direction check with frequency-error
   bounds, composition of the passive corners that have no named library
   section with MOS and passive reference checks, a core phase-time probe,
-  solver convergence, correlated die-campaign checks, fixed-reference
-  startup, running-window edge deadlines, per-cycle duty and output levels,
+  frequency intervals for calibration and held-code grades, correlated
+  die-campaign checks, fixed-reference startup, running-window edge
+  deadlines and per-cycle duty and levels with crossing and voltage bounds,
   signed supply-current measurement with charge-resolution bounds,
   fixed-window jitter extraction with matched realizations, a verdict-stability check and bounds on
   in-band stimulus errors and omitted noise,
-  the disabled-state startup and standby coverage and the joint noise controls. Evidence against
+  disabled-state startup and sustained standby coverage and the joint noise controls. Evidence against
   each row waits on its corresponding checks.
 - **The sampled grid and die campaign require batch simulation.** Each claimed tier needs
   45 full code sweeps and 675 swept points with startup and transient-noise
