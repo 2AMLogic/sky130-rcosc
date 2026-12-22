@@ -24,9 +24,10 @@ Three readings changed what the specification has to say:
   Size the bank with its implemented unit cells, parasitics and comparator
   delays, then measure its endpoint frequencies and code margins at each
   corner (spec Sections 2.3 and 6.3).
-- **An xhrpoly-timed oscillator drifts −5.79 % / +2.78 % over −40..125 °C**
-  from the resistor's own temperature coefficients (spec Section 2.4). That is
-  2.3× the ±2.5 % post-trim target at the hot end, before any comparator delay.
+- **Deck B measures xhrpoly resistance versus temperature.** With that
+  resistor, fixed C and `f ∝ 1/R`, the implied frequency drift is −5.78 % at
+  125 °C and +2.78 % at −40 °C relative to 25 °C (spec Section 2.4).
+  The hot magnitude is 2.3× the ±2.5 % post-trim target under those assumptions.
 - **Two simulator-model findings limit future evidence**: ngspice-47.1 does
   not apply the uhrpoly body's temperature coefficient, and the resistor
   sheet and MIM area terms are inert in the installed process Monte Carlo
@@ -36,8 +37,9 @@ Three readings changed what the specification has to say:
 The sibling `gf180-rcosc` wrote its founding record from recollection and had
 to supersede four of its rows the same day once the sources were read
 (`2AMLogic/gf180-rcosc`, records 0002 and 0003). Every PDK, paper and datasheet
-number cited here was therefore read from a source on 2026-12-19; the
-assumptions that remain are marked as such.
+number in the original survey was therefore read from a source on 2026-12-19.
+The powered-standby and trim comparisons added on 2026-12-22 cite the
+vendor tables in spec Section 3.3. Engineering assumptions are marked as such.
 
 No schematic exists. Nothing in the specification or this record is a
 simulated or measured result about a circuit.
@@ -65,7 +67,10 @@ of the block, all thirteen rows at `Status: proposed`:
    and 12.5 ps for the 0.04 % stretch bound at 32 MHz. Jitter counts every
    complete period in the fixed 256 µs window (5–261 µs after enable), with
    noise coverage down to at least 390.625 Hz and convergence as both edges
-   of the injection bandwidth extend (spec Section 7.4). R10 requires both
+   of the injection bandwidth extend. Independent device sources use
+   separate noise streams. Joint linear-load tests check the complex
+   cross-spectra of independent and model-correlated pairs before grading
+   jitter (spec Section 7.4). R10 requires both
    standby runs (disabling from verified high and low output phases) to meet
    the current and disabled-low bounds. Each run must also show the active
    pull-down path, zero core switching events in the standby window and the
@@ -97,10 +102,15 @@ of the block, all thirteen rows at `Status: proposed`:
    the jitter noise floor, a late period excursion, a stuck-high or floating
    disabled output, a gated-low output with a running core, a reversed full
    code sweep, slow startup drift and uncorrelated global process draws.
+   NC-12 reduces the swing of one cycle while preserving its edge times.
+   NC-13 duplicates a comparator noise stream while preserving both spectra.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
-   record. R7 uses a fixed 20 µs startup trace and a final-frequency reference
+   record. Every graded cycle on the loaded output must reach at least
+   0.9·`VDD` high and at most 0.1·`VDD` low to qualify for R2 and R8,
+   including every held-code G_vt point. R7 uses a fixed 20 µs startup
+   trace and a final-frequency reference
    independently checked in two fixed 5 µs windows. The startup limit applies
    to the first completed cycle within ±5 % of that reference whose successors
    remain in band through the horizon.
@@ -145,7 +155,8 @@ needs the EE review and the market review.
   stretch tier.
 - **Relax the ±2.5 % drift bound to fit the uncompensated resistor drift** —
   rejected. No result exists to fit, and `CLAUDE.md` forbids relaxing a bound
-  to make one pass. The need for compensation is the finding; the bound stands.
+  to make one pass. Deck B quantifies the risk for the inverse-R timing
+  assumption in spec Section 2.4.
 - **Bind a utilization floor in the `Area-Eff` row now** — rejected. The fleet
   convention sets no floor for an analog, isolation-heavy block without the
   block's own evidence.
@@ -163,20 +174,20 @@ fixed-location summary until ratification.
 
 ## Consequences
 
-- **Design work has a target but not a free one.** Meeting R6 requires
-  first-order temperature compensation, and the arithmetic of spec Section 5
-  shows that doubling a 2 % comparator-delay share at fixed ramp duration
-  shifts frequency by −1.96 %. That exceeds the temperature allowance. A later
-  record chooses the technique.
+- **R6 applies to the complete timing loop.** Every topology must meet the
+  held-code accuracy test in spec Section 6. The resistor probe leaves the
+  choice of timing law and drift-control technique open. Doubling a 2 %
+  comparator-delay share at fixed ramp duration shifts
+  frequency by −1.96 %, exceeding the temperature allowance (spec Section 5).
 - **The harness is part of the way there.** `sim/harness/` on `main` already
   carries the trim calibration with its clip flag, the held-code sweep that
-  refuses another code, and the waveform extractors. It still needs an
+  refuses another code, and the waveform extractors. It still needs a
   solver-refined adjacent-code step and direction check, composition of the
   passive corners that have no named library section, a core phase-time
   probe, solver convergence, correlated die-campaign checks, fixed-reference
-  startup, per-cycle duty and fixed-window jitter extraction, both standby
-  state checks and the noise controls. Evidence against each row waits on its
-  corresponding checks.
+  startup, per-cycle duty and output levels, fixed-window jitter extraction,
+  both standby state checks and the joint noise controls. Evidence against
+  each row waits on its corresponding checks.
 - **The sampled grid and die campaign require batch simulation.** Each claimed tier needs
   45 full code sweeps and 675 swept points with startup and transient-noise
   runs, plus a die campaign of at least 299 dies, each with a full code sweep

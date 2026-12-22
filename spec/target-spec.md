@@ -12,8 +12,7 @@ Every row states its basis. A basis is one of:
 
 - **PDK** — read from the installed sky130 models or the public SkyWater
   documentation at the pinned revision (Section 2).
-- **Literature** — a published paper or a vendor datasheet read on 2026-12-19
-  (Sections 3 and 12).
+- **Literature** — a published paper or a vendor datasheet (Sections 3 and 12).
 - **Derived** — arithmetic on PDK or Literature values, shown in this document.
 - **Engineering choice** — a judgment with no external source, flagged as such.
 
@@ -46,7 +45,9 @@ Interface conventions proposed here:
   changes with the oscillator running is not specified (Section 11).
 - **`CLK_OUT`** frequency is written `f`; the period is `T = 1/f`. The
   nominal calibrated frequency `f_nom` is 16.0 MHz (62.5 ns) for Target
-  and 32.0 MHz (31.25 ns) for Stretch (Section 4.1).
+  and 32.0 MHz (31.25 ns) for Stretch (Section 4.1). On the 20 fF load,
+  each graded clock cycle must reach both the high and low output levels
+  defined in Section 7.1.
 
 ## 2. Survey of the timing devices
 
@@ -146,15 +147,17 @@ xhrpoly resistance measured against its 25 °C value (deck B in Appendix A):
 
 | Temperature | −40 °C | −20 °C | 0 °C | 25 °C | 125 °C |
 |---|---|---|---|---|---|
-| R / R(25 °C) | −2.70 % | −1.98 % | −1.16 % | 0 | +6.14 % |
-| Frequency of an xhrpoly-RC oscillator, if `f ∝ 1/R` | +2.78 % | +2.02 % | +1.17 % | 0 | −5.79 % |
+| R / R(25 °C) − 1 | −2.70 % | −1.98 % | −1.16 % | 0 | +6.14 % |
+| Implied f / f(25 °C) − 1, at fixed C with `f ∝ 1/R` | +2.78 % | +2.02 % | +1.17 % | 0 | −5.78 % |
 
-The drift is not linear: the body's local coefficient rises from 343 ppm/°C at
-−40 °C to 746 ppm/°C at 125 °C. An uncompensated xhrpoly-timed oscillator
-therefore misses the ±2.5 % post-trim target (R6) at the hot end by 2.3×, before
-any comparator-delay contribution. **Consequence: meeting R6 requires
-first-order temperature compensation in the design.** The technique is a design
-decision for a later record; Section 3.2 lists what the literature reports.
+The body's local coefficient rises from 343 ppm/°C at −40 °C to 746 ppm/°C
+at 125 °C. With the probed xhrpoly, fixed capacitance and `f ∝ 1/R`, the
+hot frequency shift is `R(25 °C)/R(125 °C) − 1`. The measured values
+(3226.218 Ω and 3424.306 Ω) give −5.78 %, 2.3× the ±2.5 % R6 limit.
+Deck B measures resistance alone. Other timing laws, devices and
+the temperature dependence of comparator delay can change the net drift
+(Section 3.2). Every topology must meet R6 with its calibrated code held
+(Section 6), regardless of how it achieves that result.
 
 The model gives uhrpoly a large negative coefficient (body −2470 ppm/°C), which
 would let a series xhrpoly / uhrpoly resistor cancel first-order drift at a
@@ -269,7 +272,8 @@ dual-loop and dual-path designs [R13], [R23].
 
 ### 3.3 Commercial MCU and standalone silicon oscillators
 
-All values were read from the datasheet text fetched on 2026-12-19.
+The eight devices in the table were surveyed on 2026-12-19. The comparisons
+below also use the SiTime and Microchip datasheets read on 2026-12-22.
 
 | Device | Oscillator | Nominal | Accuracy | Drift | Trim | Start-up | Current | Duty | Source |
 |---|---|---|---|---|---|---|---|---|---|
@@ -282,14 +286,40 @@ All values were read from the datasheet text fetched on 2026-12-19.
 | Silicon Labs CP2102N | internal oscillator | 48 MHz | 47.3–48.7 MHz over the full range | 45 ppm/°C; 0.02 %/V | — | — | — | — | [R31] |
 | ADI (Maxim) MAX7375 | standalone silicon oscillator | 0.6–9.99 MHz | −2 % / +2 % at 3.0 V, 25 °C; −4 % / +4 % at 2.7–5.5 V, 25 °C | ±50 ppm/°C typ, ±325 ppm/°C max | none | — | 0.55–3.2 mA | 45 / 52 / 57 %; 160 ps peak-to-peak at 8 MHz | [R32] |
 
-Two lessons carry into Section 4. First, a one-point trim holds its accuracy at
-its trim point and widens elsewhere: TI guarantees ±1 % "only at the specific
-voltage/temperature condition where the recalibration occurs" against ±3 %
-overall [R26], and ST's HSI16 reads −2 % / +1.5 % over −40..125 °C against its
-calibrated value [R25]. The split between R5 (at the trim point) and R6 (held
-code, swept) follows that precedent. Second, the trim step and start-up time of
-a shipping 16 MHz RC oscillator are 0.3 % per code and 0.8 µs typical [R25],
-which is where the 0.5 % and 2.0 µs bounds sit.
+The comparisons below apply to the proposed 16 MHz tier.
+
+- **Standby (R10).** The 1.8 V SiTime SiT8008B in standby (`ST` low)
+  shuts down its internal circuits and weakly pulls the output low. Table 1
+  gives 0.2 µA typical at 25 °C and 1.3 µA maximum over rated conditions
+  for the 1.8 V supply option [R35]. R10 proposes the same 200 nA as a
+  ceiling at G_ref, with the rail on and a 20 fF load. The packaged MEMS
+  oscillator gives a powered-standby comparison. The SKY130 macro still
+  needs its own stopped-core, output-low measurements (Section 7.3).
+- **Trim (R3, R4).** ST's ordinary steps reach 0.4 % maximum, with a
+  backward step of about 6 % typical at a segment boundary [R25]. R3's
+  proposed advantage is monotone tuning with a 0.5 % maximum step even
+  across boundaries. Microchip's PIC18F25K22 specifies trim codes −32 to
+  +31 [R36]. Those endpoints specify neither MHz nor corner margin. The
+  survey provides no direct public comparison for R4's 12.0–20.64 MHz
+  reference span, which comes from the passive spread in Section 2.3.
+- **Calibration and drift (R5, R6).** R5 proposes ±0.5 % at the calibration
+  point. TI specifies ±1 % at the point of recalibration [R26]. R6 proposes
+  ±2.5 % with that one code held across the sweep. TI specifies ±3 % with
+  factory calibration [R26]. The MSPM0G3507 gives −2.1 % / +1.6 % using
+  its internal resistor [R28].
+- **Startup (R7).** The proposed 2.0 µs limit ends with the first complete
+  cycle within ±5 % of the final frequency whose successors also stay in band
+  through the observation horizon (Section 7.2). ST gives separate maxima of
+  1.2 µs for startup and 5 µs for stabilisation [R25].
+- **Power and area (R9, R12).** At 1.8 V the 120 µA ceiling permits
+  216 µW, 3.6× the 60 µW Yun and Rhee measured at 16 MHz in 130 nm
+  [R22]. R12 budgets 0.025 mm² for the complete laid-out macro. The
+  paper's 0.048 mm² figure covers active area, so it cannot establish
+  a like-for-like footprint advantage.
+- **Jitter (R11).** The 0.1 % RMS period-jitter limit is 1000 ppm at
+  G_ref for this general-purpose clock. Lu and Liao report 7.66 ps RMS at
+  8.2 MHz, about 63 ppm [R12]. The proposed limit is about 16× that
+  published fraction. G_vt jitter is reported as characterization.
 
 ## 4. Target specification
 
@@ -300,7 +330,7 @@ are reported as such and are not a claim.
 | # | Parameter | Target | Stretch | Graded on | Basis | Status |
 |---|---|---|---|---|---|---|
 | R1 | Supply and temperature range | `VDD` 1.8 V ± 10 % (1.62–1.98 V), −40..125 °C | — | every row | README; sky130 1.8 V core domain | proposed |
-| R2 | Nominal calibrated output frequency | 16.0 MHz on `CLK_OUT`, 20 fF load | 32.0 MHz on `CLK_OUT`, 20 fF load | G_cal | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
+| R2 | Nominal calibrated output frequency | 16.0 MHz on `CLK_OUT`, 20 fF load | 32.0 MHz on `CLK_OUT`, 20 fF load | G_cal for nominal frequency, G_vt for valid clock levels (Section 7.1) | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
 | R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the design-declared direction (Section 6.3); adjacent-code step at most 80 kHz (0.5 % of 16 MHz) at every code | same monotonicity; at most 80 kHz (0.25 % of 32 MHz) at every code | G_cal and dies (6.5) | README; ST ordinary steps are 0.3 % typical, with backward steps at segment boundaries [R25] | proposed |
 | R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz | reference span of at least 24.0–41.28 MHz and at least 10 unused codes at each end on every corner | G_cal and dies (6.5) | Reference spans derived from Section 2.3; code margins checked in Section 6.3 | proposed |
 | R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal and dies (6.5) | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
@@ -308,7 +338,7 @@ are reported as such and are not a claim.
 | R7 | Startup time | at most 2.0 µs from `EN` rising to the end of the first steady-state cycle (Section 7.2) | at most 0.8 µs | G_vt | README; [R25] startup 0.8 µs typ / 1.2 µs max, stabilisation 3 µs typ / 5 µs max; [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
 | R8 | Output duty cycle | 48–52 % in every complete steady-state cycle at 50 % `VDD`, 20 fF load | 49–51 % per cycle | G_vt | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
 | R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW at 1.80 V, 25 °C is 13.5 µW/MHz against 60 µW at 16 MHz (3.75 µW/MHz) [R22] and 2.8 µW/MHz [R21] | proposed |
-| R10 | Standby supply current and state | at most 200 nA with `EN` = 0 at the reference point, timing core stopped and `CLK_OUT` held low (Section 7.3) | at most 50 nA in the same state | G_ref | README; engineering choice | proposed |
+| R10 | Standby supply current and state | at most 200 nA with `EN` = 0 at the reference point, timing core stopped and `CLK_OUT` held low (Section 7.3) | at most 50 nA in the same state | G_ref | README budget; 1.8 V powered-standby comparison in Section 3.3 [R35] | proposed |
 | R11 | RMS period jitter | at most 0.1 % of the measured mean period (62.5 ps at 16 MHz), with the device-noise stimulus of Section 7.4 | at most 0.04 % (12.5 ps at 32 MHz) | G_ref; characterize G_vt and report its worst point | Engineering choice; published 63–390 ppm, including 160 ps (168 ppm) at 1.05 MHz [R16]; [R12], [R9], [R24]; transient-noise simulation target at G_ref (Section 7.4) | proposed |
 | R12 | Area | at most 0.025 mm² (25 000 µm²), composed bounding box of the DRC-clean, LVS-matched layout | at most 0.015 mm² | layout | README; published active area 0.007–0.048 mm² (0.048 mm² at 16 MHz [R22]), Section 3.1 | proposed |
 | R13 | Area-Eff | `klt economy`: `bbox_tightness` = 1.0; dead margin at most 10 µm on any edge; largest empty region at most 20 % of the bounding box | additionally utilization at least 0.30, once an economy-review verdict supports a floor | layout | Fleet AREA-EFF convention; `klt economy --area-eff-*` (klayout-tools issue 1086); limits are an engineering choice | proposed |
@@ -350,7 +380,7 @@ to be replaced by measured attribution; none is a result.
 | Contributor | Target tier | Stretch tier | Note |
 |---|---|---|---|
 | Residual at the trim point (R5) | 0.50 % | 0.25 % | the calibration bound, already including quantisation |
-| Temperature drift, −40..125 °C, after a one-point trim | 1.50 % | 0.70 % | raw xhrpoly term is −5.79 % / +2.78 % (Section 2.4), so compensation must cut the hot drift by about 4× |
+| Temperature drift, −40..125 °C, after a one-point trim | 1.50 % | 0.70 % | the hot drift of the fixed-C, inverse-R example in Section 2.4 is about 4× the target tier's allocation |
 | Supply drift, 1.62–1.98 V | 0.30 % | 0.25 % | precedents: [R25] −0.1 % / +0.05 %, [R10] ±0.3 % over the same supply range |
 | **Sum** | **2.30 %** of 2.5 % | **1.20 %** of 1.2 % | 0.20 % unallocated at target |
 
@@ -487,8 +517,9 @@ they must show; the gaps between the two are listed in Section 11.
    point of that corner. A point measured at any other code is refused, so a
    re-trimmed sweep cannot be reported as a held-code one. Grade R6 on these
    points as specified in Section 6.2 and R8 on each steady cycle. Each point
-   records `f`, its signed error, minimum and maximum cycle duty, active
-   current and both comparator delays with their summed core-period share
+   records `f`, its signed error, minimum and maximum cycle duty, the
+   worst high and low levels from Section 7.1, active current and both
+   comparator delays with their summed core-period share
    `d` (Section 5). For both phases probe the actual ramp start
    voltage, trip crossing, comparator decision and switch or reset event on
    the same netlist. Use the chosen topology's ramp law with those voltages
@@ -600,6 +631,17 @@ independent references and windows in Sections 7.2 and 7.4.
   the count, minimum and maximum. Missing or ambiguous edges or any cycle
   outside the inclusive R8 bounds fail the check. The harness's ratio of
   total high time to total time can be reported as a mean.
+- **Valid clock levels (R2 and R8).** In each complete graded cycle on
+  the 20 fF load, take the maximum of `CLK_OUT` between the rise and fall
+  and the minimum between that fall and the next rise. Require the maximum
+  to reach at least 0.9·`VDD` and the minimum to reach at most 0.1·`VDD`,
+  using the supply at that point (the logic levels used in Section 7.3).
+  Apply this check to every steady-state cycle used for frequency or duty,
+  including the calibrated output at G_cal and every held-code G_vt point
+  in either tier. Record the lowest cycle high and highest cycle low, in
+  volts, with their cycle indices. A single missed level fails the clock
+  check at that point for both rows, even with ideal crossing times. Keep
+  the failed cycle in the record (NC-12).
 
 Two requirements sit above the harness defaults. A frequency-graded record
 holds at least 64 steady-state periods, so its steady-state window is long
@@ -725,6 +767,30 @@ Verify each distinct stimulus in a linear test load. Its estimated spectral
 density must agree with the stated density within 20 % over the stated
 bandwidth before the result can be used.
 
+Assign independent random streams to distinct device noise sources unless
+the device model specifies a physical correlation. Record the mapping from
+stream to device and injection terminal, and the model basis and expected
+complex cross-spectrum for each correlated pair. For example, the two
+input devices of a comparator require separate realizations of their local
+noise even when they have identical spectra.
+
+Test the injection channels **together** in separate linear loads, using
+the oscillator bench's stream assignments, polarities and source scaling
+at the same device biases. For bias-dependent sources repeat at the bias
+points used to characterize their noise. Estimate the auto-spectra and
+complex cross-spectra from synchronized records, averaging the spectral
+products over independent realizations before normalizing. For each pair
+with power in the same frequency bin, compare the measured complex
+coherency `Sxy / sqrt(Sxx·Syy)` with the modeled value (zero for independent
+sources). Use the same cross-spectrum convention for model and measurement.
+Require the magnitude of the complex difference to be at most 0.20
+(engineering choice) throughout the shared injection band. Declare the
+frequency resolution, estimator, uncertainty method and seeds before running.
+Report the worst bin and pair, number of independent averages and sampling
+uncertainty. If that uncertainty straddles the limit, collect more independent
+records. An unresolved or failed pair check prevents use of the jitter
+result, even if both individual densities pass. NC-13 tests that rejection.
+
 Define the observation duration `W = 256 µs` at both tiers (engineering
 choice). This spans about 4096 periods at 16 MHz and 8192 at 32 MHz, including
 slow period variation on a common time scale. The noise stimulus must represent
@@ -793,6 +859,8 @@ and other additional checks require the harness work listed in Section 11.
 | NC-9 slow startup drift | In a synthetic trace, hold period frequency at `1.06·f_final` for the first 4 µs, then settle to `f_final` before 10 µs and sustain it through 20 µs | R7 fails the startup time limit; a mean that includes early periods cannot move the final reference toward the startup frequency |
 | NC-10 uncorrelated global process variation | With local mismatch off, deliberately draw the same sheet parameter independently for two instances across dies, using its documented sigma for both | The Section 6.5 shared-draw probe rejects the campaign even if both instance populations pass the sigma check |
 | NC-11 gated output with running core | In both disable phases keep the timing loop enabled upstream of the output gate and clamp the loaded pin low. Replay the resulting core events with a synthetic in-limit standby current to isolate the core check | The enabled probe detects cycling before disable and the core check fails R10 during standby even when the pin and current pass |
+| NC-12 reduced clock swing | In a passing 20 fF output trace, scale one steady-state cycle about half supply so its low and high are 0.49 and 0.51·`VDD`. Preserve the crossing times and leave the other cycles at full swing | The modified cycle fails R2 and R8 despite nominal frequency and in-limit duty. The original trace passes the level check |
+| NC-13 duplicated device noise | In the joint linear-load test, feed two nominally independent comparator input-device sources the same realization, retaining their respective densities and gains. Repeat with independent streams | The duplicate passes the two auto-spectrum checks but gives unit-magnitude coherency in their common band. The pair check rejects the R11 stimulus. The independent pair must pass with the same estimator |
 
 For NC-1 record the two endpoint codes and frequencies at each corner.
 Require `min(f(0), f(2^N-1)) > f_nom` at `ll`,
@@ -806,8 +874,8 @@ For NC-7 also repeat the disconnected-driver case with leakage sufficient
 to bring the high-start pin below 0.1·`VDD` before 10 µs. The missing
 pull-down path must still fail R10 even if both voltage traces pass.
 
-NC-1 to NC-3 are the three the issue requires. NC-4 to NC-11 exercise the
-additional protocol, noise, standby and die-campaign checks.
+NC-1 to NC-3 are the three the issue requires. NC-4 to NC-13 exercise the
+additional protocol, output-level, noise, standby and die-campaign checks.
 
 ## 9. Area and area efficiency
 
@@ -833,9 +901,9 @@ only when the block's own evidence supports one.
 
 | Item | Why it matters | Disposition |
 |---|---|---|
-| Raw xhrpoly drift is −5.79 % / +2.78 % over the range | R6 needs compensation the design has not chosen yet | Carried by the temperature line of Section 5; a design that cannot meet R6 is reported against the bound, and the bound is not relaxed |
+| Deck B xhrpoly with fixed C and `f ∝ 1/R` gives −5.78 % / +2.78 % frequency drift | This timing assumption alone exceeds R6 | Measure the implemented topology with its code held under Section 6 and compare its total error with R6 |
 | Comparator delay is unquantified | Delay and its effect on the next ramp can change the hot-side period | Section 6.3 step 3 requires the delay share and phase-time check |
-| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, passive corner composition, core phase-time probes, solver convergence, correlated die checks, fixed-reference startup, per-cycle duty, standby output and core-state checks, fixed-window jitter and noise controls | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
+| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, passive corner composition, core phase-time probes, solver convergence, correlated die checks, fixed-reference startup, per-cycle duty and logic levels, standby output and core-state checks, fixed-window jitter and noise controls including joint cross-spectra | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
 | Process Monte Carlo omits the resistor sheet and MIM area variation in ngspice (Section 2.5) | The residual geometry variation cannot stand in for those terms | Open; a campaign must inject the documented sigmas and prove them with a control |
 | MIM has no temperature coefficient in the model or the documentation | At fixed R, 50 ppm/°C is 0.5 % of C over 100 °C, more than the 0.20 % target reserve; the stretch tier has none | Open uncertainty on R6; apply the signoff rule below |
@@ -865,8 +933,8 @@ reported as excluding MIM temperature drift, and R6 signoff is open.
 ## 12. References
 
 Paper metadata is from OpenAlex records; quoted figures are from abstracts.
-Datasheets were fetched on 2026-12-19; two were read through Internet Archive
-snapshots because the vendor refused the request.
+Datasheets [R25]–[R32] were fetched on 2026-12-19. Two were read through
+Internet Archive snapshots. Datasheets [R35] and [R36] were read on 2026-12-22.
 
 - [R1] SkyWater SKY130 PDK documentation, Device Details:
   https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html
@@ -944,6 +1012,12 @@ snapshots because the vendor refused the request.
   spread. https://github.com/2AMLogic/gf180-rcosc/blob/main/spec/decision-records/0025-clock-pulse-width-informational.md
 - [R34] `2AMLogic/gf180-rcosc`, README status block, on the schematic-to-extracted
   frequency shift. https://github.com/2AMLogic/gf180-rcosc
+- [R35] SiTime, SiT8008B Low Power Programmable Oscillator, rev. 1.08,
+  Table 1 (`Vdd_1.8` standby current) and p. 9 (standby operation).
+  https://www.sitime.com/datasheet/SiT8008
+- [R36] Microchip, PIC18(L)F2X/4XK22 Data Sheet DS40001412G, §2.6.1.1
+  and register 2-3 (`OSCTUNE`).
+  https://ww1.microchip.com/downloads/en/DeviceDoc/40001412G.pdf
 
 ## Appendix A. Probe decks
 
