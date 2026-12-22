@@ -78,9 +78,11 @@ of the block, all thirteen rows at `Status: proposed`:
    cross-spectra of independent and model-correlated pairs before grading
    jitter. The grade at each setting uses bounds on modeled-stimulus jitter
    that account for spectral errors and their uncertainty, including
-   correlations (spec Section 7.4). R10 requires both
-   standby runs (disabling from verified high and low output phases) to meet
-   the current and disabled-low bounds. Each run must also show the active
+   correlations (spec Section 7.4). R10 requires
+   standby runs covering every interval and switching event of the core and
+   divider at disable, including verified high and low output, unless shutdown
+   equivalence is shown. Every run must meet the current and disabled-low
+   bounds. Each run must also show the active
    pull-down path, zero core switching events in the standby window and the
    state that inhibits the next cycle (spec Section 7.3).
 4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
@@ -131,6 +133,9 @@ of the block, all thirteen rows at `Status: proposed`:
    NC-22 moves startup and duty beyond their limits with MIM drift.
    NC-23 swaps the seed giving the largest RMS across bands, and NC-24
    adds an analytically known noise tail that pushes jitter over Target.
+   NC-25 stops the clock shortly before the startup horizon, NC-26 hides a
+   non-starting disabled state from the operating-point solve, and NC-27 makes
+   the inhibit fail in one core interval.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
@@ -147,7 +152,11 @@ of the block, all thirteen rows at `Status: proposed`:
    trace and a final-frequency reference
    independently checked in two fixed 5 µs windows. The startup limit applies
    to the first completed cycle within ±5 % of that reference and meeting the
-   loaded output levels, whose successors do both through the horizon. Supply
+   loaded output levels, whose successors do both through the horizon, with no
+   edge overdue at the horizon (more than `1/(0.95·f_final)` since the last
+   one). `EN` is low at least 10 µs before startup. Each disabled state is
+   shown unique or startup is run or bounded from every reachable value (spec
+   Section 7.2). Supply
    current is positive into the DUT and averaged as delivered charge over
    elapsed time. Frequency and duty grade every complete cycle from 5 µs after
    enable to the predeclared stop time, at least 21 µs; the waveform selects
@@ -234,7 +243,7 @@ fixed-location summary until ratification.
   measurement with charge-resolution bounds, fixed-window jitter extraction
   with matched realizations, a verdict-stability check and bounds on
   in-band stimulus errors and omitted noise,
-  both standby state checks and the joint noise controls. Evidence against
+  the disabled-state startup and standby coverage and the joint noise controls. Evidence against
   each row waits on its corresponding checks.
 - **The sampled grid and die campaign require batch simulation.** Each claimed tier needs
   45 full code sweeps and 675 swept points with startup and transient-noise
