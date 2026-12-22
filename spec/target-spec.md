@@ -44,8 +44,9 @@ Interface conventions proposed here:
   the code (R3); the code-to-frequency direction is fixed by the design and
   recorded before any calibration evidence is minted. Behaviour while `TRIM`
   changes with the oscillator running is not specified (Section 11).
-- **`CLK_OUT`** frequency is written `f`; the period `T = 1/f`; the nominal
-  calibrated frequency `f_nom` = 16.0 MHz, `T_nom` = 62.5 ns.
+- **`CLK_OUT`** frequency is written `f`; the period is `T = 1/f`. The
+  nominal calibrated frequency `f_nom` is 16.0 MHz (62.5 ns) for Target
+  and 32.0 MHz (31.25 ns) for Stretch (Section 4.1).
 
 ## 2. Survey of the timing devices
 
@@ -113,8 +114,8 @@ corner.
 
 ### 2.3 Spread the trim must cover
 
-For an RC-timed period the frequency scales as `1/(R·C)` to first order.
-Crossing the resistor and capacitor extremes (measured values above):
+In the RC-only estimate, frequency scales as `1/(R·C)`. The table uses the
+resistor geometries in Section 2.2 with the 100 µm × 100 µm MIM:
 
 | Timing resistor | Passive corner | R·C / R·C at `tt` | Raw frequency | Trim pull needed |
 |---|---|---|---|---|
@@ -127,9 +128,17 @@ Crossing the resistor and capacitor extremes (measured values above):
 | uhrpoly | `hl` | 1.0212 | −2.1 % | +2.1 % |
 | uhrpoly | `hh` | 1.2843 | −22.1 % | +28.4 % |
 
-The untrimmed spread is therefore about −21 % / +32 % in frequency, and the
-trim must be able to pull by at least −24.5 % and +28.4 % (Derived). The
-coverage bound in R4 rounds this to −25 % / +29 % with one code of margin.
+In that example, the untrimmed spread reaches about −22 % / +32 %, and the
+trim pull reaches −24.5 % / +28.4 % relative to the raw corner frequency.
+With the measured 10 µm × 10 µm MIM and the same uhrpoly, the products
+`(3023.32/3555.28)·(180.0/206.0)` and `(4087.25/3555.28)·(234.1/206.0)`
+give RC ratios of about 0.743 and 1.306. The corresponding pull is
+−25.7 % / +30.6 % before comparator delay.
+
+R4's reference span is a design target derived from the large-MIM example.
+Size the implemented trim bank using its actual unit-cell geometries,
+parasitics and comparator delays. The full code sweeps establish whether
+that bank covers every joint corner (Sections 4.1 and 6.3).
 
 ### 2.4 Temperature drift the models imply
 
@@ -154,9 +163,8 @@ fleet's simulator today; see the first finding in Section 2.5.
 
 ### 2.5 Two simulator-model findings
 
-Both were reproduced on this host with the installed PDK and ngspice-47.1
-(decks C and D in Appendix A). They are recorded here because they change what
-future evidence can and cannot show.
+Decks C and D in Appendix A reproduce these model behaviors with the pinned
+PDK and ngspice.
 
 1. **uhrpoly's body temperature coefficient is not applied by ngspice.** The
    uhrpoly body is a voltage-dependent expression resistor. In ngspice-47.1 a
@@ -166,15 +174,19 @@ future evidence can and cannot show.
    `R(−40 °C) / R(25 °C)` is 0.9996: the head's coefficient only. The body's
    own model card would give −22.0 % and +17.2 %. The mechanism was not
    root-caused beyond that deck.
-2. **The process Monte Carlo of all three timing devices is absent in the
-   installed models.** Each sheet or area parameter is written
+2. **The process Monte Carlo terms for the resistor sheets and MIM area
+   coefficient are inert in the installed models.** Each parameter is written
    `{nominal} + ... GAUSS(0, sigma, 1)`. ngspice's three-argument `gauss()`
    scales its variation by its first argument, so a first argument of zero
-   yields no variation at all. Under the `mc` section the xhrpoly sheet
-   parameter read exactly 325 Ω/sq on every run, and six `mc` samples of the
-   xhrpoly subcircuit and a 100 µm × 100 µm MIM spread only ±0.08 % and ±0.06 %
-   (through the poly-CD term for the resistor and the width-offset term for the
-   MIM), against the documented 3.5 % and 2.7 %.
+   yields no variation. For all six seeds in deck D, the two sheet parameters
+   stay at 325 and 2000 Ω/sq and the MIM area coefficient stays at
+   2.0 fF/µm². The subcircuits still vary: the xhrpoly readings run from
+   3221.932 to 3228.649 Ω with the poly critical-dimension term active, and
+   the 100 µm × 100 µm MIM readings run from 20.052712 to 20.067953 pF with
+   the width-offset term active. The MIM model applies that offset to both
+   dimensions. These six readings demonstrate geometry variation with the
+   sheet and area terms inert. The PDK's stated sheet and area sigmas come
+   from Section 2.1.
 
 Neither finding changes a bound in Section 4. They do mean that (a) any design
 relying on uhrpoly's temperature coefficient is unverifiable in ngspice until
@@ -231,9 +243,9 @@ What the table supports:
 
 ### 3.2 Comparator offset and delay in the literature
 
-The period of a two-phase relaxation oscillator is
-`T = 2·R·C·ln(...) + 2·t_comp`, where `t_comp` is the comparator propagation
-delay. Three families of technique address the comparator's share:
+The core period of a two-phase relaxation oscillator with equal propagation
+delay `t_comp` on both transitions is `T_core = 2·R·C·ln(...) + 2·t_comp`.
+Three families of technique address the comparator's share:
 
 - **Chopping** the comparator or amplifier to remove offset: [R6], [R9], [R10],
   [R11], [R20]. The 180 nm, 1.62–1.98 V part [R10] is the closest supply match
@@ -283,16 +295,16 @@ are reported as such and are not a claim.
 | # | Parameter | Target | Stretch | Graded on | Basis | Status |
 |---|---|---|---|---|---|---|
 | R1 | Supply and temperature range | `VDD` 1.8 V ± 10 % (1.62–1.98 V), −40..125 °C | — | every row | README; sky130 1.8 V core domain | proposed |
-| R2 | Nominal calibrated output frequency | 16.0 MHz on `CLK_OUT`, 20 fF load | 32.0 MHz | G_cal | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
-| R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the code; adjacent-code step at most 0.5 % of `f_nom` at every code | at most 0.25 % per code | G_cal | README; ST trims at 0.3 % per code typical [R25] | proposed |
-| R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz (−25 % / +29 % of `f_nom`) | at least 10 unused codes at each end on every corner (engineering choice) | G_cal | Derived, Section 2.3 | proposed |
+| R2 | Nominal calibrated output frequency | 16.0 MHz on `CLK_OUT`, 20 fF load | 32.0 MHz on `CLK_OUT`, 20 fF load | G_cal | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
+| R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the code; adjacent-code step at most 80 kHz (0.5 % of 16 MHz) at every code | same monotonicity; at most 80 kHz (0.25 % of 32 MHz) at every code | G_cal | README; ST trims at 0.3 % per code typical [R25] | proposed |
+| R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz | reference span of at least 24.0–41.28 MHz and at least 10 unused codes at each end on every corner | G_cal | Reference spans derived from Section 2.3; code margins checked in Section 6.3 | proposed |
 | R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
 | R6 | Post-trim drift, code held | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % at every temperature and supply point | at most 1.2 % | G_vt | README; [R25] −2 % / +1.5 %, [R28] −2.1 % / +1.6 % with its internal resistor (−0.8 % / +1.3 % assumes an ideal external resistor); Section 5 | proposed |
 | R7 | Startup time | at most 2.0 µs from `EN` rising to the end of the first steady-state cycle (Section 7.2) | at most 0.8 µs | G_vt | README; [R25] 0.8 µs typ, [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
 | R8 | Output duty cycle | 48–52 %, high time over period at 50 % `VDD`, 20 fF load | 49–51 % | G_vt | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
 | R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW is 13.5 µW/MHz against 2.8–3.75 µW/MHz published [R21], [R22] | proposed |
 | R10 | Standby supply current | at most 200 nA with `EN` = 0 at the reference point | at most 50 nA | G_ref | README; engineering choice | proposed |
-| R11 | RMS period jitter | at most 0.1 % of `T` (62.5 ps), the RMS deviation of at least 256 steady-state periods about their mean, from the device-noise stimulus of Section 7.4 | at most 0.04 % (25 ps) | G_ref; worst grid point recorded | Engineering choice; published 63–390 ppm [R12], [R16], [R9], [R24]; Section 7.4 | proposed |
+| R11 | RMS period jitter | at most 0.1 % of the measured mean period (62.5 ps at 16 MHz), with the device-noise stimulus of Section 7.4 | at most 0.04 % (12.5 ps at 32 MHz) | G_ref; characterize G_vt and report its worst point | Engineering choice; published 63–390 ppm [R12], [R16], [R9], [R24]; Section 7.4 | proposed |
 | R12 | Area | at most 0.025 mm² (25 000 µm²), composed bounding box of the DRC-clean, LVS-matched layout | at most 0.015 mm² | layout | README; published 0.007–0.048 mm², Section 3.1 | proposed |
 | R13 | Area-Eff | `klt economy`: `bbox_tightness` = 1.0; dead margin at most 10 µm on any edge; largest empty region at most 20 % of the bounding box | additionally utilization at least 0.30, once an economy-review verdict supports a floor | layout | Fleet AREA-EFF convention; `klt economy --area-eff-*` (klayout-tools issue 1086); limits are an engineering choice | proposed |
 
@@ -302,21 +314,28 @@ no row for them.
 
 ### 4.1 Trim arithmetic
 
-- **Required pull** from the passive corners is −24.5 % / +28.4 % (Section 2.3).
-  R4 rounds this to a span of 54 % of `f_nom`. With steps of at most 0.5 % of
-  `f_nom`, the span takes at least 108 intervals (109 codes including both
-  endpoints). At 0.25 % it takes at least 216 intervals (217 codes).
+The optional 32 MHz stretch configuration drives the same loaded `CLK_OUT`
+interface. Document its netlist configuration and any divider setting, then
+calibrate and measure it independently at 32 MHz. A 32 MHz internal core
+feeding a 16 MHz output is evidence for the 16 MHz tier. Each tier uses its
+own `f_nom` for R3–R6 and its own saved code per process corner.
+
+- **Reference span.** The proposed endpoints are 75 % and 129 % of the
+  tier's `f_nom`, a span of 8.64 MHz for Target or 17.28 MHz for Stretch.
+  At most 80 kHz per step takes at least 108 or 216 intervals, respectively
+  (109 or 217 codes including both endpoints).
 - **Word length.** R3 and R4 require at least 7 bits for the target tier and
   8 bits for the stretch tier. At the maximum step, 128 codes span 63.5 % of
   `f_nom` (127 × 0.5 %) and 256 codes span 63.75 % (255 × 0.25 %).
-- **Quantisation.** A 0.5 % step puts every frequency within 0.25 % of a code;
-  a 0.25 % step within 0.125 %. That is the whole residual at the trim point,
-  which is why R5 is twice the half-step.
-- **Margin.** The comparator delay differs between MOS corners and adds to the
-  required pull at the slow and fast corners. It is not quantified until a
-  design exists. The difference between R4's −25 % / +29 % and the required pull
-  is what absorbs it; a design that uses up that margin is reported, not
-  re-centred silently.
+- **Quantisation.** Where adjacent codes bracket a frequency, the nearest
+  step with an 80 kHz limit is within 40 kHz (0.25 % at 16 MHz, 0.125 % at
+  32 MHz). R5 allows a measured residual of up to 80 kHz at either tier.
+- **Margin.** Rounding the 100 µm MIM slow-corner estimate from +28.4 % to
+  +29 % leaves about 0.47 % of nominal frequency in that RC-only example,
+  short of a full 0.5 % step and before accounting for comparator delay.
+  Report the frequency headroom and unused codes at both ends of each
+  corner's sweep (Section 6.4). The measured code margin determines whether
+  R4 passes on that corner.
 
 ## 5. Post-trim error budget
 
@@ -330,26 +349,29 @@ to be replaced by measured attribution; none is a result.
 | Supply drift, 1.62–1.98 V | 0.30 % | 0.25 % | precedents: [R25] −0.1 % / +0.05 %, [R10] ±0.3 % over the same supply range |
 | **Sum** | **2.30 %** of 2.5 % | **1.20 %** of 1.2 % | 0.20 % unallocated at target |
 
-The comparator delay sits inside the temperature line. With `T = A + B`, where
-`A` is the RC term and `B = 2·t_comp`, and with delay share `d = B / T_core`,
+The comparator delay sits inside the temperature line. With `T_core = A + B`,
+where `A` is the RC term and `d = B / T_core` is the delay share, the
+first-order frequency change for small perturbations is
 
 ```
 df/f  =  -(1 - d) · dA/A  -  d · dB/B
 ```
 
-where the share is taken at the oscillator core, not at `CLK_OUT`: `T_core`
-is the period of the core's own charge-discharge cycle and `B` is the sum of the
-comparator propagation delays of every comparator event in one core period
+Here `T_core` is the period of the core's charge-discharge cycle and `B`
+is the sum of the comparator propagation delays in one core period
 (both polarities counted separately when their delays differ; `2·t_comp` only
 when they are equal). A 32 MHz core divided by two to 16 MHz with two 1 ns
 comparator delays has `d = 2 ns / 31.25 ns = 6.4 %`; dividing by the 62.5 ns output
 period would report 3.2 %. The harness record states `T_core` and the divide
 ratio next to `d`.
 
-So a delay share `d` whose delay changes by a factor `k` over the range contributes
-`d · (k - 1)` of drift. A share of 2 % with a twofold change already costs 2 %,
-more than the temperature line allows. The design must keep the share small,
-cancel it, or both; Section 6.3 requires the evidence to show which.
+For a fixed RC term and divider ratio, use the finite change when budgeting
+delay. Given the baseline share `d` and a delay multiplier `k = B_new/B`,
+the new period is `T_core · [1 + d·(k - 1)]`. The exact fractional frequency
+change is `1/[1 + d·(k - 1)] - 1`. Doubling a 2 % delay share gives a
+−1.96 % frequency shift, more than either tier's temperature allowance.
+When the RC term also changes, use the ratio of the full periods and record
+the per-point delay share (Section 6.3).
 
 ## 6. Calibration protocol and joint corner matrix
 
@@ -397,7 +419,7 @@ gap (Section 11).
 
 | Grid | Definition | Points |
 |---|---|---|
-| G_ref | tt, r nom, c nom, 25 °C, 1.80 V, 20 fF load, `code_opt` | 1 |
+| G_ref | tt, r nom, c nom, 25 °C, 1.80 V, 20 fF load, `code_opt` for the tier | 1 |
 | G_cal | every process corner at 25 °C, 1.80 V | 45 |
 | G_vt | every process corner at −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V, `code_opt` held | 675 |
 
@@ -407,7 +429,7 @@ extremum between the endpoints. A claim on a subset of G_vt is not a claim on
 the row. The selectors `ll`, `tt`, `hh`, `ss` and `ff` (logical corners tt/min/min,
 tt/nom/nom, tt/max/max, ss/nom/nom, ff/nom/nom) make a smoke set only. The
 README's "all 45 PVT corners" (five MOS corners at three temperatures and three
-supplies) is the MOS-only grid; G_vt replaces it for every row.
+supplies) is the MOS-only grid. G_vt replaces it for rows graded on the VT sweep.
 
 ### 6.3 Protocol
 
@@ -415,26 +437,28 @@ The mechanics are on `main` as `sim/harness/trim.py`, `vtsweep.py` and
 `waveform.py`, with the draft numbers in `targets.py`. This section states what
 they must show; the gaps between the two are listed in Section 11.
 
-1. **Code sweep.** At 25 °C and 1.80 V, measure `f(code)` at every one of the
+1. **Code sweep.** For the claimed tier and its output configuration, at
+   25 °C and 1.80 V, measure `f(code)` at every one of the
    `2^N` codes on every process corner. Record whether `f(code)` is strictly
    monotone (a flat or reversed adjacent step is a violation) and the largest
    adjacent-code step (R3).
 2. **One-point trim.** `code_opt(p)` is the code whose measured frequency is
-   closest to `f_nom`, ties taken at the lower code. R5 passes when the residual is at most 0.5 %. R4 passes when `0 < code_opt < 2^N - 1`
-   on every process corner and, in addition, the reference sweep (G_ref, tt
-   with nominal passives) has minimum frequency at most 12.0 MHz and maximum
-   frequency at least 20.64 MHz. Interior code alone does not grade the span: a
-   sweep covering only 15.36–16.63 MHz has an interior `code_opt` and misses
-   both endpoints. An end code is a
-   trim clip (`TRIM_CLIP`, the harness's `clipped` flag) and fails whether the
-   target fell outside the range or merely landed nearest the end.
+   closest to the tier's `f_nom`, with ties taken at the lower code. R5
+   passes if the absolute residual is at most 0.5 % at 16 MHz or 0.25 % at
+   32 MHz. For R4, the reference sweep (tt with nominal passives) must reach
+   a minimum of at most 12.0 MHz and a maximum of at least 20.64 MHz for
+   Target, or at most 24.0 MHz and at least 41.28 MHz for Stretch. At every
+   process corner, Target requires `0 < code_opt < 2^N - 1`, and Stretch
+   requires `10 <= code_opt <= 2^N - 1 - 10`. An end code is a trim clip
+   (`TRIM_CLIP`, the harness's `clipped` flag) even when the end code lands
+   within the R5 residual limit.
 3. **Code held, sweep.** With `code_opt(p)` fixed, measure `f` at every G_vt
    point of that corner. A point measured at any other code is refused, so a
    re-trimmed sweep cannot be reported as a held-code one. R6 and R8 pass when
    every point is inside its bound. Each point records `f`, its signed error,
-   duty cycle, active current, and the comparator delay `t_comp` (each polarity) with its core-period delay share `d` (Section 5), measured on the same netlist at that point by the harness's
-   companion probe. The delay term is part of the sweep; it is never assumed
-   away.
+   duty cycle, active current, and the comparator delay `t_comp` for each
+   polarity with its core-period delay share `d` (Section 5). Measure the
+   delay on the same netlist at that point with the harness's companion probe.
 4. **Startup.** At every G_vt point, with `code_opt(p)` held, run the startup
    bench of Section 7.2 (R7).
 
@@ -450,11 +474,15 @@ ordered list of resolved component files, including the FET, R and C
 parameter files and both legacy `rescap` files. Use paths relative to the
 pinned PDK so the section can be reproduced on another host.
 
-Record the PDK revision, simulator version, netlist hash, solver settings
-and netlist basis (schematic or extracted). For each code sweep, record the
-largest step, monotonicity, `code_opt`, its residual and the unused codes at
-each end. Include the reference sweep's minimum and maximum frequency for R4
-and the Section 6.3 step 3 measurements for each G_vt point.
+Record the tier, output configuration, `f_nom`, PDK revision, simulator
+version, netlist hash, solver settings and netlist basis (schematic or
+extracted). For each code sweep, including the reference sweep, record the
+minimum and maximum frequencies and the endpoint code for each frequency.
+Report `f_nom - f_min` and `f_max - f_nom` in hertz, the largest adjacent
+step, monotonicity, `code_opt`, its residual, and the unused code counts
+`code_opt` and `2^N - 1 - code_opt` at the two code ends. Record the
+Section 6.3 step 3 measurements for each G_vt point and flag all 1.98 V
+simulations with the pinned models as extrapolated per Section 11.
 
 ## 7. Measurement definitions
 
@@ -509,23 +537,30 @@ bound.
 
 ### 7.4 RMS period jitter
 
-Transient noise analysis at the reference point. The pinned combined PDK
-carries no `TRNOISE` sources, and in ngspice `TRNOISE` is a source waveform
-with a stated amplitude and sampling interval, so the stimulus must be derived,
-not chosen by the bench author. The record therefore states, from a device-noise
-basis (the thermal and flicker noise the models give the comparator input pair,
-bias devices and resistors at the reference point): each injection point; each
-source's spectral density and bandwidth; and its `TRNOISE` amplitude, sampling
-interval and corner frequency. A verification run before grading injects the same
-sources into a linear test load, and its measured spectral density must agree
-with the stated density within 20 % over the stated bandwidth; a netlist whose
-injected noise is unverified is not graded against R11. The figure is the RMS deviation of the steady-state periods
-about their mean, over at least 256 steady-state periods (a 20 µs trace at
-16 MHz). Cycle-to-cycle jitter, the RMS of consecutive period differences, is
-recorded alongside without a bound. Two checks ride with the figure, and the record states the injection parameters above. A noise-free run on the same netlist
-and settings must show a period spread below one tenth of the reported figure.
-Halving the maximum step must move it by less than 10 %. Deterministic period
-spread is not jitter [R33].
+Run transient noise at G_ref with the tier's calibrated code and grade R11
+there. Use the same method at every point of G_vt with the saved code held.
+Report the worst fractional RMS jitter on G_vt with its process corner,
+supply and temperature as characterization. Mark the 1.98 V noise results
+as extrapolated (Section 11).
+
+The pinned combined PDK supplies no `TRNOISE` sources. Derive the stimulus
+for each point from the model's thermal and flicker noise at that point's
+process corner, supply, temperature and device biases, including the
+comparator input pair, bias devices and resistors. Record the device-noise
+basis, injection points, source spectral density and bandwidth, and the
+`TRNOISE` amplitudes, sampling intervals, flicker parameters and seeds.
+Verify each distinct stimulus in a linear test load. Its estimated spectral
+density must agree with the stated density within 20 % over the stated
+bandwidth before the result can be used.
+
+Use the RMS deviation of at least 256 steady-state periods about their mean.
+Report the RMS in picoseconds and as a fraction of the measured mean period.
+The fractional limits of 0.1 % (Target) and 0.04 % (Stretch) correspond to
+62.5 ps at 16 MHz and 12.5 ps at 32 MHz, respectively. Record cycle-to-cycle
+jitter as the RMS of consecutive period differences without a bound. A
+noise-free run on the same netlist and settings must show a period spread
+below one tenth of the reported jitter. Halving the maximum step with the
+same stimulus and seed must move the RMS jitter by less than 10 % [R33].
 
 ## 8. Negative controls
 
@@ -567,8 +602,6 @@ only when the block's own evidence supports one.
 - The trim word length beyond the minimum of Section 4.1, and the code-to-
   frequency direction.
 - The resistor flavor or flavors for the timing network.
-- A netlist basis for the 32.0 MHz stretch frequency beyond noting that it is
-  the undivided core rate of a divide-by-2 16 MHz design.
 
 ## 11. Risks and open items
 
@@ -578,13 +611,23 @@ only when the block's own evidence supports one.
 | Comparator delay is unquantified | It adds to the hot-side drift at 1.8 V, where MOS delay is expected to rise with temperature | Section 6.3 step 3 requires the share in evidence |
 | Harness gaps against this specification | `sim/harness/` has the trim calibration, the held-code sweep and the waveform extractors, but no adjacent-code step check, no composition of the passive corners without a named section, no comparator-delay companion probe, no convergence check and no jitter controls | Each is follow-up harness work; evidence against the row it supports is not accepted until it exists |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
-| Process Monte Carlo of the passives is absent in ngspice (Section 2.5) | No Monte Carlo evidence can support R4 as the models stand | Open; a campaign must inject the documented sigmas and prove them with a control |
+| Process Monte Carlo omits the resistor sheet and MIM area variation in ngspice (Section 2.5) | The residual geometry variation cannot stand in for those terms | Open; a campaign must inject the documented sigmas and prove them with a control |
 | MIM has no temperature coefficient in the model or the documentation | An unmodelled drift of a few tens of ppm/°C is under 0.5 % over the range | Accepted as a stated limitation |
-| uhrpoly e-test limits are TBD [R1] | Its spread rests on model corner files | Noted; R4 is sized from both flavors |
-| `VDD` = 1.98 V is 30 mV above the 1.95 V at which the documentation stops vouching for the 1.8 V FET models [R1] | Evidence at 1.98 V is outside the documented model range | Stated limitation on every 1.98 V point |
+| uhrpoly e-test limits are TBD [R1] | Its spread rests on model corner files | Carry this limitation into any trim-bank sizing that uses uhrpoly (Section 2.3) |
+| `VDD` = 1.98 V is 30 mV above the documented 1.95 V range for the 1.8 V FET models [R1] | Pinned-model results at 1.98 V are extrapolations | Keep the point in the sweep and apply the signoff rule below |
 | Layout parasitics | `gf180-rcosc` reads 27–32 % slower extracted than schematic [R34] | Bounds apply to the extracted netlist (Section 4) |
 | Monte Carlo evidence plan | Not written | Deferred to its own record |
 | Hot-temperature standby, shutdown time, live `TRIM` changes | Not bounded here | Deferred |
+
+For 1.98 V signoff, use independently validated device models covering the
+actual terminal biases, temperatures and MOS process corners, and rerun the
+affected rows on the extracted netlist. Foundry-qualified models or models
+validated against independent silicon device characterization can supply
+that coverage. Alternatively, use independent block-level silicon
+measurements at 1.98 V with the saved trim codes, covering the required
+temperature range and bounding the applicable MOS and passive spreads.
+Document the coverage and measurement or model uncertainty for EE review.
+Until that evidence supports the affected bounds, 1.98 V signoff is open.
 
 ## 12. References
 
@@ -671,13 +714,14 @@ snapshots because the vendor refused the request.
 
 ## Appendix A. Probe decks
 
-Four one-corner decks produced the measured values of Sections 2.2, 2.4 and 2.5
-on 2026-12-19 with ngspice-47.1. They are supporting probes for this survey, not
-evidence records. `PDK` is the installed `sky130A` directory at the pinned
-revision; substitute an absolute path, since `.lib` needs one.
+These four decks support the timing-device survey in Sections 2.2, 2.4
+and 2.5. Decks A–C were run on 2026-12-19 with ngspice-47.1. Deck D's
+seeded results are recorded below. Replace `PDK` with the absolute path to
+the installed `sky130A` directory at the pinned revision.
 
 **Deck A, corner values at 25 °C** (replace `CORNER` with `tt`, `ll`, `hh`, `hl`
-or `lh`):
+or `lh`). For the 10 µm MIM readings in Section 2.2, set `w=10 l=10` on
+both capacitor instances.
 
 ```
 * A: passive-corner values of xhrpoly, uhrpoly and MIM
@@ -751,33 +795,60 @@ quit
 .end
 ```
 
-**Deck D, process Monte Carlo of the sheet parameter** (run several times;
-`RS_XHR` and `RS_UHR` read 325 and 2000 every time, `G_ZERO_NOM` reads 1 every
-time and `G_NONZERO_NOM` moves by a few percent):
+**Deck D, seeded process Monte Carlo of the resistors and MIM.** Replace
+`SEED` with one of the integers in the table below. Run each seed in a fresh
+`ngspice -b` invocation so the seed applies at netlist load.
 
 ```
-* D: process-MC sheet parameter under the mc section, and gauss() scaling
+* D: seeded process-MC sampling and gauss() scaling
+.option seed=SEED
 .lib PDK/libs.tech/combined/sky130.lib.spice mc
 V1 1 0 1
 Rs1 1 0 {sw_sky130_fd_pr__res_high_po_rs}
 V2 2 0 1
 Rs2 2 0 {sw_sky130_fd_pr__res_xhigh_po_rs}
+V3 3 0 1
+Rca 3 0 {sw_cap_mim_ca*1e15}
 V4 4 0 1
 Rg0 4 0 {1+gauss(0,0.035,1)}
 V5 5 0 1
-Rgn 5 0 {1+gauss(325,0.035,1)}
+Rgn 5 0 {gauss(325,0.035,1)}
+V6 6 0 1
+Rdw 6 0 {sw_cap_mim_dw*1e9}
+Vr 7 0 0.5
+Xxh 7 0 0 sky130_fd_pr__res_high_po w=5.73 l=55.73
+Vc 8 0 ac 1
+Xc 8 0 sky130_fd_pr__cap_mim_m3_1 w=100 l=100
 .temp 25
 .control
+set numdgt=9
 op
-let a=-1/i(v1)
-let b=-1/i(v2)
-let d=-1/i(v4)
-let e=-1/i(v5)
-echo RS_XHR=$&a RS_UHR=$&b G_ZERO_NOM=$&d G_NONZERO_NOM=$&e
+let rs_xhr = -1/i(v1)
+let rs_uhr = -1/i(v2)
+let ca_ff_um2 = -1/i(v3)
+let g_zero_nom = -1/i(v4)
+let g_nonzero_nom = -1/i(v5)
+let dw_nm = -1/i(v6)
+let rx_ohm = 0.5/abs(i(vr))
+print rs_xhr rs_uhr ca_ff_um2 g_zero_nom g_nonzero_nom dw_nm rx_ohm
+ac lin 1 1e6 1e6
+let c_pf = -imag(i(vc))/(2*pi*frequency)*1e12
+print c_pf[0]
 quit
 .endc
 .end
 ```
 
-`gauss()` scales its variation by its first argument, so the models'
-`GAUSS(0, sigma, 1)` terms contribute nothing.
+Readings from ngspice-47, build 2026-12-07, on the pinned PDK. At each seed
+`rs_xhr = 325`, `rs_uhr = 2000`, `ca_ff_um2 = 2.0` and
+`g_zero_nom = 1`. The width-offset column is a separate parameter probe,
+and the capacitance comes from AC current through the MIM instance.
+
+| Seed | `g_nonzero_nom` | `dw_nm` (nm) | `rx_ohm` (Ω) | `c_pf[0]` (pF) |
+|---|---|---|---|---|
+| 101 | 330.385532 | 166.417007 | 3225.555477 | 20.067953 |
+| 102 | 321.840062 | 140.959412 | 3226.974921 | 20.052712 |
+| 103 | 327.311237 | 168.335467 | 3228.649313 | 20.053805 |
+| 104 | 313.326555 | 132.138982 | 3228.181938 | 20.059011 |
+| 105 | 320.211001 | 145.478131 | 3221.932199 | 20.058917 |
+| 106 | 316.900305 | 112.455703 | 3227.267692 | 20.053943 |

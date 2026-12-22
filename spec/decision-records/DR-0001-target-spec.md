@@ -18,17 +18,20 @@ record that fixes that, filed at `Status: proposed`.
 
 Three readings changed what the specification has to say:
 
-- **The timing passives' corner spread is wider than a nominal design
-  tolerates.** At the fleet's PDK pin the xhrpoly sheet moves −14.77 % /
-  +13.85 % and the MIM area −11.0 % / +11.5 % between corner files. Crossed,
-  they require a trim pull of −24.5 % / +28.4 % (spec Section 2.3).
+- **Trim-bank coverage depends on the passive geometries.** With the
+  100 µm × 100 µm MIM, the uhrpoly example needs −24.5 % / +28.4 %
+  pull before delay. With a 10 µm × 10 µm MIM, it needs −25.7 % / +30.6 %.
+  Size the bank with its implemented unit cells, parasitics and comparator
+  delays, then measure its endpoint frequencies and code margins at each
+  corner (spec Sections 2.3 and 6.3).
 - **An xhrpoly-timed oscillator drifts −5.79 % / +2.78 % over −40..125 °C**
   from the resistor's own temperature coefficients (spec Section 2.4). That is
   2.3× the ±2.5 % post-trim target at the hot end, before any comparator delay.
 - **Two simulator-model findings limit future evidence**: ngspice-47.1 does
-  not apply the uhrpoly body's temperature coefficient, and the process Monte
-  Carlo of the timing devices is absent in the installed models (spec
-  Section 2.5).
+  not apply the uhrpoly body's temperature coefficient, and the resistor
+  sheet and MIM area terms are inert in the installed process Monte Carlo
+  models. Seeded device readings in spec Appendix A show the residual
+  geometry variation.
 
 The sibling `gf180-rcosc` wrote its founding record from recollection and had
 to supersede four of its rows the same day once the sources were read
@@ -54,16 +57,25 @@ of the block, all thirteen rows at `Status: proposed`:
    (R12), with the README's stretch values.
 3. **New rows**: trim coverage without clipping (R4), one-point calibration
    within ±0.5 % at 25 °C and 1.80 V (R5), RMS period jitter of at most 0.1 %
-   of the period by device-noise transient injection (R11), and an `Area-Eff` row checked by
-   `klt economy` (R13).
+   of the measured mean period by device-noise transient injection (R11),
+   and an `Area-Eff` row checked by `klt economy` (R13). R11 grades the
+   reference point and reports worst-grid characterization with noise
+   derived at each point. Its nominal equivalents are 62.5 ps at 16 MHz
+   and 12.5 ps for the 0.04 % stretch bound at 32 MHz.
 4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
    then that code held across −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V.
-   Re-trimming at a sweep point is a different claim and is not allowed.
+   Use the code saved for the claimed output configuration throughout. The
+   optional stretch configuration drives 32 MHz on the loaded `CLK_OUT`
+   and is calibrated independently, with a 24.0–41.28 MHz minimum reference
+   span, an 80 kHz maximum adjacent step, and ten unused codes at each end
+   of every corner sweep.
 5. **Joint corner matrix.** Five MOS corners crossed with resistor and
    capacitor corners at min, nominal and max: 45 process corners, 675
    temperature and supply points. Every point carries the comparator delay
-   and its share of the oscillator core period (the core's own cycle, before any
-   divider; Section 5 of the spec), because `T = 2·R·C·ln(...) + 2·t_comp`.
+   and its share of the oscillator core period, counting both comparator
+   polarities before any divider (spec Section 5). Mark 1.98 V simulations
+   with the pinned models as extrapolated. Signoff there requires qualified
+   models or independent silicon evidence (spec Section 11).
 6. **Negative controls**: trim-range clipping at the RC extremes, startup
    deadlock, duty-cycle asymmetry, plus a code-hold self-test and a jitter
    noise floor.
@@ -123,9 +135,9 @@ fixed-location summary until ratification.
 
 - **Design work has a target but not a free one.** Meeting R6 requires
   first-order temperature compensation, and the arithmetic of spec Section 5
-  shows that a comparator-delay share of even 2 % with a twofold change over
-  the range spends more than the temperature line allows. A later record
-  chooses the technique.
+  shows that doubling a 2 % comparator-delay share at fixed RC shifts
+  frequency by −1.96 %. That exceeds the temperature allowance. A later
+  record chooses the technique.
 - **The harness is part of the way there.** `sim/harness/` on `main` already
   carries the trim calibration with its clip flag, the held-code sweep that
   refuses another code, and the waveform extractors. It still needs an
@@ -133,9 +145,9 @@ fixed-location summary until ratification.
   named library section, a comparator-delay companion probe, the convergence
   check of spec Section 7.1, and the jitter controls. Evidence against the row
   each supports waits on it.
-- **The full claim is large.** 45 full code sweeps, 675 swept points each
-  with a startup run, and the noise runs belong on the batch fleet, not on a
-  shared worker.
+- **The full claim requires batch simulation.** Each claimed tier needs
+  45 full code sweeps and 675 swept points with startup and transient-noise
+  runs.
 - **The two simulator findings must be raised** against the model or the
   simulator before any design that relies on uhrpoly's temperature
   coefficient, or any Monte Carlo campaign, is attempted.
