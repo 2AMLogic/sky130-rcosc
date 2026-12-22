@@ -51,9 +51,10 @@ of the block, all thirteen rows at `Status: proposed`:
    a static `TRIM[N-1:0]` calibration word, and `CLK_OUT` on 20 fF, over
    −40..125 °C.
 2. **Bounds carried from the README draft table unchanged**: 16.0 MHz nominal
-   (R2), trim step at most 0.5 % per code (R3), post-trim drift within ±2.5 %
-   with the code held (R6), startup at most 2.0 µs (R7), duty cycle 48–52 %
-   (R8), 120 µA active and 200 nA standby (R9, R10), area at most 0.025 mm²
+   (R2), trim step at most 0.5 % per code (R3), total frequency error within
+   ±2.5 % with the code held (R6), startup at most 2.0 µs (R7), duty cycle
+   48–52 % in each complete steady-state cycle (R8), 120 µA active and
+   200 nA standby (R9, R10), area at most 0.025 mm²
    (R12), with the README's stretch values.
 3. **New rows**: trim coverage without clipping (R4), one-point calibration
    within ±0.5 % at 25 °C and 1.80 V (R5), RMS period jitter of at most 0.1 %
@@ -66,27 +67,36 @@ of the block, all thirteen rows at `Status: proposed`:
    noise coverage down to at least 390.625 Hz and convergence as both edges
    of the injection bandwidth extend (spec Section 7.4). R10 requires both
    standby runs (disabling from verified high and low output phases) to meet
-   the current and disabled-low bounds (spec Section 7.3).
+   the current and disabled-low bounds. Each run must also show the active
+   pull-down path, zero core switching events in the standby window and the
+   state that inhibits the next cycle (spec Section 7.3).
 4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
    then that code held across −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V.
    Use the code saved for the claimed output configuration throughout. Every
    code sweep, including every die, must follow the same design-declared trim
-   direction for its tier (spec Section 6.3). The optional stretch configuration
-   drives 32 MHz on the loaded `CLK_OUT` and is calibrated independently, with a 24.0–41.28 MHz minimum reference
+   direction for its tier. Every adjacent pair must resolve both the sign
+   and the 80 kHz limit under solver refinement (spec Sections 6.3 and 7.1).
+   The optional stretch configuration drives 32 MHz on the loaded `CLK_OUT`
+   and is calibrated independently, with a 24.0–41.28 MHz minimum reference
    span, an 80 kHz maximum adjacent step, and ten unused codes at each end
    of every corner sweep.
 5. **Joint corner matrix.** Five MOS corners crossed with resistor and
    capacitor corners at min, nominal and max: 45 process corners, 675
    temperature and supply points. Every point carries the comparator delay
    and its share of the oscillator core period, counting both comparator
-   polarities before any divider (spec Section 5). Mark 1.98 V simulations
-   with the pinned models as extrapolated. Signoff there requires qualified
+   polarities before any divider. Check the sum of both ramps and distinct
+   delays against the observed core period using the actual ramp starts,
+   including any overshoot (spec Sections 3.2, 5 and 6.3). Mark 1.98 V
+   simulations with the pinned models as extrapolated. Signoff there requires qualified
    models or independent silicon evidence (spec Section 11).
-6. **Negative controls**: trim-range clipping at the RC extremes, startup
-   deadlock (a clamped timing node that cannot trip the comparator), duty-cycle
-   asymmetry, plus a code-hold self-test, a jitter noise floor, a late period
-   excursion, a stuck-high or floating disabled output, a reversed full code
-   sweep, a slow startup drift and an uncorrelated global process draw.
+6. **Negative controls.** Require measured endpoints both above nominal
+   frequency at the faulted fast RC corner and both below at the slow
+   corner before grading the two clips. Exercise startup deadlock with a
+   clamped timing node, and duty asymmetry with skewed edges and alternating
+   40 %/60 % cycles. Other controls cover a code change in the held sweep,
+   the jitter noise floor, a late period excursion, a stuck-high or floating
+   disabled output, a gated-low output with a running core, a reversed full
+   code sweep, slow startup drift and uncorrelated global process draws.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
@@ -99,8 +109,10 @@ of the block, all thirteen rows at `Status: proposed`:
    process and mismatch variation, one calibration per die with the code held,
    and at least 99 % yield at one-sided 95 % confidence. Verify the shared draw
    per global parameter across all applicable instances with local mismatch
-   disabled. R6 signoff also needs a bound on MIM temperature drift (spec
-   Section 11).
+   disabled. Label the deterministic result and die yield as sampled-grid
+   evidence until the held-code error is bounded between the sampled
+   temperatures and supplies. Full-range R6 also needs the MIM drift and
+   1.98 V model coverage of spec Section 11.
 
 This record does not decide the topology, the compensation, chopping or delay
 technique, the trim word length beyond the minimum the step and coverage rows
@@ -153,19 +165,19 @@ fixed-location summary until ratification.
 
 - **Design work has a target but not a free one.** Meeting R6 requires
   first-order temperature compensation, and the arithmetic of spec Section 5
-  shows that doubling a 2 % comparator-delay share at fixed RC shifts
-  frequency by −1.96 %. That exceeds the temperature allowance. A later
+  shows that doubling a 2 % comparator-delay share at fixed ramp duration
+  shifts frequency by −1.96 %. That exceeds the temperature allowance. A later
   record chooses the technique.
 - **The harness is part of the way there.** `sim/harness/` on `main` already
   carries the trim calibration with its clip flag, the held-code sweep that
   refuses another code, and the waveform extractors. It still needs an
-  adjacent-code step and declared-direction check, composition of the passive
-  corners that have no named library section, a comparator-delay companion
+  solver-refined adjacent-code step and direction check, composition of the
+  passive corners that have no named library section, a core phase-time
   probe, solver convergence, correlated die-campaign checks, fixed-reference
-  startup and fixed-window jitter extraction, the two-phase disabled-level
-  check and the noise controls. Evidence against each row waits on its
+  startup, per-cycle duty and fixed-window jitter extraction, both standby
+  state checks and the noise controls. Evidence against each row waits on its
   corresponding checks.
-- **The full claim requires batch simulation.** Each claimed tier needs
+- **The sampled grid and die campaign require batch simulation.** Each claimed tier needs
   45 full code sweeps and 675 swept points with startup and transient-noise
   runs, plus a die campaign of at least 299 dies, each with a full code sweep
   and 15 held-code points.
@@ -174,8 +186,8 @@ fixed-location summary until ratification.
   coefficient, or any Monte Carlo campaign, is attempted.
 - **A schematic-stage pass is not a claim.** The bounds apply to the extracted
   netlist; `gf180-rcosc` reads 27–32 % slower extracted than schematic.
-- **Signoff is open on two counts**: no die-campaign bench exists, and the
-  MIM temperature coefficient is neither characterized nor bounded.
+- **Accuracy signoff is open.** The die campaign, between-point error
+  bounds, MIM temperature drift and qualification at 1.98 V still need evidence.
 - **Deferred, deliberately**: a hot-temperature
   standby bound, a shutdown-time bound, and live `TRIM` behaviour.
 - **Until ratification**, any change to a bound is a push to this PR, and a
