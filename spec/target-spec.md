@@ -2,11 +2,11 @@
 
 **Status: proposed — not ratified.** This document is drafted per issue #1 and
 filed by [DR-0001](decision-records/DR-0001-target-spec.md), also `Status:
-proposed`. Per `CLAUDE.md`, ratification is a merged PR: a change to a spec row
-or bound needs an EE review and a market review by two distinct reviewers who
-authored neither the PR nor the design, then the operator ratifies. No row here
-is a commitment until then. The ratifying PR sets a row's status to `RATIFIED`,
-or only the rows it ratifies.
+proposed`. When ready, mark the rows submitted for ratification `RATIFIED`
+on PR #7 before requesting fresh EE and market reviews of that commit. The
+reviewers must be distinct and neither may have authored the PR or the design.
+The rows become commitments when the operator ratifies, `2am/ratification`
+is green and the reviewed commit merges per `CLAUDE.md`.
 
 Every row states its basis. A basis is one of:
 
@@ -35,8 +35,11 @@ digital frequency trim that calibrates out foundry RC process spread.
 
 Interface conventions proposed here:
 
-- **`EN = 0`** stops the oscillator and holds `CLK_OUT` at logic low. R10 bounds
-  the standby current. No shutdown-time bound is proposed (Section 11).
+- **`EN = 0`** stops the oscillator and drives `CLK_OUT` low. At G_ref,
+  from 10 µs after disable the core must stay stopped, `CLK_OUT` must stay
+  below 0.1·`VDD`, and every 1 µs window must meet the R10 mean-current
+  limit (Section 7.3). A shutdown deadline across the full operating range
+  is deferred (Section 11).
 - **`EN` rising** starts the oscillator. R7 bounds the startup time, measured
   from the `EN` 50 % crossing with `VDD` and `TRIM` already stable and `EN`
   held low for at least 10 µs beforehand (engineering choice, the settling
@@ -1410,11 +1413,21 @@ model and die-campaign checks.
 ## 9. Area and area efficiency
 
 R12 is the composed bounding box of the top-level layout, taken from a
-DRC-clean, LVS-matched GDSII. R13 is checked with
-`klt economy <gds> --content-layers 65/20,65/44,66/20,67/20,68/20,69/20,70/20,71/20`
-and the `--area-eff-require-bbox-tightness`, `--area-eff-max-dead-margin-um 10`
-and `--area-eff-max-empty-region-fraction 0.2` flags. The content layers keep a
-boundary or blanket well layer from saturating the utilization figure.
+DRC-clean, LVS-matched GDSII. For R13, use that same footprint and count the
+SKY130A drawing layers for diffusion, taps, poly, local interconnect and
+Metal 1 through Metal 5 (`met5.drawing` is `72/20`). A boundary can define
+the footprint. Boundary and blanket well layers contribute no content area.
+
+```sh
+klt economy "$gds" --top "$top" --format json \
+  --content-layers 65/20,65/44,66/20,67/20,68/20,69/20,70/20,71/20,72/20 \
+  --area-eff-require-bbox-tightness --area-eff-max-dead-margin-um 10 \
+  --area-eff-max-empty-region-fraction 0.2
+```
+
+Read `bbox_tightness`, `dead_margins` and `largest_empty_region_fraction`
+under `area_eff.checks`. Each must report `pass`. The command can exit zero
+with failing geometry checks.
 Target also requires an `economy-review` verdict of `pass` on the same GDSII
 and top cell. Record the GDSII hash, cell, layer set, geometry report and
 review verdict with its rationale for the spacing used for matching, guard
@@ -1445,7 +1458,7 @@ once the economy review supports it using this block's layout evidence. [Fleet A
 | `VDD` = 1.98 V is 30 mV above the documented 1.95 V range for the 1.8 V FET models [R1] | Pinned-model results at 1.98 V are extrapolations | Keep the point in the sweep and apply the signoff rule below |
 | Layout parasitics | `gf180-rcosc` reads 27–32 % slower extracted than schematic [R34] | Bounds apply to the extracted netlist (Section 4) |
 | Die campaign | Section 6.5 sets its acceptance terms; no bench exists | R3–R6 signoff stays open until it runs |
-| Hot-temperature standby, shutdown time, live `TRIM` changes | Not bounded here | Deferred |
+| Hot-temperature standby, full-range shutdown time, live `TRIM` changes | R10 sets the standby deadline at 10 µs at G_ref only (Section 7.3) | These broader guarantees are deferred |
 
 For 1.98 V signoff, use independently validated device models covering the
 actual terminal biases, temperatures and MOS process corners, and rerun the

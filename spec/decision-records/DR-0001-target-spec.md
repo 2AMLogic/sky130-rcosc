@@ -229,15 +229,20 @@ This record does not decide the topology, the compensation, chopping or delay
 technique, the trim word length beyond the minimum the step and coverage rows
 imply, or the resistor flavor.
 
-**Ratification.** Each row of the specification carries `Status: proposed`. The
-ratifying PR sets `RATIFIED` on the rows it ratifies, or on all of them, before
-any review is requested, per `CLAUDE.md`. A change to a spec row or bound
-needs the EE review and the market review.
+**Ratification.** This record and all thirteen rows are proposed. When ready
+for ratification, push the status change on this same PR (#7). For full
+adoption mark the record and all rows `RATIFIED`. For partial adoption mark
+only the selected rows `RATIFIED` and leave the others proposed.
+Then request fresh EE and market reviews of that commit from
+distinct reviewers who authored neither the PR nor the design. Any later push
+requires fresh reviews on the new head. Once the operator ratifies and
+`2am/ratification` is green, merge the reviewed commit per `CLAUDE.md`.
 
 ## Alternatives considered
 
-- **Ratify the specification in this PR** — rejected. `CLAUDE.md` makes
-  ratification a separate act by distinct reviewers and the operator.
+- **Adopt the bounds while drafting them** — rejected. The draft records the
+  proposed bounds and their basis for review. Adoption follows the
+  ratification sequence above.
 - **Keep the target table only in the top-level README**, as `sky130-comparator`
   and `sky130-bandgap` do — rejected. Issue #1 names `spec/target-spec.md`, and
   the protocol, matrix and definitions do not fit a README summary table. The
@@ -309,7 +314,6 @@ fixed-location summary until ratification.
   including a bound on the effect of MIM drift or a demonstration of
   insensitivity for the implemented topology.
   Qualification at 1.98 V also needs evidence.
-- **Deferred, deliberately**: a hot-temperature
-  standby bound, a shutdown-time bound, and live `TRIM` behaviour.
-- **Until ratification**, any change to a bound is a push to this PR, and a
-  push restarts the reviews that apply.
+- **Deferred** are a hot-temperature standby bound, a shutdown deadline
+  across the full operating range, and live `TRIM` behaviour. At G_ref the
+  R10 standby requirements apply from 10 µs after disable (spec Section 7.3).
