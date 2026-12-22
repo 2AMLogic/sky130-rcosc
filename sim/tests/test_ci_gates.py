@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -76,6 +77,30 @@ class ReuseLockTests(unittest.TestCase):
             completed = run_checker(tmp)
             self.assertEqual(completed.returncode, 1)
             self.assertIn("reuse.lock.json not found", completed.stderr)
+
+    def test_a_lone_copy_of_the_checker_has_no_fleet_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lone = Path(tmp) / CHECKER.name
+            shutil.copy(CHECKER, lone)
+            helped = subprocess.run(
+                [sys.executable, str(lone), "--help"],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(helped.returncode, 0, helped.stderr)
+            for option in ("--fleet", "--manifest", "--root", "--require-pins"):
+                self.assertNotIn(option, helped.stdout)
+            for args in (["--fleet"], ["--fleet", "--manifest", "/dev/null"]):
+                with self.subTest(args=args):
+                    rejected = subprocess.run(
+                        [sys.executable, str(lone), *args],
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(rejected.returncode, 2, rejected.stderr)
+                    self.assertNotIn("Traceback", rejected.stderr)
 
 
 class CiWorkflowTests(unittest.TestCase):
