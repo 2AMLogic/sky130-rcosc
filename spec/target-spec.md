@@ -551,8 +551,9 @@ they must show; the gaps between the two are listed in Section 11.
    within the R5 residual limit. Confirm the calibration and endpoint
    decisions under solver refinement (Section 7.1) before saving the code.
 3. **Code held, sweep.** With `code_opt(p)` fixed, measure `f` at every G_vt
-   point of that corner. A point measured at any other code is refused, so a
-   re-trimmed sweep cannot be reported as a held-code one. Grade R6 on these
+   point of that corner. Compare the recorded code to the saved code before
+   grading frequency. Any mismatch invalidates the sweep, even if the two
+   codes give the same measured frequency at that point (NC-4). Grade R6 on these
    points and R8 on each steady cycle, with the coverage qualification in
    Section 6.2. Use the saved code at both solver settings for each point
    (Section 7.1). Each point
@@ -598,7 +599,7 @@ version, netlist hash, solver settings and netlist basis (schematic or
 extracted). For each code sweep, including the reference sweep, record the
 minimum and maximum frequencies and the endpoint code for each frequency.
 Report `f_nom - f_min` and `f_max - f_nom` in hertz, the largest adjacent
-step, the pairwise refinement results (Section 7.1), strict monotonicity,
+step, the numerical bounds on each adjacent step (Section 7.1), strict monotonicity,
 declared and observed directions, `code_opt`, its
 residual, and the unused code counts `code_opt` and `2^N - 1 - code_opt` at
 the two code ends. Record the
@@ -676,9 +677,14 @@ independent references and windows in Sections 7.2 and 7.4.
   must lie within ±5 % of the window's mean frequency, taken as the reciprocal
   of the mean period. The band is on frequency, not period: a period of
   59.45 ns against a 62.5 ns mean is 5.1 % fast in frequency and outside the
-  band, though only 4.9 % short in period. A cycle outside the band, or a gap
-  longer than two mean periods between rising crossings or at either end of the
-  window, fails the clock check at that point for every row that uses it (NC-12).
+  band, though only 4.9 % short in period. The longest qualifying period is
+  `T_max = 1/(0.95·f_mean)`, where `f_mean` is this window's mean frequency.
+  Also check both window boundaries. Measure from the window start to its
+  first rising crossing and from its last rising crossing to the window end.
+  Either gap exceeding `T_max`, or any complete cycle outside the band, fails
+  the running-clock check for every row that uses it. A partial cycle within
+  the deadline is allowed. Record both gaps and the deadline at each solver
+  setting (NC-12, NC-25).
 - **Frequency** is the reciprocal of the mean steady-state period. For each
   complete steady-state period from rise `r_i` to rise `r_(i+1)`, require
   one falling crossing `q_i` between them. Its **duty cycle** is
@@ -738,14 +744,29 @@ For R3, recompute every signed adjacent step `D = s·(f_next - f_code)`
 from both the original and refined code sweeps on the same corner or
 seeded die. Each must give the same direction and step-limit verdict.
 At 16 MHz a 0.05 % period change is about 8 kHz for **one** code.
-For each pair use the sum of the absolute frequency changes of its two
-codes under refinement as an empirical numerical margin `u` in hertz.
-Accept a pair only if both steps pass and the refined step satisfies
-`D - u > 0` and `D + u <= 80000 Hz`. For a changed verdict or a margin
-that straddles either limit, refine both codes again and repeat the tests
-on the latest two settings, rechecking every pair that uses either code.
-Record the settings, both steps and `u` for each accepted pair. A stable
-violation fails R3. A pair that cannot be resolved also prevents a pass.
+The two settings can share a crossing-time bias. Bound the numerical
+frequency error of each code in the refined sweep. For example, for `n`
+complete periods spanning elapsed time `L` from first rise to last, bound
+the time error of those two crossings. If their absolute bounds sum to
+`e < L`, the frequency lies in `[n/(L+e), n/(L-e)]`. Justify the crossing
+bounds from the transient solution and the saved waveform, including
+threshold and interpolation error (for example, a voltage-error bound and
+a lower bound on slew through the threshold). Verify edge count and window
+membership, or enclose all plausible counts and spans. Record the bounds
+and their derivation. Agreement between two solver settings alone supplies
+no such bound.
+
+For each code let `b` be the largest distance in hertz from its refined
+frequency to either end of its justified interval. For the signed step use
+`u` equal to the larger of (i) the sum of the two codes' `b` values and
+(ii) the sum of their absolute frequency changes under refinement. This
+covers either trim direction. Accept only when both settings pass and
+the entire refined interval meets `D - u > 0` and `D + u <= 80000 Hz`.
+A stable step with `D + u <= 0` or `D - u > 80000 Hz` fails R3. For a
+missing bound, a changed verdict or an interval straddling a limit, refine
+or improve the bound and recheck every pair that shares an affected code.
+Record both steps, settings, `u` and verdict. An unresolved pair prevents
+an R3 pass (NC-8).
 
 ### 7.2 Startup time
 
@@ -902,24 +923,29 @@ core cycle.
 Over one repeating period of the enabled reference waveform, which includes a
 full output period and every divider state, list the switching events (every
 comparator decision, latch or divider toggle, switch or reset action and
-output edge, in all branches) and the intervals between them. Run at least:
+output edge, in all branches) and the intervals between them. Ramp `EN`
+linearly from `VDD` to zero in 10 ns. Place its **falling 50 % crossing**
+inside each open interval and at each event time on that enabled reference.
+The ramp can span several events. For example, for events 2 ns apart, a
+crossing 1 ns after the first exercises the intervening interval. Record the
+scheduled offsets from the reference events and the observed core and divider
+transitions during disable, including events the ramp shifts or suppresses.
 
-- one disable per interval, with the whole `EN` ramp inside it; and
-- one disable per event, with the `EN` ramp overlapping it. Events closer
-  together than the ramp can share a run.
+On each side of an event, test offsets that exercise the different reachable
+orders of inhibit, decision and switching, including races. Show how the
+tested offsets bound the R10 current, output voltage and stopped-core
+outcome across the full interval and its event boundaries. For example,
+use the circuit's inhibit path and timing bounds to show where the order
+can change, then exercise or bound each reachable outcome there. A run
+may represent other offsets only with a circuit-based bound or a showing
+of equivalent shutdown for all R10 checks. An uncovered range or ordering
+leaves R10 unresolved (NC-27). Cover joint states of branches with unrelated
+periods in the same way.
 
-Justify that the chosen instant represents its interval (for example, that
-the inhibit acts independently of the timing capacitor voltage there), or add
-instants until it does. A run can be omitted only when connectivity and device
-biases show that its shutdown is equivalent to that of a tested state.
-Branches with unrelated periods need their joint states covered in the same
-way. The set must include disables with the output verified high and verified
-low: `CLK_OUT >= 0.9·VDD` or `CLK_OUT <= 0.1·VDD`, respectively, immediately
-before the `EN` falling transition. Ramp `EN` linearly from `VDD` to zero in
-10 ns. Record the event list, and for each run its interval or event, the
-divider state, pre-disable output voltage and time of the `EN` falling 50 %
-crossing. A listed state with neither a run nor an equivalence argument
-leaves R10 unresolved (NC-27).
+Include runs with the output verified high (`CLK_OUT >= 0.9·VDD`) and
+low (`CLK_OUT <= 0.1·VDD`) immediately before the ramp starts. Record the
+event list, interval or event, divider state, pre-ramp output voltage and
+crossing time for each run, and the timing range each run covers.
 
 In each run require every `CLK_OUT` sample from 10 µs to 11 µs after that
 crossing to be below 0.1·`VDD` (engineering choice). Measure mean standby
@@ -1137,7 +1163,7 @@ and other additional checks require the harness work listed in Section 11.
 | NC-1 trim-range clipping at the RC extremes | Compress the implemented bank's trim weights while keeping the full code domain. Start with ±10 % about `f_nom` at nominal passives. Measure all `2^N` codes on nominal, fast (`ll`) and slow (`hh`) passives with the same fault, `tt` MOS, 25 °C and 1.80 V. Verify strict monotonicity and the endpoint conditions below before grading | At `ll`, `calibrate` selects the lowest-frequency endpoint and flags `TRIM_CLIP`. At `hh` it selects the highest-frequency endpoint and flags `TRIM_CLIP`. The nominal sweep still calibrates at an interior code within R5 |
 | NC-2 startup deadlock | Clamp the timing node(s) to a fixed voltage beyond the full trip-threshold range on one side, throughout the enabled observation horizon. Verify that the comparator cannot alternate its decisions and that the core cannot cycle, then observe `CLK_OUT` | `NON-START`; remove the clamp and require the unmodified design to pass R7 on the same bench |
 | NC-3 duty-cycle asymmetry | Shift one output edge in the netlist to put a cycle outside the tier's duty bounds. Also feed the checker 64 equal periods alternating 40 % and 60 % high time | R8 fails in both cases. The synthetic trace reports 40 % minimum and 60 % maximum even though its mean is 50 % |
-| NC-4 code-hold self-test | Take the held-code sweep and set the code at one chosen G_vt point to `code_opt + 1` (a deterministic mismatch, never the saved code), measure it there, and feed the sweep to the evaluator; re-trimming everywhere is not used, since it can return the saved code at every point | refused as measured at another code; the mismatched point's frequency differs from the held-code value there |
+| NC-4 code-hold self-test | Measure one G_vt point of a held-code sweep at `code_opt + 1` and record that code. Also copy a passing synthetic sweep and change only the code at that point from the saved interior `code_opt` to `code_opt + 1`, keeping the frequency identical | The original synthetic sweep passes. The evaluator refuses both mismatched sweeps on code identity before grading R6 |
 | NC-5 jitter noise floor | noise injection disabled | period spread below one tenth of the reported jitter |
 | NC-6 late period excursion | Lengthen one period late in the fixed jitter window by more than 5 % | the period stays in the window and raises the reported RMS; no earlier period is discarded |
 | NC-7 disabled output stuck high or floating | Force `CLK_OUT` to `VDD` with `EN` = 0 on a synthetic trace and by replacing the netlist's disabled low drive with a high drive. Separately disconnect the output driver and discharge path on disable, leaving the 20 fF load with verified charge retention through 11 µs. Exercise high-output and low-output disable runs of Section 7.3 with this fault | R10 fails on output level despite current within its limit; the high-start floating run fails even if the low-start run passes |
@@ -1158,9 +1184,9 @@ and other additional checks require the harness work listed in Section 11.
 | NC-22 MIM temperature drift | Use a synthetic network with normalized capacitance `c = C(T)/C(25 °C)`, sustained startup `1.998c` µs, high time `30c + 2.49375` ns and period `55c + 7.5` ns. Keep the clock full-swing and the code fixed. Increase `c` from 1 to 1.005 at the hot point | Startup rises to 2.008 µs and duty rises from 51.990 % to 52.0012 %. Both Target rows fail over this range even though the fixed-C model passes |
 | NC-23 paired bandwidth change | At a fixed 62.5 ns mean period, supply exact matched-seed RMS pairs (starting, widened) of (60, 50) ps for A and (50, 60) ps for B | Both band maxima are 60 ps. The paired changes of −16.7 % and +20.0 % each fail the bandwidth check |
 | NC-24 excluded noise power | Use an analytic one-pole period-noise spectrum with variance through upper edge `B` proportional to `atan(B/fc)`, integrated from zero. Fix the mean at 62.5 ns and normalize to 54 ps RMS at `2fc`. Use exact in-band calibration | RMS at `4fc` and `8fc` is 59.09 and 61.72 ps. Each increase is below 10 %. The exact integral to infinity gives 64.32 ps and fails Target. With the tail bound withheld the result must stay unresolved |
-| NC-25 clock stopped before the horizon | A synthetic full-swing 16 MHz trace on 20 fF, in limit from `EN` rising, whose last rising crossing is 100 ns before the 20 µs horizon, with the output low afterwards. Repeat with the last rising crossing 50 ns before the horizon | The first is `NON-START`: its next edge was due within 65.8 ns. The second passes. Both final windows and every complete period are in limit in both |
+| NC-25 overdue rising crossing | Use full-swing 16 MHz, 50 % duty fixtures on 20 fF. Put the last rise 100 ns before the R7 horizon (20 µs) and, in a separate trace, 100 ns before the running-clock horizon (21 µs). Fall normally and stay low. Repeat each with a valid 50 ns trailing gap. Also exercise the 5 µs running-window start with a first rise 100 ns or 50 ns after it. Keep every complete period inside the graded window in band and the opposite boundary in limit. In the R7 fixtures, meet the startup time and level criteria up to the last rise | The deadline is 65.79 ns. The 100 ns trailing gap gives `NON-START` for R7 and fails the running-clock check at its own horizon. The 100 ns leading gap also fails the running-clock check. The 50 ns partial cycles pass their respective checks |
 | NC-26 hidden disabled state | Give the netlist, or a behavioral model of it, a disabled latch with two equilibria: the DC operating point selects the one that starts, and the other cannot start | R7 fails in the run from the other state. A record holding only the operating-point run for this unforced latch is unresolved |
-| NC-27 state-dependent inhibit | With a divide-by-two output, make the inhibit fail only when `EN` falls during one of the core charge or discharge intervals. Separately, withhold that interval's run from the record | R10 fails on the core check in the run for that interval, even when high-output and low-output runs elsewhere pass. The incomplete record is unresolved |
+| NC-27 state-dependent inhibit | In a divide-by-two fixture place the comparator decision and switch 2 ns apart on the enabled reference. Let the core keep running only for a falling `EN` 50 % crossing strictly between those events. Use 10 ns ramps with crossings before, at, between and after the events. Separately withhold the intervening interval's evidence | The crossing at the midpoint exposes the running core and fails R10 even when both adjacent event runs and both output levels pass elsewhere. Omitting the interval leaves coverage unresolved |
 
 For NC-1 record the two endpoint codes and frequencies at each corner.
 Require `min(f(0), f(2^N-1)) > f_nom` at `ll`,
@@ -1173,6 +1199,13 @@ fault and repeat all three sweeps before using the clip detector's verdict.
 For NC-7 also repeat the disconnected-driver case with leakage sufficient
 to bring the high-start pin below 0.1·`VDD` before 10 µs. The missing
 pull-down path must still fail R10 even if both voltage traces pass.
+
+For NC-8 also test shared numerical bias with synthetic adjacent rising-code
+frequencies. Give both solver settings the same 79.9 kHz step and enclose
+the true step in [79.7, 80.1] kHz. Repeat with a 0.1 kHz step enclosed in
+[−0.1, 0.3] kHz. Both pairs remain unresolved despite zero change under
+refinement. With exact frequencies giving 80.1 kHz or −0.1 kHz respectively,
+the checker must fail the corresponding limit.
 
 For NC-18, the second active-current fixture is periodic with zero settling
 error. Use a 16 MHz full-swing clock driving 20 fF from an independent
@@ -1223,7 +1256,7 @@ only when the block's own evidence supports one.
 |---|---|---|
 | Deck B xhrpoly with fixed C and `f ∝ 1/R` gives −5.78 % / +2.78 % frequency drift | This timing assumption alone exceeds R6 | Measure the implemented topology with its code held under Section 6 and compare its total error with R6 |
 | Comparator delay is unquantified | Delay and its effect on the next ramp can change the hot-side period | Section 6.3 step 3 requires the delay share and phase-time check |
-| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, corner composition with MOS and passive reference probes, core phase-time probes, solver-stable calibration and held-code frequency grades, correlated die checks, fixed-reference startup with per-cycle logic levels and an edge deadline at the horizon, disabled-state startup coverage, per-cycle duty and logic-level checks at both solver settings, signed charge-based supply current with settling, charge-resolution and refinement checks, a data-independent grading window in place of the suffix selection, output-level checks on the noise-on trace, standby output and core-state checks over every disable interval and event, fixed-window jitter with its verdict-stability check, paired bandwidth checks, bounds on in-band and omitted device noise, and joint cross-spectrum checks | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
+| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs adjacent trim-step error bounds and direction checks, corner composition with MOS and passive reference probes, core phase-time probes, solver-stable calibration and held-code frequency grades, correlated die checks, fixed-reference startup with per-cycle logic levels and an edge deadline at the horizon, disabled-state startup coverage, per-cycle duty and logic-level checks at both solver settings, signed charge-based supply current with settling, charge-resolution and refinement checks, a fixed running-clock window with a rising-edge deadline at both boundaries, output-level checks on the noise-on trace, standby output and core-state checks across disable crossing offsets in every interval and at event races, fixed-window jitter with its verdict-stability check, paired bandwidth checks, bounds on in-band and omitted device noise, and joint cross-spectrum checks | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
 | Process Monte Carlo omits the resistor sheet and MIM area variation in ngspice (Section 2.5) | The residual geometry variation cannot stand in for those terms | Open; a campaign must inject the documented sigmas and prove them with a control |
 | MIM has no temperature coefficient in the model or the documentation | A change in ramp time can alter frequency, the first qualifying cycle and the relative high and low durations | Open uncertainty on R6, R7 and R8. Apply the signoff rule below |

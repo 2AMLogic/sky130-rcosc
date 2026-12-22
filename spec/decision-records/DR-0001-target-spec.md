@@ -79,18 +79,23 @@ of the block, all thirteen rows at `Status: proposed`:
    jitter. The grade at each setting uses bounds on modeled-stimulus jitter
    that account for spectral errors and their uncertainty, including
    correlations (spec Section 7.4). R10 requires
-   standby runs covering every interval and switching event of the core and
-   divider at disable, including verified high and low output, unless shutdown
-   equivalence is shown. Every run must meet the current and disabled-low
-   bounds. Each run must also show the active
-   pull-down path, zero core switching events in the standby window and the
+   standby runs with the falling 50 % crossing of the 10 ns `EN` ramp placed
+   relative to the enabled core and divider events. Cover every interval,
+   including those shorter than the ramp, and every event. Bound the shutdown
+   outcomes over the relative timings, including event races. Verify high
+   and low output before disable in the respective runs. Every run must meet
+   the current and disabled-low bounds and show the active pull-down path,
+   zero core switching events in the standby window and the
    state that inhibits the next cycle (spec Section 7.3).
 4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
    then that code held across −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V.
-   Use the code saved for the claimed output configuration throughout. Every
-   code sweep, including every die, must follow the same design-declared trim
-   direction for its tier. Every adjacent pair must resolve both the sign
-   and the 80 kHz limit under solver refinement (spec Sections 6.3 and 7.1).
+   Check each point's recorded code against the code saved for the claimed
+   output configuration. A mismatch invalidates the sweep even when the
+   measured frequencies coincide. Every code sweep, including every die,
+   must follow the design-declared trim direction for its tier. Every
+   adjacent pair must resolve both the sign
+   and the 80 kHz limit under solver refinement, with a justified numerical
+   error bound on the frequency difference (spec Sections 6.3 and 7.1).
    The optional stretch configuration drives 32 MHz on the loaded `CLK_OUT`
    and is calibrated independently, with a 24.0–41.28 MHz minimum reference
    span, an 80 kHz maximum adjacent step, and ten unused codes at each end
@@ -118,7 +123,8 @@ of the block, all thirteen rows at `Status: proposed`:
    40 %/60 % cycles. Other controls cover a code change in the held sweep,
    the jitter noise floor, a late period excursion, a stuck-high or floating
    disabled output, a gated-low output with a running core, a reversed full
-   code sweep, slow startup drift and uncorrelated global process draws.
+   code sweep, shared numerical bias near both R3 limits, slow startup drift
+   and uncorrelated global process draws.
    NC-12 reduces the swing of one cycle while preserving its edge times.
    NC-13 duplicates a comparator noise stream while preserving both spectra.
    NC-14 delays full output swing past the startup limit while keeping the
@@ -133,9 +139,10 @@ of the block, all thirteen rows at `Status: proposed`:
    NC-22 moves startup and duty beyond their limits with MIM drift.
    NC-23 swaps the seed giving the largest RMS across bands, and NC-24
    adds an analytically known noise tail that pushes jitter over Target.
-   NC-25 stops the clock shortly before the startup horizon, NC-26 hides a
-   non-starting disabled state from the operating-point solve, and NC-27 makes
-   the inhibit fail in one core interval.
+   NC-25 tests overdue edges and valid partial cycles at the startup horizon
+   and both running-window boundaries. NC-26 hides a non-starting disabled
+   state from the operating-point solve. NC-27 makes the inhibit fail only
+   when the disable crossing falls inside a 2 ns core interval.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
@@ -154,13 +161,14 @@ of the block, all thirteen rows at `Status: proposed`:
    to the first completed cycle within ±5 % of that reference and meeting the
    loaded output levels, whose successors do both through the horizon, with no
    edge overdue at the horizon (more than `1/(0.95·f_final)` since the last
-   one). `EN` is low at least 10 µs before startup. Each disabled state is
+   one). R7 applies after at least 10 µs of `EN` low. Startup following a
+   shorter low pulse is outside the proposed guarantee. Each disabled state is
    shown unique or startup is run or bounded from every reachable value (spec
-   Section 7.2). Supply
-   current is positive into the DUT and averaged as delivered charge over
-   elapsed time. Frequency and duty grade every complete cycle from 5 µs after
-   enable to the predeclared stop time, at least 21 µs; the waveform selects
-   no suffix. R9 requires a circuit-supported bound on the difference
+   Section 7.2). Supply current is positive into the DUT and averaged as
+   delivered charge over elapsed time. Frequency and duty grade every complete cycle from 5 µs after
+   enable to the predeclared stop time, at least 21 µs. The gap at either
+   end must be at most `1/(0.95·f_mean)` using that window's mean frequency.
+   R9 requires a circuit-supported bound on the difference
    between the latest window mean and the settled mean. R9 uses that bound
    and the numerical margin to grade the current. Both R9 and R10 require
    solver refinement of their integrals and an independently justified
@@ -235,13 +243,13 @@ fixed-location summary until ratification.
 - **The harness is part of the way there.** `sim/harness/` on `main` already
   carries the trim calibration with its clip flag, the held-code sweep that
   refuses another code, and the waveform extractors. It still needs a
-  solver-refined adjacent-code step and direction check, composition of the
-  passive corners that have no named library section with MOS and passive
-  reference checks, a core phase-time
-  probe, solver convergence, correlated die-campaign checks, fixed-reference
-  startup, per-cycle duty and output levels, signed supply-current
-  measurement with charge-resolution bounds, fixed-window jitter extraction
-  with matched realizations, a verdict-stability check and bounds on
+  solver-refined adjacent-code step and direction check with frequency-error
+  bounds, composition of the passive corners that have no named library
+  section with MOS and passive reference checks, a core phase-time probe,
+  solver convergence, correlated die-campaign checks, fixed-reference
+  startup, running-window edge deadlines, per-cycle duty and output levels,
+  signed supply-current measurement with charge-resolution bounds,
+  fixed-window jitter extraction with matched realizations, a verdict-stability check and bounds on
   in-band stimulus errors and omitted noise,
   the disabled-state startup and standby coverage and the joint noise controls. Evidence against
   each row waits on its corresponding checks.
