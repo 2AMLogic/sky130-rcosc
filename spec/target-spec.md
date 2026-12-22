@@ -288,6 +288,9 @@ below also use the SiTime and Microchip datasheets read on 2026-12-22.
 
 The comparisons below apply to the proposed 16 MHz tier.
 
+- **Clock output (R2, R8).** ST's internal HSI16 matches the 16 MHz nominal
+  frequency and specifies 45–55 % duty [R25]. R8 proposes 48–52 %. The
+  20 fF load and per-cycle high and low thresholds are tests of this macro.
 - **Standby (R10).** The 1.8 V SiTime SiT8008B in standby (`ST` low)
   shuts down its internal circuits and weakly pulls the output low. Table 1
   gives 0.2 µA typical at 25 °C and 1.3 µA maximum over rated conditions
@@ -330,7 +333,7 @@ are reported as such and are not a claim.
 | # | Parameter | Target | Stretch | Graded on | Basis | Status |
 |---|---|---|---|---|---|---|
 | R1 | Supply and temperature range | `VDD` 1.8 V ± 10 % (1.62–1.98 V), −40..125 °C | — | every row | README; sky130 1.8 V core domain | proposed |
-| R2 | Nominal calibrated output frequency | 16.0 MHz on `CLK_OUT`, 20 fF load | 32.0 MHz on `CLK_OUT`, 20 fF load | G_cal for nominal frequency, G_vt for valid clock levels (Section 7.1) | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
+| R2 | Nominal calibrated output frequency on `CLK_OUT`, 20 fF load | 16.0 MHz nominal, 15.92–16.08 MHz inclusive (R5) | 32.0 MHz nominal, 31.92–32.08 MHz inclusive (R5) | G_cal for frequency at `code_opt`. Separately grade high and low levels at G_cal and G_vt (Section 7.1) | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
 | R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the design-declared direction (Section 6.3); adjacent-code step at most 80 kHz (0.5 % of 16 MHz) at every code | same monotonicity; at most 80 kHz (0.25 % of 32 MHz) at every code | G_cal and dies (6.5) | README; ST ordinary steps are 0.3 % typical, with backward steps at segment boundaries [R25] | proposed |
 | R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz | reference span of at least 24.0–41.28 MHz and at least 10 unused codes at each end on every corner | G_cal and dies (6.5) | Reference spans derived from Section 2.3; code margins checked in Section 6.3 | proposed |
 | R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal and dies (6.5) | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
@@ -512,11 +515,13 @@ they must show; the gaps between the two are listed in Section 11.
    process corner, Target requires `0 < code_opt < 2^N - 1`, and Stretch
    requires `10 <= code_opt <= 2^N - 1 - 10`. An end code is a trim clip
    (`TRIM_CLIP`, the harness's `clipped` flag) even when the end code lands
-   within the R5 residual limit.
+   within the R5 residual limit. Confirm the calibration and endpoint
+   decisions under solver refinement (Section 7.1) before saving the code.
 3. **Code held, sweep.** With `code_opt(p)` fixed, measure `f` at every G_vt
    point of that corner. A point measured at any other code is refused, so a
    re-trimmed sweep cannot be reported as a held-code one. Grade R6 on these
-   points as specified in Section 6.2 and R8 on each steady cycle. Each point
+   points as specified in Section 6.2 and R8 on each steady cycle. Use the
+   saved code at both solver settings for each point (Section 7.1). Each point
    records `f`, its signed error, minimum and maximum cycle duty, the
    worst high and low levels from Section 7.1, active current and both
    comparator delays with their summed core-period share
@@ -649,8 +654,34 @@ enough to average a 62.5 ns period. And the record shows solver convergence:
 in the sibling `gf180-rcosc`, one tightened-settings rerun of one corner moved
 a relaxation oscillator's mean period from 20.7811 to 20.7036 ns (−0.37 %) and
 its high-pulse width from 1.97441 to 1.93643 ns (−1.92 %) [R33]. The period
-shift is comparable to the bounds here. Tightening `reltol` a further tenfold and halving the
-maximum step must change the mean period by less than 0.05 %.
+shift is comparable to the bounds here. Tighten `reltol` tenfold and halve
+the maximum timestep. Require less than 0.05 % change in mean period
+relative to the preceding run. Also check the following decisions at both
+settings, using the same load, stimulus, observation horizon and process
+corner or seeded die.
+
+- **Duty and levels (R2/R8).** At each G_vt point, extract the duty of
+  every complete steady-state cycle independently in each run and grade it
+  against both limits of the claimed tier. At G_cal and G_vt, grade the
+  high and low thresholds separately for every graded cycle in each run.
+  Compare the verdicts cycle by cycle, indexed by rising edge after enable.
+  Record each run's cycle count, duty extrema and worst high and low with
+  the cycle indices. A pass requires all applicable checks to pass in both
+  runs. A missing edge or an ambiguous cycle match cannot establish a pass.
+- **Calibration and held-code frequency (R2/R4/R5/R6).** Apply Section 6.3
+  step 2 to each code sweep. Confirm the same nearest code (including the
+  tie rule), its R4 code margin and its R5 residual verdict. That residual
+  supplies R2's frequency grade. On the reference sweep, check the R4
+  minimum and maximum frequency limits separately at both settings. On
+  every held-code point, compare the two R6 verdicts at the saved code.
+  Record both frequencies and verdicts for each applicable limit. For
+  example, 16.399 and 16.401 MHz differ by only 0.0122 % in period, but
+  fall on opposite sides of the 16.400 MHz upper R6 limit for Target.
+
+If a decision changes, keep it unresolved. Repeat the refinement on the
+affected traces and compare the latest two settings. A stable violation
+fails the check. Report any remaining disagreement as unresolved and
+withhold a pass for the affected row.
 
 For R3, recompute every signed adjacent step `D = s·(f_next - f_code)`
 from both the original and refined code sweeps on the same corner or
@@ -934,7 +965,7 @@ only when the block's own evidence supports one.
 |---|---|---|
 | Deck B xhrpoly with fixed C and `f ∝ 1/R` gives −5.78 % / +2.78 % frequency drift | This timing assumption alone exceeds R6 | Measure the implemented topology with its code held under Section 6 and compare its total error with R6 |
 | Comparator delay is unquantified | Delay and its effect on the next ramp can change the hot-side period | Section 6.3 step 3 requires the delay share and phase-time check |
-| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, passive corner composition, core phase-time probes, solver convergence, correlated die checks, fixed-reference startup with per-cycle logic levels, per-cycle duty and logic levels, signed charge-based supply current, standby output and core-state checks, fixed-window jitter with its verdict-stability check and noise controls including joint cross-spectra | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
+| Harness gaps against this specification | `sim/harness/` has trim calibration, the held-code sweep and waveform extractors. It still needs pairwise trim convergence and direction checks, passive corner composition, core phase-time probes, solver-stable calibration and held-code frequency grades, correlated die checks, fixed-reference startup with per-cycle logic levels, per-cycle duty and logic-level checks at both solver settings, signed charge-based supply current, standby output and core-state checks, fixed-window jitter with its verdict-stability check and noise controls including joint cross-spectra | Each is follow-up harness work. Evidence against the corresponding row requires its checks |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
 | Process Monte Carlo omits the resistor sheet and MIM area variation in ngspice (Section 2.5) | The residual geometry variation cannot stand in for those terms | Open; a campaign must inject the documented sigmas and prove them with a control |
 | MIM has no temperature coefficient in the model or the documentation | At fixed R, 50 ppm/°C is 0.5 % of C over 100 °C, more than the 0.20 % target reserve; the stretch tier has none | Open uncertainty on R6; apply the signoff rule below |

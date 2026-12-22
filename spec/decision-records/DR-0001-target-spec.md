@@ -112,9 +112,16 @@ of the block, all thirteen rows at `Status: proposed`:
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
-   record. Every graded cycle on the loaded output must reach at least
+   record. R5 supplies R2's frequency tolerance at each tier. Both solver
+   settings must agree on the selected code and on whether its residual,
+   the R4 reference endpoints and code margins, and the R6 held-code error
+   at each point meet their respective limits.
+   Every graded cycle on the loaded output must reach at least
    0.9·`VDD` high and at most 0.1·`VDD` low to qualify for R2 and R8,
-   including every held-code G_vt point. R7 uses a fixed 20 µs startup
+   including every held-code G_vt point. Grade high and low separately in
+   both runs, and duty per cycle in both runs at each G_vt point. A changed
+   verdict requires further refinement before the row can pass (spec
+   Section 7.1). R7 uses a fixed 20 µs startup
    trace and a final-frequency reference
    independently checked in two fixed 5 µs windows. The startup limit applies
    to the first completed cycle within ±5 % of that reference and meeting the
