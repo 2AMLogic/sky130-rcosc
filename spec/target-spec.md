@@ -351,7 +351,7 @@ are reported as such and are not a claim.
 | R7 | Startup time | at most 2.0 µs from `EN` rising (after at least 10 µs low, from every disabled state) to the end of the first sustained qualifying cycle (Section 7.2) | at most 0.8 µs | G_vt for sampled results; Section 6.2 for full-range coverage | README; [R25] startup 0.8 µs typ / 1.2 µs max, stabilisation 3 µs typ / 5 µs max; [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
 | R8 | Output duty cycle | 48–52 % in every complete steady-state cycle at 50 % `VDD`, 20 fF load | 49–51 % per cycle | G_vt for sampled results; Section 6.2 for full-range coverage | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
 | R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW at 1.80 V, 25 °C is 13.5 µW/MHz against 60 µW at 16 MHz (3.75 µW/MHz) [R22] and 2.8 µW/MHz [R21] | proposed |
-| R10 | Standby supply current and state | With `EN` held low at G_ref, stop the timing core, hold `CLK_OUT` low and draw at most 200 nA mean in every 1 µs window starting 10 µs or later after disable (Section 7.3) | at most 50 nA under the same conditions | G_ref | README budget and averaging convention in Section 7.3. Powered-standby comparison in Section 3.3 [R35] | proposed |
+| R10 | Standby supply current and state | With `EN` held low at G_ref, stop the timing core, hold `CLK_OUT` below 0.1·`VDD` at every instant from 10 µs after disable and draw at most 200 nA mean in every 1 µs window starting 10 µs or later (Section 7.3) | at most 50 nA under the same conditions | G_ref | README budget and averaging convention in Section 7.3. Powered-standby comparison in Section 3.3 [R35] | proposed |
 | R11 | RMS period jitter | at most 0.1 % of the measured mean period (62.5 ps at 16 MHz), including modeled device noise outside the simulated band (Section 7.4) | at most 0.04 % (12.5 ps at 32 MHz) | G_ref; characterize G_vt and report its worst point | Engineering choice; published 63–390 ppm, including 160 ps (168 ppm) at 1.05 MHz [R16]; [R12], [R9], [R24]; transient-noise simulation target at G_ref (Section 7.4) | proposed |
 | R12 | Area | at most 0.025 mm² (25 000 µm²), composed bounding box of the DRC-clean, LVS-matched layout | at most 0.015 mm² | layout | README; published active area 0.007–0.048 mm² (0.048 mm² at 16 MHz [R22]), Section 3.1 | proposed |
 | R13 | Area-Eff | `bbox_tightness` = 1.0, dead margin at most 10 µm on any edge, largest empty region at most 20 % of the bounding box, and an `economy-review` verdict of `pass` on that layout | Target checks plus utilization at least 0.30 once the review supports that floor | layout | Fleet AREA-EFF convention (Section 9). Numerical limits are an engineering choice | proposed |
@@ -1046,6 +1046,20 @@ R10 requires both the first-window check and this bound to pass. A
 reachable window with a lower bound above the limit fails. An unbounded
 tail leaves R10 unresolved (NC-30).
 
+The output voltage limit covers the same states and lasts as long as the
+block stays disabled. At G_ref bound `CLK_OUT` below 0.1·`VDD` at **every
+instant** from 10 µs after disable (or after the reference supply and trim
+are established), including between saved samples, over all reachable
+disabled states. The first-window maximum and a current bound do not show
+this: a slow leakage path can overpower an enabled pull-down while the
+supply draw stays far below 200 nA. For example, show that the pin starts
+below the limit and that, at a pin voltage of 0.1·`VDD`, the least current
+the pull-down can sink over the reachable states exceeds the largest total
+current that leakage and coupling can inject, including numerical and model
+errors. A provable crossing at any later time fails R10. Missing or
+unbounded tail evidence for the voltage leaves R10 unresolved (NC-32).
+Record the bound, its state ranges and its supporting circuit evidence.
+
 At every G_vt point record active current and
 all standby runs as characterization, with R10 graded at G_ref alone.
 
@@ -1094,8 +1108,9 @@ Require the magnitude of the complex difference to be at most 0.20
 frequency resolution, estimator, uncertainty method and seeds before running.
 Report the worst bin and pair, number of independent averages and sampling
 uncertainty. If that uncertainty straddles the limit, collect more independent
-records. An unresolved or failed pair check prevents use of the jitter
-result, even if both individual densities pass. NC-13 tests that rejection.
+records under the sampling rule given below. An unresolved or failed pair
+check prevents use of the jitter result, even if both individual densities
+pass. NC-13 tests that rejection.
 
 **Numerical uncertainty on the noise-on trace.** For each seed, timestep
 and bandwidth, enclose the rising crossing times on that realization using
@@ -1201,10 +1216,35 @@ uncertainty method and coverage. The interval for every pair must lie strictly i
 straddling interval or an unresolved denominator prevents convergence.
 For a resolved violation widen the starting band and repeat all three
 comparisons. For unresolved sampling uncertainty obtain more paired
-evidence under a predeclared sampling plan. Keep all seed results (NC-23).
+evidence only as the sequentially valid rule below allows. Keep all seed results (NC-23).
 Once all three comparisons pass, report the jointly extended band. Grade
 the absolute R11 limit using the full-spectrum intervals at every compared
 setting.
+
+**Confidence and sampling rule.** A pass or a failure that relies on
+sampling estimates needs a simultaneous confidence of at least 95 %
+(engineering choice): the probability that any of the intervals used for
+the decision misses its true value must be at most 0.05 in total. This
+covers every sampling-based interval at every seed, setting and refinement,
+including the joint spectral density and coherency checks, the in-band
+stimulus bounds, sampled omitted-noise terms and all paired convergence
+comparisons. A per-interval 95 % level does not meet it when several
+intervals are used; allocate the 0.05 among them, for example by a
+Bonferroni split. Deterministic numerical and model error bounds are added
+on top and take no share. Before the first graded run declare the interval
+method, the seeds and one of these sampling plans:
+
+- a fixed plan, with the record count and length, that is evaluated once.
+  Records are not added after its result is seen; or
+- a sequentially valid rule, such as a confidence sequence or a declared
+  error-spending schedule, whose 0.05 covers every look. For example,
+  spending `0.05 / (k·(k+1))` at look `k = 1, 2, …` sums to 0.05.
+
+A borderline result under a fixed plan is unresolved. Every look at the
+same netlist, including a widened band, a finer setting and a restarted
+campaign, draws on the same 0.05; dropping records or starting again does
+not reset it. A changed netlist starts a new declaration. Record the
+allocation, the number of looks and all records (NC-33).
 
 The grading window is [5, 261] µs after the `EN` rising 50 % crossing.
 Include every consecutive complete period contained in that interval (no band
@@ -1292,6 +1332,8 @@ and other additional checks require the harness work listed in Section 11.
 | NC-29 shared edge and level errors | Sample the near-limit duty and startup fixtures below with and without their edge breakpoints. Separately bound a cycle high by [0.899, 0.901]·`VDD`, with its low in limit, then bound a low by [0.099, 0.101]·`VDD` with its high in limit | With straddling bounds the duty, startup or affected level grade stays unresolved. Resolving the late edge or late startup fails R8 or R7 respectively. Tightening the high bound wholly below 0.9·`VDD` or the low bound wholly above 0.1·`VDD` fails the level check |
 | NC-30 rising standby current | Hold the core stopped and output driven low at G_ref. Draw `220 − 40·exp(−t / 100 µs)` nA after disable. Integrate the analytic current and separately withhold the later-state evidence | The 10–11 µs mean of 183.99 nA passes that window. The 100–101 µs mean of 205.36 nA fails R10 Target. With only the first window the grade is unresolved |
 | NC-31 shared noise-on timing error | Use 4096 full-swing periods with even rises exactly at `5 µs + i·62.5 ns` for even index `i`. For odd indices both timesteps estimate a rise 60 ps after the same uniform grid, with the true offset bounded in [60, 63] ps. Use an exact window origin, uniform noise-free periods, exact stimulus and zero tails to isolate numerical error | Both point estimates give 60 ps RMS. The mean is exactly 62.5 ns and the enclosed RMS is [60, 63] ps, so Target is unresolved. Resolve every odd offset to 63 ps at both settings and Target fails. With exact 60 ps offsets it passes |
+| NC-32 late output rise | At 1.80 V load the disabled pin with 20 fF, a 6 GΩ leakage path to `VDD` and a persistent 2 GΩ pull-down. Add a strong reset for the first 1 µs after disable. Start both high and low. Separately withhold the later-state voltage evidence | The 10–11 µs maximum is about 0.128 V and the supply path draws at most 0.3 nA, so both first-window checks pass. The pin crosses 0.180 V at about 16.32 µs and fails R10. With only the first window the grade is unresolved |
+| NC-33 bench-chosen confidence | Give a paired bandwidth change estimated at +8.0 % with a known Gaussian standard error of 1.1 percentage points. Take it as one of the three comparisons for one seed. Separately add records after that result under a fixed plan | The central 90 % interval, [6.19 %, 9.81 %], clears +10 % but does not qualify. The 95 % interval, [5.84 %, 10.16 %], and any stricter simultaneous one leave convergence unresolved. The added records are rejected |
 
 For NC-1 record the two endpoint codes and frequencies at each corner.
 Require `min(f(0), f(2^N-1)) > f_nom` at `ll`,
@@ -1361,7 +1403,7 @@ enable. Both uniform grids can return an in-limit value in each fixture.
 Both duty estimates are 51.5625 %. Startup measures 1999.668 and
 1999.912 ns. Including the exact linear breakpoints resolves each violation.
 
-NC-1 to NC-3 are the three the issue requires. NC-4 to NC-31 exercise the
+NC-1 to NC-3 are the three the issue requires. NC-4 to NC-33 exercise the
 additional protocol, startup, output-level, current, noise, standby,
 model and die-campaign checks.
 

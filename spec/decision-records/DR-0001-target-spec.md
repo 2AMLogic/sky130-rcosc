@@ -88,7 +88,10 @@ of the block, all thirteen rows at `Status: proposed`:
    mean period. Carry the enclosure through the joint spectral uncertainty
    (including correlations) and omitted-noise bounds. A final interval
    straddling the tier limit leaves R11 unresolved
-   (spec Section 7.4). R10 requires
+   (spec Section 7.4). Sampling-based decisions need a simultaneous
+   confidence of at least 95 % over all intervals used, under a fixed sample
+   plan or a sequentially valid rule declared before the first graded run.
+   R10 requires
    standby runs with the falling 50 % crossing of the 10 ns `EN` ramp placed
    relative to the enabled core and divider events. Cover every interval,
    including those shorter than the ramp, and every event. Bound the shutdown
@@ -100,8 +103,9 @@ of the block, all thirteen rows at `Status: proposed`:
    **every** 1 µs window starting at least 10 µs after disable at G_ref
    (200 nA Target, 50 nA Stretch). Bound the later draw from all reachable
    disabled states, including slow bias or leakage tails, while the core
-   stays stopped and the pin driven low. Without that evidence the first
-   window alone leaves R10 unresolved (spec Section 7.3).
+   stays stopped and the pin driven low. Bound the pin below 0.1·`VDD` at
+   every instant from 10 µs onward over the same states. Without that
+   evidence the first window alone leaves R10 unresolved (spec Section 7.3).
 4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
    then that code held across −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V.
    Check each point's recorded code against the code saved for the claimed
@@ -161,7 +165,9 @@ of the block, all thirteen rows at `Status: proposed`:
    tests ambiguous calibration and held-code frequency decisions, NC-29
    tests near-limit crossing times and levels, and NC-30 exposes a standby
    path that exceeds the limit after passing the first window. NC-31 puts
-   a shared noise-on timing error across the Target jitter limit.
+   a shared noise-on timing error across the Target jitter limit. NC-32 raises
+   a disabled pin past its limit after the first window, and NC-33 rejects a
+   bench-chosen confidence level and records added to a fixed plan.
 7. **Measurement definitions**, building on the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
    checks of spec Section 7 and solver convergence on every frequency-graded
