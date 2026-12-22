@@ -62,14 +62,17 @@ of the block, all thirteen rows at `Status: proposed`:
    reference point and reports worst-grid characterization with noise
    derived at each point. Its nominal equivalents are 62.5 ps at 16 MHz
    and 12.5 ps for the 0.04 % stretch bound at 32 MHz. Jitter counts every
-   period in a fixed window after settling, and the result must converge as
-   the injection bandwidth widens (spec Section 7.4). R10 also requires
-   `CLK_OUT` to be held low when disabled.
+   complete period in the fixed 256 µs window (5–261 µs after enable), with
+   noise coverage down to at least 390.625 Hz and convergence as both edges
+   of the injection bandwidth extend (spec Section 7.4). R10 requires both
+   standby runs (disabling from verified high and low output phases) to meet
+   the current and disabled-low bounds (spec Section 7.3).
 4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
    then that code held across −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V.
-   Use the code saved for the claimed output configuration throughout. The
-   optional stretch configuration drives 32 MHz on the loaded `CLK_OUT`
-   and is calibrated independently, with a 24.0–41.28 MHz minimum reference
+   Use the code saved for the claimed output configuration throughout. Every
+   code sweep, including every die, must follow the same design-declared trim
+   direction for its tier (spec Section 6.3). The optional stretch configuration
+   drives 32 MHz on the loaded `CLK_OUT` and is calibrated independently, with a 24.0–41.28 MHz minimum reference
    span, an 80 kHz maximum adjacent step, and ten unused codes at each end
    of every corner sweep.
 5. **Joint corner matrix.** Five MOS corners crossed with resistor and
@@ -80,17 +83,24 @@ of the block, all thirteen rows at `Status: proposed`:
    with the pinned models as extrapolated. Signoff there requires qualified
    models or independent silicon evidence (spec Section 11).
 6. **Negative controls**: trim-range clipping at the RC extremes, startup
-   deadlock, duty-cycle asymmetry, plus a code-hold self-test, a jitter
-   noise floor, a late period excursion and a disabled output stuck high.
-7. **Measurement definitions**, following the extractors already on `main`
-   (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) so that the
-   specification and the harness agree at founding, plus a solver-convergence
-   requirement on every frequency-graded record.
+   deadlock (a clamped timing node that cannot trip the comparator), duty-cycle
+   asymmetry, plus a code-hold self-test, a jitter noise floor, a late period
+   excursion, a stuck-high or floating disabled output, a reversed full code
+   sweep, a slow startup drift and an uncorrelated global process draw.
+7. **Measurement definitions**, building on the extractors already on `main`
+   (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) with the additional
+   checks of spec Section 7 and solver convergence on every frequency-graded
+   record. R7 uses a fixed 20 µs startup trace and a final-frequency reference
+   independently checked in two fixed 5 µs windows. The startup limit applies
+   to the first completed cycle within ±5 % of that reference whose successors
+   remain in band through the horizon.
 8. **Accuracy signoff.** The 45 corners give deterministic passes only.
    R3–R6 also need the seeded die campaign of spec Section 6.5: verified
-   process and mismatch variation, one calibration per die with the code
-   held, and at least 99 % yield at one-sided 95 % confidence. R6 signoff
-   also needs a bound on MIM temperature drift (spec Section 11).
+   process and mismatch variation, one calibration per die with the code held,
+   and at least 99 % yield at one-sided 95 % confidence. Verify the shared draw
+   per global parameter across all applicable instances with local mismatch
+   disabled. R6 signoff also needs a bound on MIM temperature drift (spec
+   Section 11).
 
 This record does not decide the topology, the compensation, chopping or delay
 technique, the trim word length beyond the minimum the step and coverage rows
@@ -149,10 +159,12 @@ fixed-location summary until ratification.
 - **The harness is part of the way there.** `sim/harness/` on `main` already
   carries the trim calibration with its clip flag, the held-code sweep that
   refuses another code, and the waveform extractors. It still needs an
-  adjacent-code step check, composition of the passive corners that have no
-  named library section, a comparator-delay companion probe, the convergence
-  check of spec Section 7.1, and the jitter controls. Evidence against the row
-  each supports waits on it.
+  adjacent-code step and declared-direction check, composition of the passive
+  corners that have no named library section, a comparator-delay companion
+  probe, solver convergence, correlated die-campaign checks, fixed-reference
+  startup and fixed-window jitter extraction, the two-phase disabled-level
+  check and the noise controls. Evidence against each row waits on its
+  corresponding checks.
 - **The full claim requires batch simulation.** Each claimed tier needs
   45 full code sweeps and 675 swept points with startup and transient-noise
   runs, plus a die campaign of at least 299 dies, each with a full code sweep

@@ -109,8 +109,8 @@ The resistor readings move slightly less than the sheet values because their
 heads, about 2 % of the reading, follow a narrower corner factor of their own.
 A small MIM moves more than its area
 term: with w = l = 10 µm the same sections read 206.0 fF, 180.0 fF and
-234.1 fF (−12.6 % / +13.6 %), because the 0.15 µm width offset also shifts by
-corner.
+234.1 fF (−12.7 % / +13.6 %, using the unrounded capacitances), because the
+0.15 µm width offset also shifts by corner.
 
 ### 2.3 Spread the trim must cover
 
@@ -296,16 +296,16 @@ are reported as such and are not a claim.
 |---|---|---|---|---|---|---|
 | R1 | Supply and temperature range | `VDD` 1.8 V ± 10 % (1.62–1.98 V), −40..125 °C | — | every row | README; sky130 1.8 V core domain | proposed |
 | R2 | Nominal calibrated output frequency | 16.0 MHz on `CLK_OUT`, 20 fF load | 32.0 MHz on `CLK_OUT`, 20 fF load | G_cal | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
-| R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the code; adjacent-code step at most 80 kHz (0.5 % of 16 MHz) at every code | same monotonicity; at most 80 kHz (0.25 % of 32 MHz) at every code | G_cal and dies (6.5) | README; ST trims at 0.3 % per code typical [R25] | proposed |
+| R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the design-declared direction (Section 6.3); adjacent-code step at most 80 kHz (0.5 % of 16 MHz) at every code | same monotonicity; at most 80 kHz (0.25 % of 32 MHz) at every code | G_cal and dies (6.5) | README; ST ordinary steps are 0.3 % typical, with backward steps at segment boundaries [R25] | proposed |
 | R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz | reference span of at least 24.0–41.28 MHz and at least 10 unused codes at each end on every corner | G_cal and dies (6.5) | Reference spans derived from Section 2.3; code margins checked in Section 6.3 | proposed |
 | R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal and dies (6.5) | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
-| R6 | Post-trim drift, code held | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % at every temperature and supply point | at most 1.2 % | G_vt and dies (6.5); MIM term open (Section 11) | README; [R25] −2 % / +1.5 %, [R28] −2.1 % / +1.6 % with its internal resistor (−0.8 % / +1.3 % assumes an ideal external resistor); Section 5 | proposed |
-| R7 | Startup time | at most 2.0 µs from `EN` rising to the end of the first steady-state cycle (Section 7.2) | at most 0.8 µs | G_vt | README; [R25] 0.8 µs typ, [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
+| R6 | Post-trim drift, code held | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % at every temperature and supply point | at most 1.2 % | G_vt and dies (6.5); MIM term open (Section 11) | README; total held-code error vs. TI factory ±3 % [R26]; ST reports initial error, temperature drift (−2 % / +1.5 %) and supply drift separately [R25]; [R28] −2.1 % / +1.6 % with its internal resistor (−0.8 % / +1.3 % assumes an ideal external resistor); Section 5 | proposed |
+| R7 | Startup time | at most 2.0 µs from `EN` rising to the end of the first steady-state cycle (Section 7.2) | at most 0.8 µs | G_vt | README; [R25] startup 0.8 µs typ / 1.2 µs max, stabilisation 3 µs typ / 5 µs max; [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
 | R8 | Output duty cycle | 48–52 %, high time over period at 50 % `VDD`, 20 fF load | 49–51 % | G_vt | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
-| R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW is 13.5 µW/MHz against 2.8–3.75 µW/MHz published [R21], [R22] | proposed |
+| R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW at 1.80 V, 25 °C is 13.5 µW/MHz against 60 µW at 16 MHz (3.75 µW/MHz) [R22] and 2.8 µW/MHz [R21] | proposed |
 | R10 | Standby supply current | at most 200 nA with `EN` = 0 at the reference point, with `CLK_OUT` held low (Section 7.3) | at most 50 nA | G_ref | README; engineering choice | proposed |
-| R11 | RMS period jitter | at most 0.1 % of the measured mean period (62.5 ps at 16 MHz), with the device-noise stimulus of Section 7.4 | at most 0.04 % (12.5 ps at 32 MHz) | G_ref; characterize G_vt and report its worst point | Engineering choice; published 63–390 ppm [R12], [R16], [R9], [R24]; Section 7.4 | proposed |
-| R12 | Area | at most 0.025 mm² (25 000 µm²), composed bounding box of the DRC-clean, LVS-matched layout | at most 0.015 mm² | layout | README; published 0.007–0.048 mm², Section 3.1 | proposed |
+| R11 | RMS period jitter | at most 0.1 % of the measured mean period (62.5 ps at 16 MHz), with the device-noise stimulus of Section 7.4 | at most 0.04 % (12.5 ps at 32 MHz) | G_ref; characterize G_vt and report its worst point | Engineering choice; published 63–390 ppm, including 160 ps (168 ppm) at 1.05 MHz [R16]; [R12], [R9], [R24]; transient-noise simulation target at G_ref (Section 7.4) | proposed |
+| R12 | Area | at most 0.025 mm² (25 000 µm²), composed bounding box of the DRC-clean, LVS-matched layout | at most 0.015 mm² | layout | README; published active area 0.007–0.048 mm² (0.048 mm² at 16 MHz [R22]), Section 3.1 | proposed |
 | R13 | Area-Eff | `klt economy`: `bbox_tightness` = 1.0; dead margin at most 10 µm on any edge; largest empty region at most 20 % of the bounding box | additionally utilization at least 0.30, once an economy-review verdict supports a floor | layout | Fleet AREA-EFF convention; `klt economy --area-eff-*` (klayout-tools issue 1086); limits are an engineering choice | proposed |
 
 The README draft table and this table carry the same target and stretch numbers
@@ -445,9 +445,14 @@ they must show; the gaps between the two are listed in Section 11.
 
 1. **Code sweep.** For the claimed tier and its output configuration, at
    25 °C and 1.80 V, measure `f(code)` at every one of the
-   `2^N` codes on every process corner. Record whether `f(code)` is strictly
-   monotone (a flat or reversed adjacent step is a violation) and the largest
-   adjacent-code step (R3).
+   `2^N` codes on every process corner. Declare one direction for the tier's
+   design before the sweeps: `s = +1` for increasing frequency or `s = -1`
+   for decreasing frequency. R3 requires `s · (f(code+1) - f(code)) > 0`
+   and `abs(f(code+1) - f(code)) <= 80 kHz` for every adjacent pair, including
+   segment boundaries, on every corner and every die. Record the declared
+   and observed directions and largest absolute adjacent step. The existing
+   harness infers a direction separately from each sweep; a strict sweep in
+   the opposite direction still fails R3 (NC-8).
 2. **One-point trim.** `code_opt(p)` is the code whose measured frequency is
    closest to the tier's `f_nom`, with ties taken at the lower code. R5
    passes if the absolute residual is at most 0.5 % at 16 MHz or 0.25 % at
@@ -489,8 +494,9 @@ version, netlist hash, solver settings and netlist basis (schematic or
 extracted). For each code sweep, including the reference sweep, record the
 minimum and maximum frequencies and the endpoint code for each frequency.
 Report `f_nom - f_min` and `f_max - f_nom` in hertz, the largest adjacent
-step, monotonicity, `code_opt`, its residual, and the unused code counts
-`code_opt` and `2^N - 1 - code_opt` at the two code ends. Record the
+step, strict monotonicity, declared and observed directions, `code_opt`, its
+residual, and the unused code counts `code_opt` and `2^N - 1 - code_opt` at
+the two code ends. Record the
 Section 6.3 step 3 measurements for each G_vt point and flag all 1.98 V
 simulations with the pinned models as extrapolated per Section 11.
 
@@ -502,17 +508,28 @@ seeded Monte Carlo campaign on the extracted netlist both pass.
 - **A die** is one seeded draw of process variation at the documented sigmas
   plus local mismatch on every device that sets frequency: the trim elements
   and switches, the timing resistors and capacitors, and the comparator and its
-  bias devices (offset and delay). All of a die's code and operating points use
-  the same draw. A readback of drawn device values at each point shows this.
+  bias devices (offset and delay). Each global process parameter (for example,
+  the sheet resistance of a resistor flavor or the MIM area coefficient) has
+  one shared draw per die, applied to all instances governed by that parameter,
+  including the trim elements. Preserve documented correlations between global
+  parameters. Local mismatch is drawn per instance according to its model.
+  All of a die's code and operating points use the same global and local draws.
+  A readback of the drawn parameters and device values at each point shows this.
 - **Variation is verified first.** Seeded probes show that each intended
   process and mismatch term changes between dies and follows its stated sigma.
-  A term the installed models leave inert (Section 2.5) is injected by the
-  bench and verified the same way. A campaign with an unverified term is not
-  graded.
+  With local mismatch disabled, also read back the global process parameters
+  at multiple instances of each affected device family, including differently
+  sized trim elements. For each die the underlying sheet, area and other
+  shared parameter draws must agree across those instances, irrespective of
+  geometry. Re-enable local mismatch and verify its per-instance variation
+  separately. A term the installed models leave inert (Section 2.5) is injected
+  by the bench and verified the same way. A campaign with an unverified term
+  or with independent per-instance draws of a global parameter is not graded
+  (NC-10).
 - **One calibration per die.** Sweep every code at 25 °C and 1.80 V, take
   `code_opt` as in Section 6.3 step 2, and hold it at all 15 temperature and
   supply points of Section 6.2. No die is re-trimmed.
-- **A die passes** when it meets the R3 step and monotonicity bounds, the
+- **A die passes** when it meets the R3 step and declared-direction bounds, the
   per-corner code condition of R4, and the R5 and R6 bounds. A die that does
   not oscillate or whose simulation does not converge counts as a failure.
 - **Yield criterion** (engineering choice): the one-sided 95 % Clopper–Pearson
@@ -527,7 +544,9 @@ probes. The model-coverage limits of Section 11 apply to these results too.
 
 ### 7.1 Waveform extraction and solver convergence
 
-The definitions are those of `sim/harness/waveform.py`:
+The definitions of crossings, steady-state frequency and duty cycle follow
+`sim/harness/waveform.py`. Startup and jitter use the independent references
+and windows in Sections 7.2 and 7.4.
 
 - A **crossing** is where `CLK_OUT` passes `VDD / 2`, located by linear
   interpolation between the bracketing samples. A **complete period** runs
@@ -553,18 +572,45 @@ maximum step must change the mean period by less than 0.05 %.
 
 ### 7.2 Startup time
 
-From the `EN` rising edge to the end of the first steady-state cycle, since a
-cycle is known to be in band only once it completes. The band is the ±5 % frequency band of Section 7.1 about the corner's own
-steady-state mean frequency, so R7 measures startup and does not double-count R6.
 The bench drives `EN` with a 10 ns linear ramp from 0 to `VDD`, with `VDD` and
 `TRIM` already stable, and starts from the true DC operating point with no
 imposed initial condition on the timing capacitor: a design that needs one to
-start fails R7.
+start fails R7. Time zero is the `EN` rising 50 % crossing. Observe through
+20 µs after that crossing, with the same horizon at every G_vt point and tier.
+
+Determine the final frequency independently of the startup cycles. Use complete
+periods contained in the fixed windows [10, 15] µs and [15, 20] µs. Each must
+contain at least 64 complete periods. Let `f_final` be the reciprocal of the
+mean period in the second window. The first window's mean frequency must agree
+with `f_final` within 0.1 % (engineering choice, a stationarity check finer
+than either tier's calibration tolerance). Every period in these windows must
+satisfy `abs((1/T_cycle)/f_final - 1) <= 0.05`. Use all complete periods in each
+window, with no rejection of outliers or changes to the window boundaries.
+
+R7 retains the harness's ±5 % frequency tolerance as an engineering choice for
+arrival at the steady running frequency. This allows a transient error of up to
+5 % about the point's eventual frequency during startup. R6 separately grades
+the measured steady-state frequency's total error from `f_nom`. For comparison, ST specifies
+both startup (1.2 µs max) and stabilisation (5 µs max) [R25]; its endpoints
+and R7's completed-cycle criterion have different definitions.
+
+Search the periods from `EN` rising for the earliest cycle whose frequency and
+all subsequent complete periods through the 20 µs horizon satisfy
+`abs((1/T_cycle)/f_final - 1) <= 0.05`. Startup time is from the `EN` rising
+crossing to the end of that cycle, since a cycle is known to be in band only
+once it completes. Use the fixed `f_final` throughout this search. Record both
+window means, counts, the final reference, and the first sustained in-band
+cycle's end time. Apply the R7 time limit to that end time. Apply the solver-
+convergence check of Section 7.1 to the final reference period and verify that
+the R7 verdict is unchanged.
 
 `NON-START` is a startup failure and fails the row: no `CLK_OUT` crossing after
-the `EN` edge, fewer complete periods than the minimum, no sustained in-band
-run, or an output that stalls (no crossing for more than two periods before the
-trace ends).
+the `EN` edge, insufficient periods in either final window, failure of the
+stationarity check, no sustained in-band run, or a stall (a gap between rising
+crossings in the candidate run, or from the last rising crossing to the horizon,
+exceeding two periods at `f_final`). A trace ending before the horizon is
+incomplete evidence and cannot pass R7. The startup checker needs the fixed
+final reference and horizon added to the harness (Section 11).
 
 ### 7.3 Duty cycle and currents
 
@@ -573,13 +619,23 @@ Active current is the mean `VDD` current with `EN` = 1 over the steady-state
 window; standby current is the `VDD` current with `EN` = 0 after 10 µs.
 
 The disabled state must also hold `CLK_OUT` low, because a capacitive load
-stuck high draws no steady current. Run the oscillator, drive `EN` low, and
-require every `CLK_OUT` sample from 10 µs to 11 µs after the `EN` falling edge
-to be below 0.1·`VDD` (engineering choice). Measure standby current over the
-same window. A stuck-high or toggling output fails R10 whatever the current.
-Both
-currents, and the disabled output level, are also recorded at every G_vt point
-as characterization, without a bound.
+stuck high draws no steady current. Run two standby transients from steady
+oscillation with the same 20 fF load, one disabling during a high output
+plateau and one during a low plateau. Verify `CLK_OUT >= 0.9·VDD` and
+`CLK_OUT <= 0.1·VDD`, respectively, immediately before starting the `EN`
+falling transition. Schedule the entire transition within the corresponding
+plateau of the enabled reference waveform, so a normal clock edge cannot
+mask the phase at disable. Record the phase, pre-disable voltage and time of
+the `EN` falling 50 % crossing for each run.
+
+In each run require every `CLK_OUT` sample from 10 µs to 11 µs after that
+crossing to be below 0.1·`VDD` (engineering choice). Measure mean standby
+current over the same window. Both runs must satisfy the R10 current and
+voltage limits at G_ref. A stuck-high, toggling or charge-retaining floating
+output that exceeds the voltage limit fails R10 whatever the current (NC-7).
+Record the two window maxima and currents, and both phase checks. At every
+G_vt point record active current and both standby runs as characterization,
+with the R10 bound graded at G_ref alone.
 
 ### 7.4 RMS period jitter
 
@@ -603,24 +659,44 @@ Verify each distinct stimulus in a linear test load. Its estimated spectral
 density must agree with the stated density within 20 % over the stated
 bandwidth before the result can be used.
 
+Define the observation duration `W = 256 µs` at both tiers (engineering
+choice). This spans about 4096 periods at 16 MHz and 8192 at 32 MHz, including
+slow period variation on a common time scale. The noise stimulus must represent
+its stated spectrum down to at least `1/(10·W) = 390.625 Hz`, including flicker
+noise. Use a stationary noise realization or a validated equivalent generator
+with sufficient duration to resolve that lower edge. Verify the spectrum with
+frequency resolution sufficient for that edge and establish the low-frequency
+noise state before the observation window. Record the lower and upper band
+edges and the generator duration.
+
 A density match over a chosen band does not show that the band is wide enough.
-Double the upper edge of the injection bandwidth, holding the spectral density
-(shorten the `TRNOISE` sampling interval, rescale its amplitude, and reduce the
-maximum step to match). The RMS jitter must change by less than 10 %; otherwise
-widen again until it does, and grade with the wider band. Compare at least 2048
-periods on each side, pooled over seeds if needed, so that sampling scatter is
-small against the 10 % limit. A linear-load check does not replace this test on
-the oscillator.
+Independently double the upper edge (shorten the `TRNOISE` sampling interval,
+rescale its amplitude, and reduce the maximum step to match) and halve the
+lower edge, preserving the device spectral density on the overlap. For each
+extension the oscillator's fractional RMS jitter must change by less than 10 %.
+Also run with both edges extended together and require its change to be less
+than 10 % relative to the starting band. If any check fails, repeat from that
+wider band. Grade with the wider band when all three comparisons pass.
+Keep `W`, the window placement and the predeclared seeds fixed across these
+comparisons. Use at least 2048 complete periods for each compared measurement.
+If multiple seeds are needed to resolve sampling scatter against the 10 %
+limit, declare the seed set before the measurement campaign, report each
+seed's fixed-window result, and use the largest fractional RMS in the band
+comparisons and for grading. A linear-load check supplements the oscillator
+convergence test.
 
-Jitter does not use the in-band suffix of Section 7.1, which would discard a
-late period excursion and every period before it. Instead, the window starts at
-the first rising crossing at or after 5 µs from the `EN` rising edge
-(engineering choice, fixed before the run) and takes the next N consecutive
-periods, N at least 256. Every period in it counts, with no band filter. A gap
-longer than two nominal periods, or fewer than N periods in the trace, is flagged
-as loss of oscillation and fails the point.
+The grading window is [5, 261] µs after the `EN` rising 50 % crossing.
+Include every consecutive complete period contained in that interval (no band
+filter; only the partial periods at the window boundaries are excluded). The
+trace must extend through the window end. A gap longer than two nominal
+periods between rising crossings, from the window start to the first rising
+crossing, or from the last rising crossing to the window end, or fewer than
+2048 complete periods, is flagged as loss of oscillation and fails the point.
+Record the window times and period count. This finite-window definition fixes
+the time scale of slow period variation included when the window mean is
+removed.
 
-Use the RMS deviation of those N periods about their mean.
+Use the RMS deviation of the included periods about their mean.
 Report the RMS in picoseconds and as a fraction of the measured mean period.
 The fractional limits of 0.1 % (Target) and 0.04 % (Stretch) correspond to
 62.5 ps at 16 MHz and 12.5 ps at 32 MHz, respectively. Record cycle-to-cycle
@@ -637,21 +713,25 @@ defect, and the evidence is invalid until it is fixed. The hermetic tests
 under `sim/tests/` already prove each detector on synthetic traces: a clip at
 either end is flagged, a trace that never starts or stalls is reported, an
 asymmetric duty cycle fails its window, and a re-trimmed sweep is refused.
-NC-1 to NC-5 apply those detectors to the real netlist. NC-6 and NC-7 need
-detectors the harness does not have yet (Section 11).
+NC-1 to NC-4 apply the available detectors to the netlist. The fixed-reference
+startup, noise, disabled-output, declared-direction and variation checks need
+additional harness work (Section 11).
 
 | Control | Injection | Required outcome |
 |---|---|---|
 | NC-1 trim-range clipping at the RC extremes | Keep the full `2^N`-code domain and all `2^N` measurements, and compress the hardware step instead: scale the trim weights so the `2^N` codes at `tt` span only ±10 % of `f_nom`, still strictly monotone. `TrimSweep` then receives a full-length sweep and `calibrate` must choose an end code wherever the target lies outside the compressed span | `TRIM_CLIP` on the `ll` and `hh` corners of `tt`; `tt` with nominal passives still calibrates |
-| NC-2 startup deadlock | Disable the start-up circuit, or bias the timing capacitor to the comparator threshold before `EN` | `NON-START`; the unmodified design then passes R7 on the same bench |
+| NC-2 startup deadlock | Clamp the timing node(s) to a fixed voltage beyond the full trip-threshold range on one side, throughout the enabled observation horizon. Verify that the comparator cannot alternate its decisions and that the core cannot cycle, then observe `CLK_OUT` | `NON-START`; remove the clamp and require the unmodified design to pass R7 on the same bench |
 | NC-3 duty-cycle asymmetry | Add delay to one output edge, or bypass a divide-by-2 stage if the raw core is asymmetric | duty cycle outside 48–52 % and reported as a failure |
 | NC-4 code-hold self-test | Take the held-code sweep and set the code at one chosen G_vt point to `code_opt + 1` (a deterministic mismatch, never the saved code), measure it there, and feed the sweep to the evaluator; re-trimming everywhere is not used, since it can return the saved code at every point | refused as measured at another code; the mismatched point's frequency differs from the held-code value there |
 | NC-5 jitter noise floor | noise injection disabled | period spread below one tenth of the reported jitter |
 | NC-6 late period excursion | Lengthen one period late in the fixed jitter window by more than 5 % | the period stays in the window and raises the reported RMS; no earlier period is discarded |
-| NC-7 disabled output stuck high | Force `CLK_OUT` to `VDD` with `EN` = 0, on a synthetic trace and on the netlist | R10 fails on output level although the current is within its limit |
+| NC-7 disabled output stuck high or floating | Force `CLK_OUT` to `VDD` with `EN` = 0 on a synthetic trace and by replacing the netlist's disabled low drive with a high drive. Separately disconnect the output driver and discharge path on disable, leaving the 20 fF load with verified charge retention through 11 µs. Exercise both disable phases of Section 7.3 with this fault | R10 fails on output level despite current within its limit; the high-start floating run fails even if the low-start run passes |
+| NC-8 opposite trim direction | Take a passing full code sweep and reverse the order of its frequency samples for one corner or die, leaving the declared direction and other sweeps fixed | R3 fails on the reversed sweep even though its maximum step and strict monotonicity are preserved |
+| NC-9 slow startup drift | In a synthetic trace, hold period frequency at `1.06·f_final` for the first 4 µs, then settle to `f_final` before 10 µs and sustain it through 20 µs | R7 fails the startup time limit; a mean that includes early periods cannot move the final reference toward the startup frequency |
+| NC-10 uncorrelated global process variation | With local mismatch off, deliberately draw the same sheet parameter independently for two instances across dies, using its documented sigma for both | The Section 6.5 shared-draw probe rejects the campaign even if both instance populations pass the sigma check |
 
-NC-1 to NC-3 are the three the issue requires. NC-4 to NC-7 are part of the
-protocol, jitter and standby definitions.
+NC-1 to NC-3 are the three the issue requires. NC-4 to NC-10 exercise the
+additional protocol, noise, standby and die-campaign checks.
 
 ## 9. Area and area efficiency
 
@@ -679,7 +759,7 @@ only when the block's own evidence supports one.
 |---|---|---|
 | Raw xhrpoly drift is −5.79 % / +2.78 % over the range | R6 needs compensation the design has not chosen yet | Carried by the temperature line of Section 5; a design that cannot meet R6 is reported against the bound, and the bound is not relaxed |
 | Comparator delay is unquantified | It adds to the hot-side drift at 1.8 V, where MOS delay is expected to rise with temperature | Section 6.3 step 3 requires the share in evidence |
-| Harness gaps against this specification | `sim/harness/` has the trim calibration, the held-code sweep and the waveform extractors, but no adjacent-code step check, no composition of the passive corners without a named section, no comparator-delay companion probe, no convergence check, no die campaign, no fixed-window jitter extraction, no disabled-level check and no jitter controls | Each is follow-up harness work; evidence against the row it supports is not accepted until it exists |
+| Harness gaps against this specification | `sim/harness/` has the trim calibration, the held-code sweep and the waveform extractors, but no adjacent-code step or declared-direction check, no composition of the passive corners without a named section, no comparator-delay companion probe, no convergence check, no correlated die campaign, no fixed-reference startup or fixed-window jitter extraction, no phase-aware disabled-level check and no jitter controls | Each is follow-up harness work; evidence against the row it supports is not accepted until it exists |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
 | Process Monte Carlo omits the resistor sheet and MIM area variation in ngspice (Section 2.5) | The residual geometry variation cannot stand in for those terms | Open; a campaign must inject the documented sigmas and prove them with a control |
 | MIM has no temperature coefficient in the model or the documentation | At fixed R, 50 ppm/°C is 0.5 % of C over 100 °C, more than the 0.20 % target reserve; the stretch tier has none | Open uncertainty on R6; apply the signoff rule below |
