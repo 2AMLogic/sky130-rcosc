@@ -109,7 +109,7 @@ The resistor readings move slightly less than the sheet values because their
 heads, about 2 % of the reading, follow a narrower corner factor of their own.
 A small MIM moves more than its area
 term: with w = l = 10 µm the same sections read 206.0 fF, 180.0 fF and
-234.1 fF (−12.7 % / +13.6 %), because the 0.15 µm width offset also shifts by
+234.1 fF (−12.6 % / +13.6 %), because the 0.15 µm width offset also shifts by
 corner.
 
 ### 2.3 Spread the trim must cover
@@ -296,14 +296,14 @@ are reported as such and are not a claim.
 |---|---|---|---|---|---|---|
 | R1 | Supply and temperature range | `VDD` 1.8 V ± 10 % (1.62–1.98 V), −40..125 °C | — | every row | README; sky130 1.8 V core domain | proposed |
 | R2 | Nominal calibrated output frequency | 16.0 MHz on `CLK_OUT`, 20 fF load | 32.0 MHz on `CLK_OUT`, 20 fF load | G_cal | README; 16 MHz ships in [R25], [R26], [R22] | proposed |
-| R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the code; adjacent-code step at most 80 kHz (0.5 % of 16 MHz) at every code | same monotonicity; at most 80 kHz (0.25 % of 32 MHz) at every code | G_cal | README; ST trims at 0.3 % per code typical [R25] | proposed |
-| R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz | reference span of at least 24.0–41.28 MHz and at least 10 unused codes at each end on every corner | G_cal | Reference spans derived from Section 2.3; code margins checked in Section 6.3 | proposed |
-| R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
-| R6 | Post-trim drift, code held | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % at every temperature and supply point | at most 1.2 % | G_vt | README; [R25] −2 % / +1.5 %, [R28] −2.1 % / +1.6 % with its internal resistor (−0.8 % / +1.3 % assumes an ideal external resistor); Section 5 | proposed |
+| R3 | Trim word and step | `TRIM[N-1:0]`, strictly monotone in the code; adjacent-code step at most 80 kHz (0.5 % of 16 MHz) at every code | same monotonicity; at most 80 kHz (0.25 % of 32 MHz) at every code | G_cal and dies (6.5) | README; ST trims at 0.3 % per code typical [R25] | proposed |
+| R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz | reference span of at least 24.0–41.28 MHz and at least 10 unused codes at each end on every corner | G_cal and dies (6.5) | Reference spans derived from Section 2.3; code margins checked in Section 6.3 | proposed |
+| R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal and dies (6.5) | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
+| R6 | Post-trim drift, code held | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % at every temperature and supply point | at most 1.2 % | G_vt and dies (6.5); MIM term open (Section 11) | README; [R25] −2 % / +1.5 %, [R28] −2.1 % / +1.6 % with its internal resistor (−0.8 % / +1.3 % assumes an ideal external resistor); Section 5 | proposed |
 | R7 | Startup time | at most 2.0 µs from `EN` rising to the end of the first steady-state cycle (Section 7.2) | at most 0.8 µs | G_vt | README; [R25] 0.8 µs typ, [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
 | R8 | Output duty cycle | 48–52 %, high time over period at 50 % `VDD`, 20 fF load | 49–51 % | G_vt | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
 | R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW is 13.5 µW/MHz against 2.8–3.75 µW/MHz published [R21], [R22] | proposed |
-| R10 | Standby supply current | at most 200 nA with `EN` = 0 at the reference point | at most 50 nA | G_ref | README; engineering choice | proposed |
+| R10 | Standby supply current | at most 200 nA with `EN` = 0 at the reference point, with `CLK_OUT` held low (Section 7.3) | at most 50 nA | G_ref | README; engineering choice | proposed |
 | R11 | RMS period jitter | at most 0.1 % of the measured mean period (62.5 ps at 16 MHz), with the device-noise stimulus of Section 7.4 | at most 0.04 % (12.5 ps at 32 MHz) | G_ref; characterize G_vt and report its worst point | Engineering choice; published 63–390 ppm [R12], [R16], [R9], [R24]; Section 7.4 | proposed |
 | R12 | Area | at most 0.025 mm² (25 000 µm²), composed bounding box of the DRC-clean, LVS-matched layout | at most 0.015 mm² | layout | README; published 0.007–0.048 mm², Section 3.1 | proposed |
 | R13 | Area-Eff | `klt economy`: `bbox_tightness` = 1.0; dead margin at most 10 µm on any edge; largest empty region at most 20 % of the bounding box | additionally utilization at least 0.30, once an economy-review verdict supports a floor | layout | Fleet AREA-EFF convention; `klt economy --area-eff-*` (klayout-tools issue 1086); limits are an engineering choice | proposed |
@@ -348,6 +348,12 @@ to be replaced by measured attribution; none is a result.
 | Temperature drift, −40..125 °C, after a one-point trim | 1.50 % | 0.70 % | raw xhrpoly term is −5.79 % / +2.78 % (Section 2.4), so compensation must cut the hot drift by about 4× |
 | Supply drift, 1.62–1.98 V | 0.30 % | 0.25 % | precedents: [R25] −0.1 % / +0.05 %, [R10] ±0.3 % over the same supply range |
 | **Sum** | **2.30 %** of 2.5 % | **1.20 %** of 1.2 % | 0.20 % unallocated at target |
+
+MIM temperature drift has no line in this budget because the models carry no
+coefficient for it, and the unallocated 0.20 % does not cover it. As an
+illustration, not a measurement: at fixed R, a 50 ppm/°C capacitance
+coefficient changes C by 0.5 % from 25 °C to 125 °C. The term is an open
+uncertainty on R6 (Section 11).
 
 The comparator delay sits inside the temperature line. With `T_core = A + B`,
 where `A` is the RC term and `d = B / T_core` is the delay share, the
@@ -466,6 +472,10 @@ Not allowed under any row: re-optimising the code at a temperature or supply
 point (a different, laxer claim); trimming at a temperature other than 25 °C;
 reporting a re-trimmed sweep as a held-code sweep.
 
+Passes from steps 1–3 are **deterministic corner passes**. The 45 process
+corners carry no local trim-element mismatch and no comparator offset, so they
+do not sign off R3–R6. Signoff also needs the die campaign of Section 6.5.
+
 ### 6.4 Record fields
 
 Record the logical `(mos, r, c)` and the library file and section actually
@@ -483,6 +493,35 @@ step, monotonicity, `code_opt`, its residual, and the unused code counts
 `code_opt` and `2^N - 1 - code_opt` at the two code ends. Record the
 Section 6.3 step 3 measurements for each G_vt point and flag all 1.98 V
 simulations with the pinned models as extrapolated per Section 11.
+
+### 6.5 Die campaign for accuracy signoff
+
+R3–R6 are signed off per tier only when the corner passes of Section 6.3 and a
+seeded Monte Carlo campaign on the extracted netlist both pass.
+
+- **A die** is one seeded draw of process variation at the documented sigmas
+  plus local mismatch on every device that sets frequency: the trim elements
+  and switches, the timing resistors and capacitors, and the comparator and its
+  bias devices (offset and delay). All of a die's code and operating points use
+  the same draw. A readback of drawn device values at each point shows this.
+- **Variation is verified first.** Seeded probes show that each intended
+  process and mismatch term changes between dies and follows its stated sigma.
+  A term the installed models leave inert (Section 2.5) is injected by the
+  bench and verified the same way. A campaign with an unverified term is not
+  graded.
+- **One calibration per die.** Sweep every code at 25 °C and 1.80 V, take
+  `code_opt` as in Section 6.3 step 2, and hold it at all 15 temperature and
+  supply points of Section 6.2. No die is re-trimmed.
+- **A die passes** when it meets the R3 step and monotonicity bounds, the
+  per-corner code condition of R4, and the R5 and R6 bounds. A die that does
+  not oscillate or whose simulation does not converge counts as a failure.
+- **Yield criterion** (engineering choice): the one-sided 95 % Clopper–Pearson
+  lower bound on the fraction of passing dies is at least 99 %. With no failures
+  this needs at least 299 dies. Declare the die count and seeds before the run;
+  do not drop seeds or add dies after seeing results.
+
+Record the seeds, die count, failures by row, the lower bound and the variation
+probes. The model-coverage limits of Section 11 apply to these results too.
 
 ## 7. Measurement definitions
 
@@ -531,9 +570,16 @@ trace ends).
 
 Duty cycle is as defined in Section 7.1, with the 20 fF load on `CLK_OUT`.
 Active current is the mean `VDD` current with `EN` = 1 over the steady-state
-window; standby current is the `VDD` current with `EN` = 0 after 10 µs. Both
-currents are also recorded at every G_vt point as characterization, without a
-bound.
+window; standby current is the `VDD` current with `EN` = 0 after 10 µs.
+
+The disabled state must also hold `CLK_OUT` low, because a capacitive load
+stuck high draws no steady current. Run the oscillator, drive `EN` low, and
+require every `CLK_OUT` sample from 10 µs to 11 µs after the `EN` falling edge
+to be below 0.1·`VDD` (engineering choice). Measure standby current over the
+same window. A stuck-high or toggling output fails R10 whatever the current.
+Both
+currents, and the disabled output level, are also recorded at every G_vt point
+as characterization, without a bound.
 
 ### 7.4 RMS period jitter
 
@@ -546,14 +592,35 @@ as extrapolated (Section 11).
 The pinned combined PDK supplies no `TRNOISE` sources. Derive the stimulus
 for each point from the model's thermal and flicker noise at that point's
 process corner, supply, temperature and device biases, including the
-comparator input pair, bias devices and resistors. Record the device-noise
+comparator input pair, bias devices and resistors. Device biases move while the
+core switches, so evaluate the noise along the large-signal cycle and modulate
+each source with its instantaneous bias, or show that the stationary level used
+is an upper bound over the cycle, including around each comparator decision.
+Record the device-noise
 basis, injection points, source spectral density and bandwidth, and the
 `TRNOISE` amplitudes, sampling intervals, flicker parameters and seeds.
 Verify each distinct stimulus in a linear test load. Its estimated spectral
 density must agree with the stated density within 20 % over the stated
 bandwidth before the result can be used.
 
-Use the RMS deviation of at least 256 steady-state periods about their mean.
+A density match over a chosen band does not show that the band is wide enough.
+Double the upper edge of the injection bandwidth, holding the spectral density
+(shorten the `TRNOISE` sampling interval, rescale its amplitude, and reduce the
+maximum step to match). The RMS jitter must change by less than 10 %; otherwise
+widen again until it does, and grade with the wider band. Compare at least 2048
+periods on each side, pooled over seeds if needed, so that sampling scatter is
+small against the 10 % limit. A linear-load check does not replace this test on
+the oscillator.
+
+Jitter does not use the in-band suffix of Section 7.1, which would discard a
+late period excursion and every period before it. Instead, the window starts at
+the first rising crossing at or after 5 µs from the `EN` rising edge
+(engineering choice, fixed before the run) and takes the next N consecutive
+periods, N at least 256. Every period in it counts, with no band filter. A gap
+longer than two nominal periods, or fewer than N periods in the trace, is flagged
+as loss of oscillation and fails the point.
+
+Use the RMS deviation of those N periods about their mean.
 Report the RMS in picoseconds and as a fraction of the measured mean period.
 The fractional limits of 0.1 % (Target) and 0.04 % (Stretch) correspond to
 62.5 ps at 16 MHz and 12.5 ps at 32 MHz, respectively. Record cycle-to-cycle
@@ -569,8 +636,9 @@ evidence is accepted. A control that passes proves the checker cannot see the
 defect, and the evidence is invalid until it is fixed. The hermetic tests
 under `sim/tests/` already prove each detector on synthetic traces: a clip at
 either end is flagged, a trace that never starts or stalls is reported, an
-asymmetric duty cycle fails its window, and a re-trimmed sweep is refused. The
-controls below are those detectors applied to the real netlist.
+asymmetric duty cycle fails its window, and a re-trimmed sweep is refused.
+NC-1 to NC-5 apply those detectors to the real netlist. NC-6 and NC-7 need
+detectors the harness does not have yet (Section 11).
 
 | Control | Injection | Required outcome |
 |---|---|---|
@@ -579,9 +647,11 @@ controls below are those detectors applied to the real netlist.
 | NC-3 duty-cycle asymmetry | Add delay to one output edge, or bypass a divide-by-2 stage if the raw core is asymmetric | duty cycle outside 48–52 % and reported as a failure |
 | NC-4 code-hold self-test | Take the held-code sweep and set the code at one chosen G_vt point to `code_opt + 1` (a deterministic mismatch, never the saved code), measure it there, and feed the sweep to the evaluator; re-trimming everywhere is not used, since it can return the saved code at every point | refused as measured at another code; the mismatched point's frequency differs from the held-code value there |
 | NC-5 jitter noise floor | noise injection disabled | period spread below one tenth of the reported jitter |
+| NC-6 late period excursion | Lengthen one period late in the fixed jitter window by more than 5 % | the period stays in the window and raises the reported RMS; no earlier period is discarded |
+| NC-7 disabled output stuck high | Force `CLK_OUT` to `VDD` with `EN` = 0, on a synthetic trace and on the netlist | R10 fails on output level although the current is within its limit |
 
-NC-1 to NC-3 are the three the issue requires. NC-4 and NC-5 are part of the
-protocol and jitter definitions.
+NC-1 to NC-3 are the three the issue requires. NC-4 to NC-7 are part of the
+protocol, jitter and standby definitions.
 
 ## 9. Area and area efficiency
 
@@ -609,14 +679,14 @@ only when the block's own evidence supports one.
 |---|---|---|
 | Raw xhrpoly drift is −5.79 % / +2.78 % over the range | R6 needs compensation the design has not chosen yet | Carried by the temperature line of Section 5; a design that cannot meet R6 is reported against the bound, and the bound is not relaxed |
 | Comparator delay is unquantified | It adds to the hot-side drift at 1.8 V, where MOS delay is expected to rise with temperature | Section 6.3 step 3 requires the share in evidence |
-| Harness gaps against this specification | `sim/harness/` has the trim calibration, the held-code sweep and the waveform extractors, but no adjacent-code step check, no composition of the passive corners without a named section, no comparator-delay companion probe, no convergence check and no jitter controls | Each is follow-up harness work; evidence against the row it supports is not accepted until it exists |
+| Harness gaps against this specification | `sim/harness/` has the trim calibration, the held-code sweep and the waveform extractors, but no adjacent-code step check, no composition of the passive corners without a named section, no comparator-delay companion probe, no convergence check, no die campaign, no fixed-window jitter extraction, no disabled-level check and no jitter controls | Each is follow-up harness work; evidence against the row it supports is not accepted until it exists |
 | uhrpoly temperature coefficient is inert in ngspice (Section 2.5) | A composite-resistor design cannot be verified | Open; to be raised against the model or simulator before such a design is chosen |
 | Process Monte Carlo omits the resistor sheet and MIM area variation in ngspice (Section 2.5) | The residual geometry variation cannot stand in for those terms | Open; a campaign must inject the documented sigmas and prove them with a control |
-| MIM has no temperature coefficient in the model or the documentation | An unmodelled drift of a few tens of ppm/°C is under 0.5 % over the range | Accepted as a stated limitation |
+| MIM has no temperature coefficient in the model or the documentation | At fixed R, 50 ppm/°C is 0.5 % of C over 100 °C, more than the 0.20 % target reserve; the stretch tier has none | Open uncertainty on R6; apply the signoff rule below |
 | uhrpoly e-test limits are TBD [R1] | Its spread rests on model corner files | Carry this limitation into any trim-bank sizing that uses uhrpoly (Section 2.3) |
 | `VDD` = 1.98 V is 30 mV above the documented 1.95 V range for the 1.8 V FET models [R1] | Pinned-model results at 1.98 V are extrapolations | Keep the point in the sweep and apply the signoff rule below |
 | Layout parasitics | `gf180-rcosc` reads 27–32 % slower extracted than schematic [R34] | Bounds apply to the extracted netlist (Section 4) |
-| Monte Carlo evidence plan | Not written | Deferred to its own record |
+| Die campaign | Section 6.5 sets its acceptance terms; no bench exists | R3–R6 signoff stays open until it runs |
 | Hot-temperature standby, shutdown time, live `TRIM` changes | Not bounded here | Deferred |
 
 For 1.98 V signoff, use independently validated device models covering the
@@ -628,6 +698,13 @@ measurements at 1.98 V with the saved trim codes, covering the required
 temperature range and bounding the applicable MOS and passive spreads.
 Document the coverage and measurement or model uncertainty for EE review.
 Until that evidence supports the affected bounds, 1.98 V signoff is open.
+
+For R6 signoff, characterize or bound the MIM temperature coefficient on the
+implemented timing network over −40..125 °C, from foundry characterization or
+independent silicon measurements. Add the resulting frequency bound to the
+magnitude of each simulated R6 error before comparing it with the limit, and
+document its uncertainty for EE review. Until then, simulated R6 results are
+reported as excluding MIM temperature drift, and R6 signoff is open.
 
 ## 12. References
 

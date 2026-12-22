@@ -61,7 +61,10 @@ of the block, all thirteen rows at `Status: proposed`:
    and an `Area-Eff` row checked by `klt economy` (R13). R11 grades the
    reference point and reports worst-grid characterization with noise
    derived at each point. Its nominal equivalents are 62.5 ps at 16 MHz
-   and 12.5 ps for the 0.04 % stretch bound at 32 MHz.
+   and 12.5 ps for the 0.04 % stretch bound at 32 MHz. Jitter counts every
+   period in a fixed window after settling, and the result must converge as
+   the injection bandwidth widens (spec Section 7.4). R10 also requires
+   `CLK_OUT` to be held low when disabled.
 4. **Calibration protocol.** One trim at (25 °C, 1.80 V) per process corner,
    then that code held across −40, 0, 25, 85, 125 °C and 1.62, 1.80, 1.98 V.
    Use the code saved for the claimed output configuration throughout. The
@@ -77,12 +80,17 @@ of the block, all thirteen rows at `Status: proposed`:
    with the pinned models as extrapolated. Signoff there requires qualified
    models or independent silicon evidence (spec Section 11).
 6. **Negative controls**: trim-range clipping at the RC extremes, startup
-   deadlock, duty-cycle asymmetry, plus a code-hold self-test and a jitter
-   noise floor.
+   deadlock, duty-cycle asymmetry, plus a code-hold self-test, a jitter
+   noise floor, a late period excursion and a disabled output stuck high.
 7. **Measurement definitions**, following the extractors already on `main`
    (`sim/harness/waveform.py`, `trim.py`, `vtsweep.py`) so that the
    specification and the harness agree at founding, plus a solver-convergence
    requirement on every frequency-graded record.
+8. **Accuracy signoff.** The 45 corners give deterministic passes only.
+   R3–R6 also need the seeded die campaign of spec Section 6.5: verified
+   process and mismatch variation, one calibration per die with the code
+   held, and at least 99 % yield at one-sided 95 % confidence. R6 signoff
+   also needs a bound on MIM temperature drift (spec Section 11).
 
 This record does not decide the topology, the compensation, chopping or delay
 technique, the trim word length beyond the minimum the step and coverage rows
@@ -147,13 +155,16 @@ fixed-location summary until ratification.
   each supports waits on it.
 - **The full claim requires batch simulation.** Each claimed tier needs
   45 full code sweeps and 675 swept points with startup and transient-noise
-  runs.
+  runs, plus a die campaign of at least 299 dies, each with a full code sweep
+  and 15 held-code points.
 - **The two simulator findings must be raised** against the model or the
   simulator before any design that relies on uhrpoly's temperature
   coefficient, or any Monte Carlo campaign, is attempted.
 - **A schematic-stage pass is not a claim.** The bounds apply to the extracted
   netlist; `gf180-rcosc` reads 27–32 % slower extracted than schematic.
-- **Deferred, deliberately**: the Monte Carlo evidence plan, a hot-temperature
+- **Signoff is open on two counts**: no die-campaign bench exists, and the
+  MIM temperature coefficient is neither characterized nor bounded.
+- **Deferred, deliberately**: a hot-temperature
   standby bound, a shutdown-time bound, and live `TRIM` behaviour.
 - **Until ratification**, any change to a bound is a push to this PR, and a
   push restarts the reviews that apply.
