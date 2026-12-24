@@ -291,13 +291,13 @@ below also use the SiTime and Microchip datasheets read on 2026-12-22.
 | Device | Oscillator | Nominal | Accuracy | Drift | Trim | Start-up | Current | Duty | Source |
 |---|---|---|---|---|---|---|---|---|---|
 | ST STM32G031 | HSI16 RC | 16 MHz | 15.88–16.08 MHz at 3.0 V, 30 °C (−0.75 % / +0.50 %) | temperature ±1 % (0..85 °C), −2 % / +1.5 % (−40..125 °C); supply −0.1 % / +0.05 % (1.62–3.6 V) | user trim, 0.2 / 0.3 / 0.4 % per code (min / typ / max), with three larger steps at segment boundaries (−6 % and −3.8 % typical) | 0.8 µs typ, 1.2 µs max; stabilisation 3 µs typ, 5 µs max | 155 µA typ, 190 µA max | 45–55 % | [R25] |
-| TI TM4C123 | PIOSC RC | 16 MHz | recalibrated ±1 %, only at the voltage and temperature of recalibration | factory calibration ±3 % over the range | 7-bit | 1 µs | — | — | [R26] |
-| TI CC2652R | RCOSC_HF | 48 MHz | uncalibrated ±1 %; calibrated ±0.25 % against a crystal | — | yes | 5 µs | — | — | [R27] |
+| TI TM4C123 | PIOSC RC | 16 MHz | recalibrated ±1 %, only at the voltage and temperature of recalibration | factory calibration ±3 % over the range | 7-bit | 1 µs max (simulated) | — | — | [R26] |
+| TI CC2652R | RCOSC_HF | 48 MHz | uncalibrated ±1 % typ; calibrated ±0.25 % typ against a crystal | — | yes | 5 µs typ | — | — | [R27] |
 | TI MSPM0G3507 | SYSOSC with correction loop | 32 MHz | −0.60 % / +0.68 % at 25 °C | −40..125 °C: −0.80 % / +1.3 % with an ideal external resistor; −2.1 % / +1.6 % with the internal resistor | — | — | — | — | [R28] |
-| TI MSP430FR2433 | REFO RC | 32768 Hz | −3.5 % / +3.5 %, −40..85 °C, 1.8–3.6 V | 0.01 %/°C; 1 %/V | — | 50 µs | 15 µA | 40 / 50 / 60 % | [R29] |
+| TI MSP430FR2433 | REFO RC | 32768 Hz | −3.5 % / +3.5 %, −40..85 °C, 1.8–3.6 V | 0.01 %/°C typ; 1 %/V typ | — | 50 µs typ | 15 µA typ | 40 / 50 / 60 % (min / typ / max) | [R29] |
 | Renesas RA2L1 | HOCO | 24–64 MHz | ±1 % at production test | — | 8-bit | 1.9 µs typ | — | — | [R30] |
-| Silicon Labs CP2102N | internal oscillator | 48 MHz | 47.3–48.7 MHz over the full range | 45 ppm/°C; 0.02 %/V | — | — | — | — | [R31] |
-| ADI (Maxim) MAX7375 | standalone silicon oscillator | 0.6–9.99 MHz | −2 % / +2 % at 3.0 V, 25 °C; −4 % / +4 % at 2.7–5.5 V, 25 °C | ±50 ppm/°C typ, ±325 ppm/°C max | none | — | 0.55–3.2 mA | 45 / 52 / 57 %; 160 ps peak-to-peak at 8 MHz | [R32] |
+| Silicon Labs CP2102N | internal oscillator | 48 MHz | 47.3–48.7 MHz over the full range | 45 ppm/°C typ; 0.02 %/V typ | — | — | — | — | [R31] |
+| ADI (Maxim) MAX7375 | standalone silicon oscillator | 0.6–9.99 MHz | −2 % / +2 % at 3.0 V, 25 °C; −4 % / +4 % at 2.7–5.5 V, 25 °C | ±50 ppm/°C typ, ±325 ppm/°C max | none | — | 0.55–3.2 mA typ | 45 / 52 / 57 % (min / typ / max); 160 ps peak-to-peak typ at 8 MHz | [R32] |
 
 The comparisons below apply to the proposed 16 MHz tier.
 
@@ -352,7 +352,7 @@ are reported as such and are not a claim.
 | R4 | Trim coverage, no clipping | on every process corner the calibration code satisfies `0 < code_opt < 2^N - 1`; at the reference point the reachable set spans at least 12.0–20.64 MHz | reference span of at least 24.0–41.28 MHz and at least 10 unused codes at each end on every corner | G_cal and dies (6.5) | Reference spans derived from Section 2.3; code margins checked in Section 6.3 | proposed |
 | R5 | Calibration accuracy, one-point trim | `abs(f(code_opt) / f_nom - 1)` at most 0.5 % at 25 °C, 1.80 V, on every process corner | at most 0.25 % | G_cal and dies (6.5) | Issue #1; quantisation 0.25 % (0.125 % stretch), Section 4.1 | proposed |
 | R6 | Held-code frequency accuracy (`f` is the reciprocal of the mean steady-state period, Section 7.1) | with `code_opt` held, `abs(f / f_nom - 1)` at most 2.5 % over the R1 temperature and supply range | at most 1.2 % | G_vt and dies (6.5) for sampled results, Section 6.2 for full-range coverage, Section 11 for model limits | README; total held-code error vs. TI factory ±3 % [R26]; ST reports initial error, temperature drift (−2 % / +1.5 %) and supply drift separately [R25]; [R28] −2.1 % / +1.6 % with its internal resistor (−0.8 % / +1.3 % assumes an ideal external resistor); Section 5 | proposed |
-| R7 | Startup time | at most 2.0 µs from `EN` rising (after at least 10 µs low, from every disabled state) to the end of the first sustained qualifying cycle (Section 7.2) | at most 0.8 µs | G_vt for sampled results; Section 6.2 for full-range coverage | README; [R25] startup 0.8 µs typ / 1.2 µs max, stabilisation 3 µs typ / 5 µs max; [R26] 1 µs, [R17] sub-1 µs at 32 MHz | proposed |
+| R7 | Startup time | at most 2.0 µs from `EN` rising (after at least 10 µs low, from every disabled state) to the end of the first sustained qualifying cycle (Section 7.2) | at most 0.8 µs | G_vt for sampled results; Section 6.2 for full-range coverage | README; [R25] startup 0.8 µs typ / 1.2 µs max, stabilisation 3 µs typ / 5 µs max; [R26] 1 µs max (simulated), [R17] sub-1 µs at 32 MHz | proposed |
 | R8 | Output duty cycle | 48–52 % in every complete steady-state cycle at 50 % `VDD`, 20 fF load | 49–51 % per cycle | G_vt for sampled results; Section 6.2 for full-range coverage | README; divide-by-2 or symmetric core; [R25] 45–55 %, [R32] 45–57 % | proposed |
 | R9 | Active supply current | at most 120 µA at the reference point, `EN` = 1, `code_opt`, 20 fF load | at most 60 µA | G_ref | README; [R25] 155 µA typ; 216 µW at 1.80 V, 25 °C is 13.5 µW/MHz against 60 µW at 16 MHz (3.75 µW/MHz) [R22] and 2.8 µW/MHz [R21] | proposed |
 | R10 | Standby supply current and state | With `EN` held low at G_ref, stop the timing core, hold `CLK_OUT` below 0.1·`VDD` at every instant from 10 µs after disable and draw at most 200 nA mean in every 1 µs window starting 10 µs or later (Section 7.3) | at most 50 nA under the same conditions | G_ref | README budget and averaging convention in Section 7.3. Powered-standby comparison in Section 3.3 [R35] | proposed |
@@ -1552,8 +1552,8 @@ Internet Archive snapshots. Datasheets [R35] and [R36] were read on 2026-12-22.
   73(3), 2025. https://doi.org/10.1109/TCSI.2025.3604129
 - [R25] STMicroelectronics, STM32G031x4/x6/x8 datasheet DS12992 Rev 4, Table 41
   "HSI16 oscillator characteristics". https://www.st.com/resource/en/datasheet/stm32g031g8.pdf
-- [R26] Texas Instruments, TM4C123GH6PM datasheet SPMS251, Table 24-15 "PIOSC
-  Clock Characteristics". https://www.ti.com/lit/ds/symlink/tm4c123gh6pm.pdf
+- [R26] Texas Instruments, TM4C123GH6PM datasheet SPMS376E, Table 24-15 "PIOSC
+  Clock Characteristics", p. 1375. https://www.ti.com/lit/ds/symlink/tm4c123gh6pm.pdf
 - [R27] Texas Instruments, CC2652R datasheet SWRS207J, section 8.14.3.2. https://www.ti.com/lit/ds/symlink/cc2652r.pdf
 - [R28] Texas Instruments, MSPM0G3507 datasheet SLASEX6C, section 7.9.1. https://www.ti.com/lit/ds/symlink/mspm0g3507.pdf
 - [R29] Texas Instruments, MSP430FR2433 datasheet SLASE59F, Table 5-7. https://www.ti.com/lit/ds/symlink/msp430fr2433.pdf
