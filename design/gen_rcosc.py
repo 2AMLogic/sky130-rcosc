@@ -117,6 +117,10 @@ def build(sizing: dict) -> str:
     sch.fet("nfet", "M_bias", 3.0, 1.0, "BIAS", "BIAS", "VSS", "VSS")
     sch.fet("pfet", "M_biasp", 3.0, 1.0, "BIASP", "BIASP", "VDD", "VDD")
     sch.fet("nfet", "M_biasm", 3.0, 1.0, "BIASP", "BIAS", "VSS", "VSS")
+    # disabled: the diode nodes would otherwise decay only through
+    # subthreshold leakage, keeping the comparator tails on for tens of us
+    sch.fet("nfet", "M_bias_off", 1.0, 0.15, "BIAS", "ENB", "VSS", "VSS")
+    sch.fet("pfet", "M_biasp_off", 1.0, 0.15, "BIASP", "EN", "VDD", "VDD")
     # ---- ratiometric reference divider (2/3, 1/3 of VDD) -------------------
     sch.fet("pfet", "M_ref_sw", 1.0, 0.5, "ref_top", "ENB", "VDD", "VDD")
     # three equal xhrpoly segments: REFP = 2/3 VDD, REFN = 1/3 VDD

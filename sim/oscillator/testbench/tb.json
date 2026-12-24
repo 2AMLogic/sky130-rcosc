@@ -50,7 +50,7 @@
   ],
   "dut": {
     "path": "../../../design/rcosc.spice",
-    "sha256": "14bbc2f2d2b10a095fc3bd099fa30e55c55ec05c0b49540f15acaa78329e4ff1"
+    "sha256": "40b3a646d1265715c923e8814cbdaef769b3da6aa6e4eda0a81effbffaaa33fd"
   },
   "evidence": {
     "record_kind": "characterization",

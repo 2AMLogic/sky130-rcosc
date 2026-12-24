@@ -31,6 +31,8 @@ F_NOM_HZ = 16.0e6
 R2_LO_HZ, R2_HI_HZ = 15.92e6, 16.08e6
 R3_MAX_STEP_HZ = 80e3
 R4_SPAN_LO_HZ, R4_SPAN_HI_HZ = 12.0e6, 20.64e6
+#: Width of the design trim word: a full sweep is every code ``0 .. 2**8 - 1``.
+TRIM_BITS = 8
 
 _CODE_RE = re.compile(r"vt0=([\d.]+)_vt1=([\d.]+)_vt2=([\d.]+)_vt3=([\d.]+)_vt4=([\d.]+)_vt5=([\d.]+)_vt6=([\d.]+)_vt7=([\d.]+)")
 
@@ -44,6 +46,16 @@ def code_of(corner_id: str) -> int:
     return sum(bit << i for i, bit in enumerate(bits))
 
 
+def reading(unit: dict, name: str) -> float | None:
+    """The numeric value of measurement ``name`` of a report unit, with or
+    without a ``<step>.`` prefix; ``None`` when there is none."""
+    value = next((m.get("value") for m in unit.get("measurements") or []
+                  if str(m.get("name")).split(".")[-1] == name), None)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
 def sweep_from_report(report: dict, corner: PvtPoint | None = None) -> dict[int, float]:
     """``{code: CLK_OUT frequency in Hz}`` for every passing unit of ``report``.
 
@@ -55,19 +67,20 @@ def sweep_from_report(report: dict, corner: PvtPoint | None = None) -> dict[int,
     for unit in report.get("corners", []):
         if unit.get("status") != "pass":
             continue
-        value = next((m.get("value") for m in unit.get("measurements") or []
-                      if str(m.get("name")).split(".")[-1] == "f_clk"), None)
-        if isinstance(value, (int, float)) and value > 0:
-            out[code_of(str(unit.get("corner_id")))] = float(value)
+        value = reading(unit, "f_clk")
+        if value is not None and value > 0:
+            out[code_of(str(unit.get("corner_id")))] = value
     return out
 
 
 def judge(codes: dict[int, float], point: PvtPoint, *, full: bool, declared_direction: int = -1) -> dict:
     """The schematic-stage verdict on one corner's code sweep.
 
-    ``full`` says whether every code ``0 .. 2**N - 1`` is present (a
-    complete sweep is calibrated with :func:`harness.trim.calibrate`; a
-    subset is only reported).  Direction: ``-1`` means frequency decreases
+    ``full`` says the report claims every code ``0 .. 2**TRIM_BITS - 1``.
+    Only a sweep that really holds them all is calibrated with
+    :func:`harness.trim.calibrate`; a gapped one fails ``sweep_complete``.
+    Steps and direction are judged between adjacent codes only, and are
+    ``None`` when no two codes are adjacent.  Direction: ``-1`` means frequency decreases
     with the code, as the design declares before any sweep.
     """
     ordered = sorted(codes)
@@ -81,21 +94,26 @@ def judge(codes: dict[int, float], point: PvtPoint, *, full: bool, declared_dire
         "f_max_hz": f_max,
         "code_at_f_min": ordered[frequencies.index(f_min)],
         "code_at_f_max": ordered[frequencies.index(f_max)],
-        "headroom_low_hz": F_NOM_HZ - R4_SPAN_LO_HZ - max(0.0, F_NOM_HZ - f_min - (F_NOM_HZ - R4_SPAN_LO_HZ)),
+        "headroom_low_hz": R4_SPAN_LO_HZ - f_min,
         "declared_direction": declared_direction,
         "comparisons": {},
     }
-    steps = [b - a for a, b in zip(frequencies, frequencies[1:])]
-    observed = -1 if all(s < 0 for s in steps) else (1 if all(s > 0 for s in steps) else 0)
+    steps = [codes[b] - codes[a] for a, b in zip(ordered, ordered[1:]) if b - a == 1]
+    observed = None
+    if steps:
+        observed = -1 if all(s < 0 for s in steps) else (1 if all(s > 0 for s in steps) else 0)
     result["observed_direction"] = observed
-    result["strictly_monotone"] = observed != 0
+    result["strictly_monotone"] = None if observed is None else observed != 0
     result["max_abs_step_hz"] = max(abs(s) for s in steps) if steps else None
     comparisons = result["comparisons"]
-    comparisons["R3_direction"] = observed == declared_direction
-    comparisons["R3_step_le_80k"] = bool(steps) and result["max_abs_step_hz"] <= R3_MAX_STEP_HZ
+    comparisons["R3_direction"] = None if observed is None else observed == declared_direction
+    comparisons["R3_step_le_80k"] = result["max_abs_step_hz"] <= R3_MAX_STEP_HZ if steps else None
     comparisons["R4_span_reaches_12.0_to_20.64_MHz"] = f_min <= R4_SPAN_LO_HZ and f_max >= R4_SPAN_HI_HZ
     comparisons["levels_0.1VDD_to_0.9VDD"] = None
-    if full and len(ordered) == len(frequencies) and (len(ordered) & (len(ordered) - 1)) == 0:
+    complete = ordered == list(range(1 << TRIM_BITS))
+    if full:
+        comparisons["sweep_complete"] = complete
+    if full and complete:
         sweep = TrimSweep(point, tuple(frequencies))
         mono = check_monotonicity(sweep)
         result["strictly_monotone"] = mono.strict
@@ -117,6 +135,139 @@ def judge(codes: dict[int, float], point: PvtPoint, *, full: bool, declared_dire
     return result
 
 
+def worst_levels(units: list[dict]) -> tuple[float | None, float | None]:
+    """The lowest VOH and the highest VOL of any unit, so one collapsed code
+    cannot be masked by a healthy neighbour."""
+    highs = [v for u in units if (v := reading(u, "voh")) is not None]
+    lows = [v for u in units if (v := reading(u, "vol")) is not None]
+    return min(highs, default=None), max(lows, default=None)
+
+
+def _khz(step_hz: float | None) -> str:
+    return "n/a" if step_hz is None else f"{step_hz / 1e3:.1f} kHz"
+
+
+def _stem(report_path: Path) -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + hashlib.sha256(
+        Path(report_path).read_bytes()).hexdigest()[:6]
+
+
+def _store(report_path: Path, experiment_dir: Path, rec: dict) -> Path:
+    """Keep the report under ``runs/`` and ``rec`` under ``records/``; returns
+    the records directory."""
+    stem = rec["record_id"]
+    records = experiment_dir / "records"
+    runs = experiment_dir / "runs"
+    records.mkdir(parents=True, exist_ok=True)
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / stem).mkdir()
+    shutil.copy2(report_path, (runs / stem) / "klt-report.json")
+    (records / f"{stem}.json").write_text(json.dumps(rec, indent=2) + "\n")
+    return records
+
+
+#: ``EN`` 50 % rise of the timing bench, and the proposed startup, duty,
+#: active-current and standby-current bounds (spec R7 to R10).
+EN_RISE_S = 15e-9
+R7_MAX_START_S = 2.0e-6
+R8_DUTY_LO, R8_DUTY_HI = 0.48, 0.52
+R9_MAX_ACTIVE_A = 120e-6
+R10_MAX_STANDBY_A = 200e-9
+
+
+def _times(unit: dict, name: str) -> list[float]:
+    found = next((m for m in unit.get("measurements") or []
+                  if str(m.get("name")).split(".")[-1] == name), {})
+    return list((found.get("crossings") or {}).get("times") or [])
+
+
+def duty_cycles(rises: list[float], falls: list[float]) -> list[float]:
+    """High time over period for every complete rise-to-rise cycle."""
+    out = []
+    for start, stop in zip(rises, rises[1:]):
+        inside = [t for t in falls if start < t < stop]
+        if len(inside) == 1:
+            out.append((inside[0] - start) / (stop - start))
+    return out
+
+
+def timing_of(unit: dict, vdd: float) -> dict:
+    """Startup, duty, current and level readings of one timing-bench unit.
+    A reading the unit does not carry is ``None``, as is its comparison."""
+    starts = _times(unit, "t_start")
+    duty = duty_cycles(_times(unit, "f_clk"), _times(unit, "n_fall"))
+    # ngspice reports a supply source's current as negative when it delivers.
+    active = reading(unit, "i_active")
+    standby = [reading(unit, f"i_standby_{n}") for n in (1, 2, 3)]
+    out: dict = {
+        "code": code_of(str(unit.get("corner_id"))),
+        "status": unit.get("status"),
+        "f_clk_hz": reading(unit, "f_clk"),
+        "startup_s": starts[0] - EN_RISE_S if starts else None,
+        "duty_min": min(duty, default=None),
+        "duty_max": max(duty, default=None),
+        "i_active_a": None if active is None else -active,
+        "i_standby_max_a": None if None in standby else max(-i for i in standby),
+        "clk_standby_max_v": reading(unit, "clk_standby_max"),
+    }
+    out["voh_v"], out["vol_v"] = worst_levels([unit])
+
+    def holds(keys, test):
+        values = [out[k] for k in keys]
+        return None if None in values else bool(test(*values))
+
+    out["comparisons"] = {
+        # first rise only: R7's sustained-cycle definition is not graded here
+        "R7_first_rise_le_2us": holds(["startup_s"], lambda t: t <= R7_MAX_START_S),
+        "R8_duty_48_to_52pct": holds(["duty_min", "duty_max"],
+                                     lambda lo, hi: lo >= R8_DUTY_LO and hi <= R8_DUTY_HI),
+        "R9_active_le_120uA": holds(["i_active_a"], lambda i: i <= R9_MAX_ACTIVE_A),
+        "R10_standby_le_200nA": holds(["i_standby_max_a"], lambda i: i <= R10_MAX_STANDBY_A),
+        "R10_clk_below_0.1VDD": holds(["clk_standby_max_v"], lambda v: v < 0.1 * vdd),
+        "levels_0.1VDD_to_0.9VDD": holds(["voh_v", "vol_v"],
+                                         lambda h, l: h >= 0.9 * vdd and l <= 0.1 * vdd),
+    }
+    return out
+
+
+def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
+                  backend: str, claim: str, extra: dict | None = None) -> tuple[Path, dict]:
+    """Write the append-only record of a timing-bench report. A unit that did
+    not pass or lacks a reading makes the record ``fail``."""
+    report = json.loads(Path(report_path).read_text())
+    units = [timing_of(u, point.vdd) for u in report.get("corners", [])]
+    ok = all(u["status"] == "pass" and all(v is True for v in u["comparisons"].values())
+             for u in units)
+    status = "error" if not units else ("pass" if ok else "fail")
+    stem = _stem(report_path)
+    rec = {
+        "record_id": stem,
+        "stage": "schematic",
+        "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+        "claim": claim,
+        "status": status,
+        "backend": backend,
+        "corner": point.corner_id,
+        "units": units,
+        "environment": {k: (report.get("environment") or {}).get(k)
+                        for k in ("engine", "engine_version", "netlist_sha256", "remote")},
+        **({"extra": extra} if extra else {}),
+    }
+    records = _store(report_path, experiment_dir, rec)
+    rows = "\n".join(f"| {u['code']} | {key} | {value} |" for u in units
+                     for key, value in u.items() if key not in ("code", "comparisons"))
+    held = "\n".join(f"| {u['code']} | {k} | {v} |" for u in units
+                     for k, v in u["comparisons"].items())
+    (records / f"{stem}.md").write_text(
+        f"# Oscillator timing record {stem}\n\n"
+        f"Schematic-stage characterization of design/rcosc.spice; it claims no spec-row signoff.\n\n"
+        f"- Status: **{status}** ({backend})\n- Corner: `{point.corner_id}`\n\n"
+        f"| Code | Reading | Value |\n|---|---|---|\n{rows}\n\n"
+        f"| Code | Comparison (proposed target) | Holds |\n|---|---|---|\n{held}\n"
+    )
+    return records / f"{stem}.json", rec
+
+
 def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoint,
            backend: str, claim: str, extra: dict | None = None) -> tuple[Path, dict]:
     """Write the append-only record for ``report_path`` under ``experiment_dir``.
@@ -126,25 +277,22 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
     """
     report = json.loads(Path(report_path).read_text())
     units = report.get("corners", [])
-    point_of = point
     codes = sweep_from_report(report)
     problems = [f"unit {u.get('corner_id')!r} is {u.get('status')!r}" for u in units if u.get("status") != "pass"]
     problems += [f"unit {u.get('corner_id')!r} carries no f_clk reading" for u in units
-                 if not any(m.get("name") == "f_clk" and isinstance(m.get("value"), (int, float))
-                            for m in u.get("measurements") or [])]
-    verdict = judge(codes, point_of, full=full) if codes else {"comparisons": {}}
-    levels = [m.get("value") for u in units for m in u.get("measurements") or [] if m.get("name") in ("voh", "vol")]
-    voh = max((v for v in levels if v is not None and v > 0.9), default=None)
-    vol = min((v for v in levels if v is not None and v <= 0.9), default=None)
+                 if reading(u, "f_clk") is None]
+    verdict = judge(codes, point, full=full) if codes else {"comparisons": {}}
+    voh, vol = worst_levels(units)
+    problems += [f"unit {u.get('corner_id')!r} carries no voh/vol reading" for u in units
+                 if reading(u, "voh") is None or reading(u, "vol") is None]
     verdict.setdefault("comparisons", {})["levels_0.1VDD_to_0.9VDD"] = (
         None if voh is None or vol is None else (voh >= 0.9 * point.vdd and vol <= 0.1 * point.vdd)
     )
-    verdict["voh_max_v"] = voh
-    verdict["vol_min_v"] = vol
+    verdict["voh_min_v"] = voh
+    verdict["vol_max_v"] = vol
     ok = bool(codes) and not problems and all(v for v in verdict["comparisons"].values() if v is not None)
     status = "error" if not codes else ("pass" if ok else "fail")
-    stem = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + hashlib.sha256(
-        Path(report_path).read_bytes()).hexdigest()[:6]
+    stem = _stem(report_path)
     rec = {
         "record_id": stem,
         "stage": "schematic",
@@ -159,13 +307,7 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
         "environment": {k: (report.get("environment") or {}).get(k) for k in ("engine", "engine_version", "netlist_sha256", "remote")},
         **({"extra": extra} if extra else {}),
     }
-    records = experiment_dir / "records"
-    runs = experiment_dir / "runs"
-    records.mkdir(parents=True, exist_ok=True)
-    runs.mkdir(parents=True, exist_ok=True)
-    (runs / stem).mkdir()
-    shutil.copy2(report_path, (runs / stem) / "klt-report.json")
-    (records / f"{stem}.json").write_text(json.dumps(rec, indent=2) + "\n")
+    records = _store(report_path, experiment_dir, rec)
     rows = "\n".join(f"| {k} | {codes[int(k)] / 1e6:.4f} |" for k in sorted(codes, key=int))
     comparisons = "\n".join(f"| {k} | {v} |" for k, v in verdict["comparisons"].items())
     (records / f"{stem}.md").write_text(
@@ -174,12 +316,12 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
         f"- Status: **{status}** ({backend})\n- Corner: `{point.corner_id}`\n- Units: {len(codes)} code(s)\n"
         f"- Declared trim direction: s = {verdict.get('declared_direction')} (observed {verdict.get('observed_direction')})\n"
         f"- Strictly monotone: {verdict.get('strictly_monotone')}; largest adjacent step: "
-        f"{(verdict.get('max_abs_step_hz') or 0) / 1e3:.1f} kHz\n"
+        f"{_khz(verdict.get('max_abs_step_hz'))}\n"
         f"- Span: {verdict.get('f_min_hz', 0) / 1e6:.3f} MHz (code {verdict.get('code_at_f_min')}) to "
         f"{verdict.get('f_max_hz', 0) / 1e6:.3f} MHz (code {verdict.get('code_at_f_max')})\n"
         f"- code_opt: {verdict.get('code_opt')}; residual {verdict.get('residual', 0) * 100:.3f} %; "
         f"unused codes {verdict.get('unused_codes_low_end')} / {verdict.get('unused_codes_high_end')}\n"
-        f"- Levels: VOH max {voh} V, VOL min {vol} V\n\n"
+        f"- Levels (worst unit): VOH min {voh} V, VOL max {vol} V\n\n"
         f"| Comparison (proposed target) | Holds |\n|---|---|\n{comparisons}\n\n"
         f"| Code | f (MHz) |\n|---|---|\n{rows}\n"
     )

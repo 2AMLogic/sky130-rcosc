@@ -23,15 +23,19 @@ cells, behavioural sources or ideal switches in the DUT).
 - **Comparators.** Two mirror-loaded pairs, two inverters each. The high
   comparator takes NMOS inputs (common mode 1.2 V); the low one takes PMOS
   inputs (common mode 0.6 V): an NMOS pair at 0.6 V common mode is starved
-  (`Vgs ~ VT`, measured 10 ns delay) and PMOS inputs fix it. Keeper PMOS
+  (`Vgs ~ VT`; an unrecorded exploration probe showed about 10 ns delay) and PMOS inputs fix it. Keeper PMOS
   devices on both stages pull their outputs to a defined state when disabled.
 - **Enable-gated NAND SR latch.** `CHG` is the charging command.
   `S-bar = NAND(CMPL, EN)`, `R-bar = NAND(CMPH, EN)`, `CHGB = NAND3(R-bar,
   CHG, EN)`: `EN = 0` forces `CHG = 0`, so `DRV` is low and `CAP` discharges
   through `R_tim` to 0 V. The disabled state is unique (`CHG = 0`, `CAP -> 0`)
-  and draws only leakage (measured 6 to 9 nA at tt, 25 C).
+  and draws only leakage (see the timing record below).
 - **Bias.** `R_bias` (108 kOhm) into an NMOS diode gives `BIAS`; a PMOS
   diode fed by a mirrored copy gives `BIASP`. 10 uA per comparator tail.
+  `EN = 0` clamps `BIAS` to VSS and `BIASP` to VDD. Without the clamps the
+  diode nodes decay only through subthreshold leakage and keep the tails on:
+  record `20261224-100240-d2b892` (netlist before the clamps) reads 1.48 uA
+  in the first standby window.
 - **Divide-by-two.** A transmission-gate master-slave D flip-flop with
   `D = Q-bar`, its first master and slave gates NANDed with `EN`, so `EN = 0`
   holds both stages at a defined state and `CLK_OUT` is low. `CLK_OUT` is
@@ -45,26 +49,24 @@ cells, behavioural sources or ideal switches in the DUT).
 
 ## Trim arithmetic (nominal passives, 25 C, 1.80 V)
 
-Local single-code probes of the committed netlist (tt, 25 C, 1.80 V, 20 fF,
-one `ngspice` run each; the batch fleet's full sweeps are recorded under
-`sim/oscillator/records/`):
+Recorded readings of the committed netlist (tt, 25 C, 1.80 V, 20 fF, one
+local `klt sim` unit each):
 
-| Code | CLK_OUT | Comparator delays | Delay share `d` | Active current |
-|---|---|---|---|---|
-| 0 | 23.12 MHz | 1.86 / 3.15 ns | 23 % | 88 uA |
-| 110 | 18.59 MHz | - | - | - |
-| 175 | 13.22 MHz | 2.54 / 3.96 ns | 17 % | 86 uA |
-| 255 | 9.38 MHz | 2.77 / 4.58 ns | 14 % | 85 uA |
+| Code | Reading | Record |
+|---|---|---|
+| 110 | `CLK_OUT` 18.20 MHz | `sim/oscillator/records/20261224-100459-3fbf0a` |
+| 125 | `CLK_OUT` 17.69 MHz; first rise 159 ns after `EN`; duty 49.5 to 49.9 %; active 86.8 uA; standby 7.1 nA | `sim/oscillator-timing/records/20261224-100430-806fb1` |
 
-- Span 9.4 to 23.1 MHz covers the proposed reference span 12.0 to 20.64 MHz.
-- The LSB step at code 0 is about 30 kHz on `CLK_OUT`; the first coarse step
-  (code 128) is about 75 kHz, below the proposed 80 kHz bound.
-- Duty 49.7 to 49.9 % at every probed code (divide-by-two).
-- Startup: first `CLK_OUT` rise 170 to 190 ns after the `EN` 50 % crossing.
-- Active current 85 to 88 uA against the proposed 120 uA; standby 6 to 9 nA
-  against 200 nA.
+The older records `20261224-094913-87c03b` (code 99, 18.59 MHz) and
+`20261224-100240-d2b892` (code 125, standby failing) were taken before the
+bias clamps were added and are superseded by the two above.
 
-## Headroom at the passive extremes
+**Not yet recorded:** the full sweep, so the calibrated code, the span, the
+step sizes and monotonicity are open. Design-exploration probes, with no
+record behind them, suggested a span that covers 12.0 to 20.64 MHz, an LSB
+near 30 kHz and a coarse step near 75 kHz. Treat these as estimates.
+
+## Headroom at the passive extremes (estimate, unverified)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and
 -21 % (`hh`) (spec Section 2.3). With the delays held:
@@ -75,12 +77,11 @@ Passive spread alone moves the raw frequency by about +32 % (`ll`) and
 | tt_ll (fast) | 61 MHz core | 1.90 | about 215 | 215 / 40 |
 | tt_hh (slow) | 36 MHz core | 1.13 | about 50 | 50 / 205 |
 
-Both extremes calibrate at an interior code, with at least 40 unused codes
-at the end they approach. The comparator delay is included in these
-estimates: `d` is 14 to 23 % of the core period, so a MOS corner that moves
-the delay by 30 % moves the frequency by about 5 %, which the 40-code
-margins cover. The spot checks at `ll` and `hh` are the measured form of
-this table.
+The recorded 17.69 MHz at code 125 shows the `tt` `code_opt` lies above
+this estimate, so the margin at the fast extreme is smaller than the table
+says and may not exist. The `ll` and `hh` sweeps have to settle it. The
+comparator delay share `d` (estimated 14 to 23 % of the core period) is
+included in these estimates.
 
 ## Temperature coefficient: how the resistor network avoids the inert uhrpoly coefficient
 

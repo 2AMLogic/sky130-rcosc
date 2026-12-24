@@ -1,0 +1,128 @@
+{
+  "nominal_supply_v": 1.8,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    25
+  ],
+  "corners": [
+    "tt"
+  ],
+  "netlist_provenance": "schematic",
+  "dut": {
+    "path": "../../../design/rcosc.spice",
+    "sha256": "40b3a646d1265715c923e8814cbdaef769b3da6aa6e4eda0a81effbffaaa33fd"
+  },
+  "name": "oscillator-timing",
+  "netlist": "timing.spice",
+  "description": "Startup time, CLK_OUT duty cycle, active current and standby current of design/rcosc.spice at one TRIM code (issue #15), tt, 25 C, 1.80 V, 20 fF load. One unit per run; the code is set with --supply.",
+  "claim": "Characterization only: schematic-stage single-code startup, duty-cycle and supply-current readings. No spec row is signed off by this record.",
+  "analyses": [
+    "tran 0.05n 16.1u 0 0.2n"
+  ],
+  "measure": {
+    "voh": "vecmax(tran1.v(clk_out))",
+    "vol": "vecmin(tran1.v(clk_out))"
+  },
+  "measure_forms": [
+    {
+      "name": "t_start",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "0",
+        "to": "1u",
+        "max": 400
+      }
+    },
+    {
+      "name": "f_clk",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "1u",
+        "to": "3u",
+        "max": 400,
+        "reduce": [
+          "period"
+        ],
+        "value_from": "frequency"
+      },
+      "unit": "Hz"
+    },
+    {
+      "name": "n_fall",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "fall",
+        "from": "1u",
+        "to": "3u",
+        "max": 400
+      }
+    },
+    {
+      "name": "i_active",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "1u",
+        "to": "3u"
+      }
+    },
+    {
+      "name": "i_standby_1",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "13.03u",
+        "to": "14.03u"
+      }
+    },
+    {
+      "name": "i_standby_2",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "14.03u",
+        "to": "15.03u"
+      }
+    },
+    {
+      "name": "i_standby_3",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "15.03u",
+        "to": "16.03u"
+      }
+    },
+    {
+      "name": "clk_standby_max",
+      "unit": "V",
+      "windowed": {
+        "reduce": "max",
+        "of": "v(clk_out)",
+        "from": "13.03u",
+        "to": "16.03u"
+      }
+    }
+  ],
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated",
+    "extra": {
+      "stage": "schematic",
+      "signoff": "none",
+      "units": "t_start: first CLK_OUT rise after the EN 50 % point (15 ns); currents in A, supply-source sign"
+    },
+    "notes": [
+      "Schematic-stage record: it claims no spec-row signoff (spec/target-spec.md is Status: proposed)."
+    ]
+  }
+}

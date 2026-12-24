@@ -794,11 +794,11 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
         dut_path = (directory / spec["path"]).resolve()
         if not dut_path.is_file():
             raise FileNotFoundError(f"{manifest_path}: dut {dut_path} does not exist")
-        netlist_bytes = embed_dut(
+        netlist_bytes, body_sha = embed_dut(
             netlist_bytes, dut_path.read_bytes(), spec["path"], spec["sha256"], manifest_path
         )
         dut = {"path": spec["path"], "sha256": spec["sha256"],
-               "body_sha256": _EMBEDDED["body_sha256"]}
+               "body_sha256": body_sha}
     forms = manifest.get("measure_forms", [])
     if not isinstance(forms, list) or not all(isinstance(f, dict) for f in forms):
         raise ValueError(
@@ -879,8 +879,9 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
     return tb
 
 
-def embed_dut(fragment: bytes, dut: bytes, path: str, sha256: str, manifest_path: Path) -> bytes:
-    """``fragment`` with its ``* @dut@`` line replaced by the body of ``dut``.
+def embed_dut(fragment: bytes, dut: bytes, path: str, sha256: str, manifest_path: Path) -> tuple[bytes, str]:
+    """``fragment`` with its ``* @dut@`` line replaced by the body of ``dut``,
+    and the sha256 of that embedded body.
 
     The body is the design netlist as xschem wrote it minus its ``**``
     comment lines and the trailing ``.end``: the same reduction a deck
@@ -906,8 +907,7 @@ def embed_dut(fragment: bytes, dut: bytes, path: str, sha256: str, manifest_path
         )
     out = text.replace(DUT_MARKER, "\n".join(body)).encode("utf-8")
     body_sha = hashlib.sha256("\n".join(body).encode("utf-8")).hexdigest()
-    globals()["_EMBEDDED"] = {"path": path, "sha256": sha256, "body_sha256": body_sha}
-    return out
+    return out, body_sha
 
 
 def _write_frozen(path: Path, data: bytes) -> None:

@@ -686,12 +686,16 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
     from . import oscrecord
 
     try:
-        path, rec = oscrecord.record(
-            absolute_path(args.report), tb.experiment_dir, full=not args.subset,
+        common = dict(
             point=PvtPoint(corners[0], tb.temperatures_c[0], tb.nominal_supply_v),
             backend=args.backend, claim=tb.claim,
             extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256},
         )
+        report = absolute_path(args.report)
+        if args.timing:
+            path, rec = oscrecord.record_timing(report, tb.experiment_dir, **common)
+        else:
+            path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset, **common)
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -789,6 +793,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_osc.add_argument("--subset", action="store_true",
                        help="the report holds a subset of the codes (spot check), not a full sweep")
     p_osc.add_argument("--backend", default="batch")
+    p_osc.add_argument("--timing", action="store_true",
+                       help="the report is of the timing bench (startup, duty, currents)")
     p_probe = sub.add_parser("probe-check",
                              help="judge a corner-probe klt sim report and write its record")
     p_probe.add_argument("experiment")
