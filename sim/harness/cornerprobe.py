@@ -185,9 +185,16 @@ def provenance_problems(
     return problems, summary
 
 
+def redact_home(text: str) -> str:
+    """``text`` with the user's home directory replaced by the literal
+    ``$HOME``."""
+    home = str(Path.home())
+    return text.replace(home + "/", "$HOME/").replace(json.dumps(home)[1:-1], "$HOME")
+
+
 def retain_report(report_path: Path, target: Path) -> bool:
-    """Copy the report into the bundle, with the user's home directory
-    replaced by the literal ``$HOME``; returns whether anything was replaced.
+    """Copy the report into the bundle with its home directory redacted
+    (:func:`redact_home`); returns whether anything was replaced.
 
     ``klt sim --portable-paths`` keeps the client's binary path out of a
     batch report but not a local one, and a committed report must not name
@@ -195,10 +202,32 @@ def retain_report(report_path: Path, target: Path) -> bool:
     record says so; the untouched original stays where ``klt sim`` wrote it.
     """
     text = report_path.read_text()
-    home = str(Path.home())
-    redacted = text.replace(home + "/", "$HOME/").replace(json.dumps(home)[1:-1], "$HOME")
+    redacted = redact_home(text)
     target.write_text(redacted)
     return redacted != text
+
+
+def report_diagnostics(report: Mapping) -> list[dict]:
+    """The report's top-level ``diagnostics[]`` as the record keeps it: every
+    entry in full, with the home directory redacted as the retained report
+    has it; ``[]`` when the block is absent, ``null``, empty or not a list.
+
+    Advisory: ``klt sim`` writes the block only when it has something to
+    report, and nothing in it enters ``problems`` or changes ``status``.
+    """
+    block = report.get("diagnostics")
+    if not isinstance(block, list):
+        return []
+    return json.loads(redact_home(json.dumps(block, ensure_ascii=False)))
+
+
+def diagnostic_fields(entry: Mapping) -> tuple[str, str, str]:
+    """``(severity, code, message)`` of a report diagnostic, each as text."""
+    return (
+        str(entry.get("severity") or ""),
+        str(entry.get("code") or ""),
+        str(entry.get("message") or ""),
+    )
 
 
 def copy_artifacts(report: Mapping, bundle: Path) -> list[dict]:
@@ -219,7 +248,7 @@ def copy_artifacts(report: Mapping, bundle: Path) -> list[dict]:
 
 def render_markdown(record: dict) -> str:
     """The human-readable record; ``<record-id>.json`` beside it holds every
-    include list and reading in full."""
+    include list, reading and report diagnostic in full."""
     status = record["status"]
     env = record["environment"]
     klt = record["klt"]
@@ -266,6 +295,22 @@ def render_markdown(record: dict) -> str:
         ]
     if record["problems"]:
         lines += ["## Problems", "", *[f"- {problem}" for problem in record["problems"]], ""]
+    advisories = [
+        fields
+        for fields in map(diagnostic_fields, record.get("diagnostics") or [])
+        if fields[0] != "info"
+    ]
+    if advisories:
+        lines += [
+            "## Advisories",
+            "",
+            "The report's non-`info` `diagnostics[]`, as `klt sim` wrote them. They are "
+            "carried for the record and do not enter the verdict; every entry, `info` "
+            "included, is in the JSON.",
+            "",
+            *[f"- `{severity}` `{code}`: {message}" for severity, code, message in advisories],
+            "",
+        ]
 
     corners = record["corners"]
     unresolved = [c for c in corners if not c["section_found"] or c["missing_includes"]]
@@ -394,7 +439,9 @@ def check(
     Returns ``(exit code, message)``; 0 only for a ``pass`` record. The
     toolchain pins are checked without a local ngspice -- the simulator ran
     in the report -- so the PDK pin is held to the local install and the
-    ngspice floor to the report's engine. Diagnostics go to ``out``.
+    ngspice floor to the report's engine. The report's own ``diagnostics[]``
+    are carried into the record as advisories, whatever their severity.
+    Diagnostics of the check go to ``out``.
 
     ``selection`` narrows what is judged to the named corners (all 45 by
     default); the report must then hold exactly those, the named references
@@ -466,6 +513,7 @@ def check(
             "report_redacted": redacted,
             "tolerance_pct": COMPARISON_TOLERANCE_PCT,
             "problems": problems,
+            "diagnostics": report_diagnostics(report),
             "pdk_model_lib": pdk.model_lib_rel,
             "klt": klt,
             "environment": env,

@@ -404,6 +404,23 @@ class ReportTests(unittest.TestCase):
             path.write_text(json.dumps(klt_report(self.readings())))
             self.assertEqual(klt_sim.read_report(path)["corner_count"], 1)
 
+    def test_report_diagnostics_are_kept_in_full_and_redacted_or_empty(self):
+        home = str(Path.home())
+        entry = {
+            "code": "batch_ngspice_init_unverified",
+            "severity": "warning",
+            "jobs": [{"job_id": "job-1", "fleet_index": None}],
+            "message": f"the init file is {home}/.spiceinit",
+        }
+        self.assertEqual(
+            cornerprobe.report_diagnostics({"diagnostics": [entry]}),
+            [{**entry, "message": "the init file is $HOME/.spiceinit"}],
+        )
+        self.assertEqual(entry["message"], f"the init file is {home}/.spiceinit")
+        for report in ({}, {"diagnostics": None}, {"diagnostics": []}, {"diagnostics": "x"}):
+            with self.subTest(report=report):
+                self.assertEqual(cornerprobe.report_diagnostics(report), [])
+
 
 class ProvenanceTests(PdkTestCase):
     def setUp(self) -> None:
@@ -552,6 +569,62 @@ class CheckTests(PdkTestCase):
             ".include continuous/parameters_res_low.spice",
             (bundle / "composed-library.pdk-relative.spice").read_text(),
         )
+
+    def test_the_report_s_diagnostics_are_carried_as_advisories_without_changing_the_verdict(self):
+        home = str(Path.home())
+        warning = {
+            "code": "batch_ngspice_init_unverified",
+            "severity": "warning",
+            "feature": "options.ngspice_init",
+            "simulator_application": "unverified",
+            "jobs": [
+                {"job_id": "job-1", "fleet_index": None, "request_identity": "digest_reported"}
+            ],
+            "message": "Worker reports do not confirm that ngspice applied options.ngspice_init; "
+            f"the init file is {home}/.spiceinit",
+        }
+        report = klt_report(synthetic_readings(), staged_digests(self.pdk, self.bench))
+        report["diagnostics"] = [
+            warning,
+            {"code": "note", "severity": "info", "message": "for the record"},
+        ]
+        rc, message, diagnostics = self.check(report)
+        self.assertEqual((rc, diagnostics), (0, ""))
+        self.assertIn("PASS: record", message)
+        (record_md,) = self.records()
+        text = record_md.read_text()
+        self.assertIn("**Status**: pass", text)
+        self.assertNotIn("## Problems", text)
+        self.assertEqual(text.count("## Advisories"), 1)
+        self.assertLess(text.index("## Advisories"), text.index("## Corner resolution"))
+        self.assertIn(
+            "- `warning` `batch_ngspice_init_unverified`: Worker reports do not confirm that "
+            "ngspice applied options.ngspice_init; the init file is $HOME/.spiceinit",
+            text,
+        )
+        self.assertNotIn("`note`", text)
+        self.assertNotIn(home, text)
+        record = json.loads((self.experiment / "records" / f"{record_md.stem}.json").read_text())
+        self.assertEqual(
+            (record["status"], record["problems"], record["passed"]), ("pass", [], True)
+        )
+        self.assertEqual([d["severity"] for d in record["diagnostics"]], ["warning", "info"])
+        self.assertEqual(record["diagnostics"][0]["feature"], "options.ngspice_init")
+        self.assertEqual(record["diagnostics"][0]["jobs"], warning["jobs"])
+        self.assertNotIn(home, json.dumps(record))
+        retained = json.loads(
+            (self.experiment / "corners" / record_md.stem / "klt-report.json").read_text()
+        )
+        self.assertEqual(record["diagnostics"], retained["diagnostics"])
+
+    def test_a_report_without_diagnostics_gives_an_empty_list_and_no_advisories_section(self):
+        report = klt_report(synthetic_readings(), staged_digests(self.pdk, self.bench))
+        self.assertNotIn("diagnostics", report)
+        self.assertEqual(self.check(report)[0], 0)
+        (record_md,) = self.records()
+        self.assertNotIn("## Advisories", record_md.read_text())
+        record = json.loads((self.experiment / "records" / f"{record_md.stem}.json").read_text())
+        self.assertEqual(record["diagnostics"], [])
 
     def test_kept_decks_and_logs_are_copied_into_the_bundle(self):
         report = klt_report(synthetic_readings(), staged_digests(self.pdk, self.bench))

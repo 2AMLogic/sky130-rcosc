@@ -11,7 +11,7 @@ comparisons with the named references, plus the NC-21 control.
 |---|---|
 | `testbench/deck_a.spice` | The circuit body of deck A. The corner section, `.temp` and the control block come from `tb.json`, or from the `klt sim` request built from it. |
 | `testbench/tb.json` | The manifest: `corners: ["joint"]`, 25 °C, one supply, the `op` and `ac` solves and the six measurements. Each expression names the plot it reads by ngspice's plot name (`op1.`, `ac1.`), because the harness runs both solves before evaluating any expression. |
-| `records/<record-id>.{md,json}` | One append-only record per `probe-check`, never rewritten. The Markdown is the summary; the JSON holds every corner's ordered include list and every reading. |
+| `records/<record-id>.{md,json}` | One append-only record per `probe-check`, never rewritten. The Markdown is the summary; the JSON holds every corner's ordered include list, every reading and the report's `diagnostics[]` in full. The non-`info` diagnostics are listed under `## Advisories`: advisory, they change neither the status nor the exit code. |
 | `corners/<record-id>/` | The record's bundle: the `klt sim` report, the PDK-relative form of the composed library, and per corner the kept deck (`<corner>.cir`) and engine log (`<corner>.log`). |
 
 ## Running it

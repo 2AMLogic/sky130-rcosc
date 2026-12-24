@@ -196,6 +196,10 @@ python3 -m harness.cli probe-check <experiment-slug> <report.json>
   composed library and every kept deck and log in the bundle. A record is
   written whatever the verdict — `pass`, `fail`, or `error` for an
   incomplete or foreign report — and only a `pass` record exits 0. The
+  report's own top-level `diagnostics[]` is kept in the record's
+  `diagnostics` (home directory redacted as in the retained report; `[]`
+  when the report has none) and its non-`info` entries are listed under
+  `## Advisories`, advisory to the verdict. The
   toolchain pins are checked without a local ngspice: the PDK against the
   local install, the ngspice floor against the report's engine.
 - `klt sim` sizes a batch job's serial bound as `options.timeout_s` times
