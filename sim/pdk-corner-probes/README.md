@@ -46,8 +46,10 @@ why, never by replacing it.
 |---|---|---|---|---|
 | `20261224-042939-ce785b6` | local | `(sf, min, max)`: 1 of 21 composed corners | pass (partial) | The batch fleet had refused the 45-corner request three times (`batch_no_capacity`). |
 | `20261224-052139-a29875e` | batch | all 45 corners: 21 of 21 composed corners | error | Every composed corner passes the include check and its six comparisons and NC-21 is rejected, but the report's PDK revision comparison says `mismatch`. The request asserted the whole `SOURCES` line, `open_pdks <commit>`, where `klt sim` compares the asserted value exactly with the worker's `stamp_sha256` or its bare `open_pdks` token. The worker's `stamp_text` is the pinned line itself and its `stamp_sha256` equals the pinned install's, so the mismatch is the assertion's form, not the worker's PDK. `klt-request` now asserts the token alone. |
+| `20261224-074546-6eb7dd2` | batch | all 45 corners: 21 of 21 composed corners | pass | The corrected request on the batch fleet (job `klt-sim-a2190b72bffa`, spot `m6i.4xlarge`), admitted on its second capacity attempt. The worker's PDK stamp matches the pinned revision, every composed corner passes the include check and its six comparisons, and NC-21 is rejected. The readings are identical to `20261224-052139-a29875e`'s. |
 
-The Section 6.1 campaign is complete only when a `pass` record judges all 21
-composed corners. That record is still due: a batch run of the corrected
-request, refused four times on 2026-12-24 for the fleet's shared vCPU budget
-(`batch_no_capacity`).
+The Section 6.1 campaign is complete: `20261224-074546-6eb7dd2` is the
+`pass` record that judges all 21 composed corners. It supersedes
+`20261224-042939-ce785b6` (one composed corner, local) and
+`20261224-052139-a29875e` (all 21 judged, `error` on the revision
+comparison), which stay as records.
