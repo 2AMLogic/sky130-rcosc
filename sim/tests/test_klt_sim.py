@@ -8,6 +8,7 @@ import contextlib
 import dataclasses
 import io
 import json
+import re
 import shutil
 import tempfile
 import unittest
@@ -22,6 +23,7 @@ from harness.testbench import load
 from tests.pdkfixture import (
     MODEL_LIB_REL,
     PdkTestCase,
+    REVISION_TOKEN,
     VERSION,
     clean_env,
     includes_of,
@@ -129,10 +131,30 @@ class BuildRequestTests(PdkTestCase):
                 "ngspice_init": ["set numdgt=10"],
                 "keep_artifacts": False,
                 "portable_artifacts": False,
-                "pdk_revision": VERSION,
+                "pdk_revision": REVISION_TOKEN,
             },
         )
         self.assertEqual(klt_sim.request_corner_names(request), list(jc.JOINT))
+
+    def test_the_asserted_revision_is_what_klt_sim_compares_with_a_worker_stamp(self):
+        worker_stamp = {
+            "variant": "sky130A",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "revision_token": REVISION_TOKEN,
+        }
+        asserted = self.build(["tt"], pdk_revision=VERSION)["options"]["pdk_revision"]
+        self.assertIn(
+            asserted.lower(),
+            {worker_stamp["stamp_sha256"].lower(), worker_stamp["revision_token"].lower()},
+        )
+        stamp_sha256 = worker_stamp["stamp_sha256"]
+        self.assertEqual(klt_sim.asserted_revision(stamp_sha256), stamp_sha256)
+        self.assertEqual(klt_sim.asserted_revision("gf180mcuC 20251230"), "gf180mcuC 20251230")
+        for bad in ("", "   ", 42):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "pdk_revision"):
+                self.build(["tt"], pdk_revision=bad)
+        self.assertNotIn("pdk_revision", self.build(["tt"], pdk_revision=None)["options"])
 
     def test_model_inputs_are_staged_only_when_a_composed_corner_is_selected(self):
         self.assertFalse(self.build(["mos"])["options"]["stage_model_inputs"])
@@ -806,6 +828,15 @@ class CliTests(PdkTestCase):
         request = json.loads((self.out / "pdk-corner-probes.request.json").read_text())
         self.assertEqual(len(request["corners"]["process"]), 45)
         self.assertNotIn("timeout_s", request["options"])
+
+    def test_klt_request_asserts_the_pin_s_open_pdks_token_as_klt_sim_compares_it(self):
+        rc, _, stderr = self.run_cli("klt-request", str(self.experiment), "--out", str(self.out))
+        self.assertEqual((rc, stderr), (0, ""))
+        request = json.loads((self.out / "pdk-corner-probes.request.json").read_text())
+        sources = (self.variant / "SOURCES").read_text()
+        token = re.search(r"^open_pdks[ \t]+(\S{4,64})[ \t]*$", sources, re.MULTILINE).group(1)
+        self.assertEqual(toolchain.load_pins()["pdk_version"], sources.strip().splitlines()[0])
+        self.assertEqual(request["options"]["pdk_revision"], token)
 
     def test_klt_request_takes_a_per_corner_timeout(self):
         out = self.tmp / "timed"

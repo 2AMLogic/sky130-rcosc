@@ -183,8 +183,11 @@ python3 -m harness.cli probe-check <experiment-slug> <report.json>
   composed one. A request with a composed corner sets
   `options.stage_model_inputs`, so `klt sim` uploads the library and its
   whole include closure and the run executes this host's pinned PDK bytes;
-  `options.pdk_revision` (the `pdk_version` pin) is asserted and the report
-  records whether the worker's stamp agreed. `probe-check` refuses a report
+  `options.pdk_revision` is the `pdk_version` pin's `open_pdks` token
+  (`klt_sim.asserted_revision`), the form `klt sim` compares with the
+  worker's `SOURCES` stamp — the whole `open_pdks <commit>` line never
+  compares equal — and the report records whether the worker's stamp
+  agreed. `probe-check` refuses a report
   that did not execute the pinned model library and this repository's
   composed library, by source digest.
 - `probe-check` is block-specific: it holds the report to the `joint` set,

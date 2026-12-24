@@ -36,3 +36,18 @@ or foreign report — and only a `pass` record exits 0.
 `probe-check --corners <composed corner>` judges a subset: the report then
 holds that corner, its named references and the NC-21 sections, and the
 record says it is a partial selection, not the Section 6.1 campaign.
+
+## Records
+
+Records are append-only. A later record supersedes an earlier one by saying
+why, never by replacing it.
+
+| Record | Backend | Judged | Status | Why |
+|---|---|---|---|---|
+| `20261224-042939-ce785b6` | local | `(sf, min, max)`: 1 of 21 composed corners | pass (partial) | The batch fleet had refused the 45-corner request three times (`batch_no_capacity`). |
+| `20261224-052139-a29875e` | batch | all 45 corners: 21 of 21 composed corners | error | Every composed corner passes the include check and its six comparisons and NC-21 is rejected, but the report's PDK revision comparison says `mismatch`. The request asserted the whole `SOURCES` line, `open_pdks <commit>`, where `klt sim` compares the asserted value exactly with the worker's `stamp_sha256` or its bare `open_pdks` token. The worker's `stamp_text` is the pinned line itself and its `stamp_sha256` equals the pinned install's, so the mismatch is the assertion's form, not the worker's PDK. `klt-request` now asserts the token alone. |
+
+The Section 6.1 campaign is complete only when a `pass` record judges all 21
+composed corners. That record is still due: a batch run of the corrected
+request, refused four times on 2026-12-24 for the fleet's shared vCPU budget
+(`batch_no_capacity`).

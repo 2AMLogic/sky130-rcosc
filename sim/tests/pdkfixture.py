@@ -14,6 +14,7 @@ from unittest.mock import patch
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "sky130.lib.spice"
 MODEL_LIB_REL = "libs.tech/combined/sky130.lib.spice"
 VERSION = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+REVISION_TOKEN = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
 _INCLUDE = re.compile(r"(?im)^\.(?:inc|include)\s+(\S+)")
 
 
