@@ -292,12 +292,12 @@ below also use the SiTime and Microchip datasheets read on 2026-12-22.
 |---|---|---|---|---|---|---|---|---|---|
 | ST STM32G031 | HSI16 RC | 16 MHz | 15.88–16.08 MHz at 3.0 V, 30 °C (−0.75 % / +0.50 %) | temperature ±1 % (0..85 °C), −2 % / +1.5 % (−40..125 °C); supply −0.1 % / +0.05 % (1.62–3.6 V) | user trim, 0.2 / 0.3 / 0.4 % per code (min / typ / max), with three larger steps at segment boundaries (−6 % and −3.8 % typical) | 0.8 µs typ, 1.2 µs max; stabilisation 3 µs typ, 5 µs max | 155 µA typ, 190 µA max | 45–55 % | [R25] |
 | TI TM4C123 | PIOSC RC | 16 MHz | recalibrated ±1 %, only at the voltage and temperature of recalibration | factory calibration ±3 % over the range | 7-bit | 1 µs | — | — | [R26] |
-| TI CC2652R | RCOSC_HF | 48 MHz | uncalibrated ±1 %; calibrated ±0.25 % against a crystal | — | yes | 5 µs | — | — | [R27] |
+| TI CC2652R | RCOSC_HF | 48 MHz | uncalibrated ±1 % typ; calibrated ±0.25 % typ against a crystal | — | yes | 5 µs typ | — | — | [R27] |
 | TI MSPM0G3507 | SYSOSC with correction loop | 32 MHz | −0.60 % / +0.68 % at 25 °C | −40..125 °C: −0.80 % / +1.3 % with an ideal external resistor; −2.1 % / +1.6 % with the internal resistor | — | — | — | — | [R28] |
-| TI MSP430FR2433 | REFO RC | 32768 Hz | −3.5 % / +3.5 %, −40..85 °C, 1.8–3.6 V | 0.01 %/°C; 1 %/V | — | 50 µs | 15 µA | 40 / 50 / 60 % | [R29] |
+| TI MSP430FR2433 | REFO RC | 32768 Hz | −3.5 % / +3.5 %, −40..85 °C, 1.8–3.6 V | 0.01 %/°C typ; 1 %/V typ | — | 50 µs typ | 15 µA typ | 40 / 50 / 60 % (min / typ / max) | [R29] |
 | Renesas RA2L1 | HOCO | 24–64 MHz | ±1 % at production test | — | 8-bit | 1.9 µs typ | — | — | [R30] |
-| Silicon Labs CP2102N | internal oscillator | 48 MHz | 47.3–48.7 MHz over the full range | 45 ppm/°C; 0.02 %/V | — | — | — | — | [R31] |
-| ADI (Maxim) MAX7375 | standalone silicon oscillator | 0.6–9.99 MHz | −2 % / +2 % at 3.0 V, 25 °C; −4 % / +4 % at 2.7–5.5 V, 25 °C | ±50 ppm/°C typ, ±325 ppm/°C max | none | — | 0.55–3.2 mA | 45 / 52 / 57 %; 160 ps peak-to-peak at 8 MHz | [R32] |
+| Silicon Labs CP2102N | internal oscillator | 48 MHz | 47.3–48.7 MHz over the full range | 45 ppm/°C typ; 0.02 %/V typ | — | — | — | — | [R31] |
+| ADI (Maxim) MAX7375 | standalone silicon oscillator | 0.6–9.99 MHz | −2 % / +2 % at 3.0 V, 25 °C; −4 % / +4 % at 2.7–5.5 V, 25 °C | ±50 ppm/°C typ, ±325 ppm/°C max | none | — | 0.55–3.2 mA typ | 45 / 52 / 57 % (min / typ / max); 160 ps peak-to-peak typ at 8 MHz | [R32] |
 
 The comparisons below apply to the proposed 16 MHz tier.
 
