@@ -1,0 +1,180 @@
+{
+  "record_id": "20261224-154249-08f776",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: a schematic-stage record of f(code) with the declared trim direction s = -1 (more code, more timing capacitance, lower frequency). No spec row is signed off by this record.",
+  "status": "error",
+  "backend": "batch",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": null,
+    "netlist_sha256": "74cef90c383dfc2df45a041730f99e6b8f5f113f5297389b283e8f8f57812b49",
+    "remote": {
+      "unlaunched_shards": 5,
+      "resumable": true,
+      "shard_map": "sim/oscillator/_klt/sweep-3corners/out/tt/batch-shards.json",
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 256,
+        "job_unit_count": 52,
+        "per_unit_timeout_s": 60.0,
+        "overhead_s": 120.0,
+        "job_bound_s": 3240.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 58,
+        "recommended_hosts": 5,
+        "image_profile": "sim",
+        "split": true,
+        "effective_hosts": 5
+      },
+      "run": {
+        "declared_hosts": 5,
+        "rounds": 1,
+        "observed_rounds": 1,
+        "history_coverage": "from_start",
+        "observed_launched_jobs": 0,
+        "first_launch": null,
+        "last_terminal": null,
+        "completed_units": 0,
+        "total_units": 256,
+        "complete": false
+      },
+      "unrun_units": 256,
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "no_models_lib"
+      },
+      "corner_section_libs_comparison": {
+        "status": "not_comparable",
+        "reason": "runner_libs_unavailable"
+      }
+    }
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev1159+gdfacaa51dee3",
+    "klt_git_commit": "dfacaa51dee38d7c5c1f0592f47659f27eb960bf",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:51Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "tt_25c_1.80v",
+  "report_problems": [
+    "256 unit(s) are 'error' (lost_shard): shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 800 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -576 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 599.997s exhausted after 6 launch attempt(s)) [remote job klt-sim-9e16908acc6e: unknown] [batch_no_capacity]",
+    "256 unit(s) carry no f_clk reading (first 'tt/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=0.000_vvdd=1.800V/25C')",
+    "256 unit(s) carry no voh reading (first 'tt/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=0.000_vvdd=1.800V/25C')",
+    "256 unit(s) carry no vol reading (first 'tt/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=0.000_vvdd=1.800V/25C')"
+  ],
+  "fleet": {
+    "unlaunched_shards": 5,
+    "unrun_units": 256,
+    "resumable": true,
+    "shard_map": "sim/oscillator/_klt/sweep-3corners/out/tt/batch-shards.json",
+    "job_ceiling": {
+      "unit_count": 256,
+      "job_unit_count": 52,
+      "per_unit_timeout_s": 60.0,
+      "job_bound_s": 3240.0,
+      "max_job_seconds": 3600.0,
+      "max_job_seconds_source": "fleet_config",
+      "exceeds_ceiling": false,
+      "effective_hosts": 5
+    },
+    "run": {
+      "declared_hosts": 5,
+      "rounds": 1,
+      "observed_rounds": 1,
+      "history_coverage": "from_start",
+      "observed_launched_jobs": 0,
+      "first_launch": null,
+      "last_terminal": null,
+      "completed_units": 0,
+      "total_units": 256,
+      "complete": false
+    },
+    "set": {
+      "request_count": 3,
+      "max_in_flight": 1,
+      "submitted": 1,
+      "refused": 3,
+      "refused_codes": [
+        "not_launched"
+      ],
+      "members": [
+        {
+          "index": 0,
+          "request": "tt.request.json",
+          "status": "error",
+          "exit_code": 4,
+          "error_code": "not_launched",
+          "job_ids": [
+            "klt-sim-8449a06e2457",
+            "klt-sim-e140ff42f8c6",
+            "klt-sim-85d8938f0233",
+            "klt-sim-3fe943dfe829",
+            "klt-sim-9e16908acc6e"
+          ]
+        },
+        {
+          "index": 1,
+          "request": "ll.request.json",
+          "status": "error",
+          "exit_code": 4,
+          "error_code": "not_launched",
+          "job_ids": []
+        },
+        {
+          "index": 2,
+          "request": "hh.request.json",
+          "status": "error",
+          "exit_code": 4,
+          "error_code": "not_launched",
+          "job_ids": []
+        }
+      ]
+    }
+  },
+  "codes": {},
+  "judge": {
+    "comparisons": {
+      "levels_0.1VDD_to_0.9VDD": null
+    },
+    "voh_min_v": null,
+    "vol_max_v": null,
+    "ungraded": [
+      "levels_0.1VDD_to_0.9VDD"
+    ]
+  },
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "40b3a646d1265715c923e8814cbdaef769b3da6aa6e4eda0a81effbffaaa33fd",
+      "body_sha256": "db1cf45c126c4bd407ad684e10fc4e2ef40379695cb7ef4b1a29dc92fd28d594"
+    },
+    "netlist_sha256": "74cef90c383dfc2df45a041730f99e6b8f5f113f5297389b283e8f8f57812b49"
+  },
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "bb41facd8eff3a51d3189afb8f5fe806767701e8",
+    "short": "bb41fac",
+    "branch": "feature/issue-15",
+    "dirty": false
+  },
+  "report_redacted": false
+}
