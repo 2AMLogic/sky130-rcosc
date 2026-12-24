@@ -21,7 +21,7 @@ locally. From `sim/`:
 
 ```
 python3 -m harness.cli klt-request pdk-corner-probes --timeout-s 60
-klt sim <the command it prints>                                # --backend batch --wait-for-capacity 600
+<the klt sim command it prints>                                # --backend batch --wait-for-capacity 600
 python3 -m harness.cli probe-check pdk-corner-probes <stage>/report.json
 ```
 

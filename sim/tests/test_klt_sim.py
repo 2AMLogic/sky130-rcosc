@@ -907,9 +907,13 @@ class CommittedConfigurationTests(unittest.TestCase):
             },
         )
         self.assertEqual(f"{config['name'].upper()}_PDK_PATH", "SKY130_PDK_PATH")
+        self.assertEqual(config.get("search_roots"), ["~/.ciel"])
 
     def test_without_an_install_the_harness_says_so_instead_of_failing_later(self):
-        with patch.dict("os.environ", clean_env()), patch.object(pdk, "BUILTIN_SEARCH_ROOTS", ()):
+        # An empty HOME: the committed ``search_roots`` are under it too.
+        with tempfile.TemporaryDirectory() as home, patch.dict(
+            "os.environ", {**clean_env(), "HOME": home}, clear=True
+        ), patch.object(pdk, "BUILTIN_SEARCH_ROOTS", ()):
             with self.assertRaises(PdkNotFound):
                 pdk.find_pdk(SIM)
         with tempfile.TemporaryDirectory() as tmp:

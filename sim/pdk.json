@@ -13,12 +13,15 @@
     "whose includes resolve against this library's own directory.",
     "",
     "Resolution (sim/harness/pdk.py): SKY130_PDK_PATH, then PDK_ROOT/PDK,",
-    "then sim/pdk.local.json, then this file, then the built-in search roots",
-    "(~/.volare before ~/.ciel). Whichever install is found, sim/toolchain.json",
+    "then sim/pdk.local.json, then this file's search_roots (~/.ciel), then",
+    "the built-in search roots (~/.volare first). ~/.ciel is preferred because",
+    "some fleet hosts carry a different open_pdks revision in ~/.volare.",
+    "Whichever install is found, sim/toolchain.json",
     "pins the revision it must record in SOURCES; a different build is",
     "refused before anything is simulated."
   ],
   "name": "sky130",
   "default_variant": "sky130A",
+  "search_roots": ["~/.ciel"],
   "model_lib": "libs.tech/combined/sky130.lib.spice"
 }

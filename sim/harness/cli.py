@@ -584,12 +584,19 @@ def _pdk_pin_preflight(pdk, allow_drift: bool) -> "int | dict":
 
 def _supply_axis(text: str) -> dict[str, list[float]]:
     """``vdd=1.62,1.8,1.98[,vsrc=...]`` -> ``{vdd: [1.62, 1.8, 1.98], ...}``:
-    one list per swept source, several sources sweeping together by index."""
+    one list per swept source, several sources sweeping together by index.
+    A bare value belongs to the last source named; repeating the name
+    (``vdd=1.62,vdd=1.8``) means the same thing."""
     out: dict[str, list[float]] = {}
+    name = ""
     for item in text.split(","):
-        name, sep, value = item.strip().partition("=")
-        if not sep or not name or not value.strip():
-            raise ValueError(f"expected <source>=<volts> entries, got {item.strip()!r}")
+        head, sep, tail = item.partition("=")
+        if sep:
+            name, value = head.strip(), tail.strip()
+        else:
+            value = head.strip()
+        if not name or not value:
+            raise ValueError(f"expected <source>=v1[,v2...] entries, got {item.strip()!r}")
         out.setdefault(name, []).append(float(value))
     return out
 
