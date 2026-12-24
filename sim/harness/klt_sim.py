@@ -23,8 +23,9 @@ and the ``klt sim`` request contract:
   image, so a request that selects one stages its model inputs
   (``options.stage_model_inputs``): ``klt sim`` uploads the library and its
   whole include closure, and the run executes this host's pinned PDK bytes.
-  Express that with ``options.pdk_revision`` and the report records whether
-  the worker's PDK stamp agrees.
+  Express that with ``options.pdk_revision``, asserted in the form ``klt
+  sim`` compares with the worker's stamp (:func:`asserted_revision`), and
+  the report records whether that stamp agrees.
 
 Nothing here runs ``klt``: :func:`prepare` writes the request file and
 prints the ``klt sim`` argv (:func:`command`), so a caller decides the
@@ -53,6 +54,25 @@ CAPACITY_WAIT_S = 600
 KLT_DIR = "_klt"
 
 _NAME_RE = re.compile(r"[a-z][a-z0-9_]*\Z")
+_SOURCES_REVISION_RE = re.compile(r"^open_pdks[ \t]+(\S{4,64})[ \t]*$", re.MULTILINE)
+
+
+def asserted_revision(pdk_revision: str) -> str:
+    """``options.pdk_revision`` for an install revision as this harness
+    records it: a PDK's ``SOURCES`` first line, ``open_pdks <token>``.
+
+    On ``batch``, ``klt sim`` compares the asserted value with the worker's
+    ``stamp_sha256`` or its ``SOURCES`` revision token -- exactly, so the
+    line with its ``open_pdks`` prefix never compares equal to a worker at
+    that very revision. The token alone does. A revision that names no
+    token (a stamp digest, another PDK's marker) is asserted as written.
+    """
+    if not isinstance(pdk_revision, str) or not pdk_revision.strip():
+        raise ValueError(
+            f"pdk_revision must be a non-blank revision string, got {pdk_revision!r}"
+        )
+    found = _SOURCES_REVISION_RE.search(pdk_revision)
+    return found.group(1) if found else pdk_revision
 
 
 @dataclass(frozen=True)
@@ -154,8 +174,10 @@ def build_request(
     ``supply_v`` names the swept sources, since the harness's supply axis
     does not say which source carries it. ``stage_model_inputs`` defaults to
     whether any selected corner reads a composed library. ``pdk_revision``
-    is echoed and, on batch, checked against the worker's stamp (the PDK's
-    ``SOURCES`` text). ``timeout_s`` is each unit's engine budget;
+    is the install revision as the harness records it (the PDK's ``SOURCES``
+    first line); the request asserts :func:`asserted_revision` of it, the
+    form ``klt sim`` compares with the worker's stamp on ``batch``.
+    ``timeout_s`` is each unit's engine budget;
     ``klt sim`` sizes a job's serial bound as ``timeout_s`` times the unit
     count, so a large grid needs a small per-unit budget (or sharding).
     Manifest ``params``, and a fragment that reads the harness-owned PVT
@@ -210,7 +232,7 @@ def build_request(
     if tb.options:
         options["ngspice_options"] = _ngspice_options(tb.options)
     if pdk_revision is not None:
-        options["pdk_revision"] = pdk_revision
+        options["pdk_revision"] = asserted_revision(pdk_revision)
     if timeout_s is not None:
         options["timeout_s"] = timeout_s
     models = {"pdk": pdk.variant, "lib": pdk.model_lib_rel}
