@@ -1,0 +1,37 @@
+* klt sim -- generated corner deck, do not edit
+.lib $SECTION_LIB_DIR_0/sky130_joint.lib.spice ss_max_nom
+.include $SECTION_LIB_DIR_0/netlist.cir
+.temp 25.0
+.control
+save all
+setplot new
+echo klt_step_begin 0 $curplot
+op
+echo klt_step_end 0 $curplot
+set klt_plot_0 = $curplot
+let rx = 0.5/abs(vm#branch)
+let op__rx = rx
+print op__rx
+let ru = 0.5/abs(vu#branch)
+let op__ru = ru
+print op__ru
+let idn = abs(vdn#branch)
+let op__idn = idn
+print op__idn
+let idp = abs(vdp#branch)
+let op__idp = idp
+print op__idp
+setplot new
+echo klt_step_begin 1 $curplot
+ac dec 10 1e6 1.1e6
+echo klt_step_end 1 $curplot
+set klt_plot_1 = $curplot
+let cx1 = real(-imag(vc#branch)[0]/(2*pi*frequency[0]))
+let ac__cx1 = cx1
+print ac__cx1
+let cx2 = real(-imag(vd2#branch)[0]/(2*pi*frequency[0]))
+let ac__cx2 = cx2
+print ac__cx2
+quit
+.endc
+.end
