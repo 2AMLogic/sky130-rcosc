@@ -1,0 +1,833 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 5,
+  "passed": 5,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 5,
+    "sim__corner__passed_count": 5,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "$HOME/.local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "request",
+      "lines": [
+        "set numdgt=10"
+      ],
+      "sha256": "sha256:1991b38f07644710a81848f6b6dd7d4f62a6eb843e6eb9f486190cc126aff54a"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "f12645a4659fc9a1a0bd55585e1ac723f1c3a12571946b42c16c2f1899b016b1",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "f12645a4659fc9a1a0bd55585e1ac723f1c3a12571946b42c16c2f1899b016b1"
+      }
+    ],
+    "max_workers": 1,
+    "netlist_identity": "sha256:79eb112f5e93c723eccad0e8ee01de30dd1f99119d26b6881745b9456362fe45",
+    "corner_section_libs": [
+      {
+        "name": "sky130_joint.lib.spice",
+        "path": null,
+        "scope": "external",
+        "sha256": "a28e633e5e0811773d059113ba5da46a4c8fd6ea4f11b0f7b31e1608c4e5e53c"
+      },
+      {
+        "name": "sky130.lib.spice",
+        "path": null,
+        "scope": "external",
+        "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      }
+    ],
+    "portable_artifacts": {
+      "substitutions": [
+        {
+          "token": "$CORNER_DIR",
+          "stands_for": "per-corner artifact directory"
+        },
+        {
+          "token": "$SECTION_LIB_DIR_0",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$SECTION_LIB_DIR_1",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$ARTIFACTS_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$HOME",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        }
+      ]
+    },
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 5,
+    "measurements_declared": 6,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"sf_min_max/novdd/25C\",\"ac.cx1\"]/observation",
+      "measurement:[0,\"sf_min_max/novdd/25C\",\"ac.cx2\"]/observation",
+      "measurement:[0,\"sf_min_max/novdd/25C\",\"op.idn\"]/observation",
+      "measurement:[0,\"sf_min_max/novdd/25C\",\"op.idp\"]/observation",
+      "measurement:[0,\"sf_min_max/novdd/25C\",\"op.ru\"]/observation",
+      "measurement:[0,\"sf_min_max/novdd/25C\",\"op.rx\"]/observation",
+      "measurement:[1,\"sf_ll/novdd/25C\",\"ac.cx1\"]/observation",
+      "measurement:[1,\"sf_ll/novdd/25C\",\"ac.cx2\"]/observation",
+      "measurement:[1,\"sf_ll/novdd/25C\",\"op.idn\"]/observation",
+      "measurement:[1,\"sf_ll/novdd/25C\",\"op.idp\"]/observation",
+      "measurement:[1,\"sf_ll/novdd/25C\",\"op.ru\"]/observation",
+      "measurement:[1,\"sf_ll/novdd/25C\",\"op.rx\"]/observation",
+      "measurement:[2,\"sf_hh/novdd/25C\",\"ac.cx1\"]/observation",
+      "measurement:[2,\"sf_hh/novdd/25C\",\"ac.cx2\"]/observation",
+      "measurement:[2,\"sf_hh/novdd/25C\",\"op.idn\"]/observation",
+      "measurement:[2,\"sf_hh/novdd/25C\",\"op.idp\"]/observation",
+      "measurement:[2,\"sf_hh/novdd/25C\",\"op.ru\"]/observation",
+      "measurement:[2,\"sf_hh/novdd/25C\",\"op.rx\"]/observation",
+      "measurement:[3,\"sf/novdd/25C\",\"ac.cx1\"]/observation",
+      "measurement:[3,\"sf/novdd/25C\",\"ac.cx2\"]/observation",
+      "measurement:[3,\"sf/novdd/25C\",\"op.idn\"]/observation",
+      "measurement:[3,\"sf/novdd/25C\",\"op.idp\"]/observation",
+      "measurement:[3,\"sf/novdd/25C\",\"op.ru\"]/observation",
+      "measurement:[3,\"sf/novdd/25C\",\"op.rx\"]/observation",
+      "measurement:[4,\"lh/novdd/25C\",\"ac.cx1\"]/observation",
+      "measurement:[4,\"lh/novdd/25C\",\"ac.cx2\"]/observation",
+      "measurement:[4,\"lh/novdd/25C\",\"op.idn\"]/observation",
+      "measurement:[4,\"lh/novdd/25C\",\"op.idp\"]/observation",
+      "measurement:[4,\"lh/novdd/25C\",\"op.ru\"]/observation",
+      "measurement:[4,\"lh/novdd/25C\",\"op.rx\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"sf_min_max/novdd/25C\",\"ac.cx1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"sf_min_max/novdd/25C\",\"ac.cx2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"sf_min_max/novdd/25C\",\"op.idn\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"sf_min_max/novdd/25C\",\"op.idp\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"sf_min_max/novdd/25C\",\"op.ru\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"sf_min_max/novdd/25C\",\"op.rx\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"sf_ll/novdd/25C\",\"ac.cx1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"sf_ll/novdd/25C\",\"ac.cx2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"sf_ll/novdd/25C\",\"op.idn\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"sf_ll/novdd/25C\",\"op.idp\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"sf_ll/novdd/25C\",\"op.ru\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"sf_ll/novdd/25C\",\"op.rx\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"sf_hh/novdd/25C\",\"ac.cx1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"sf_hh/novdd/25C\",\"ac.cx2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"sf_hh/novdd/25C\",\"op.idn\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"sf_hh/novdd/25C\",\"op.idp\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"sf_hh/novdd/25C\",\"op.ru\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"sf_hh/novdd/25C\",\"op.rx\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"sf/novdd/25C\",\"ac.cx1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"sf/novdd/25C\",\"ac.cx2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"sf/novdd/25C\",\"op.idn\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"sf/novdd/25C\",\"op.idp\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"sf/novdd/25C\",\"op.ru\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"sf/novdd/25C\",\"op.rx\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"lh/novdd/25C\",\"ac.cx1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"lh/novdd/25C\",\"ac.cx2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"lh/novdd/25C\",\"op.idn\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"lh/novdd/25C\",\"op.idp\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"lh/novdd/25C\",\"op.ru\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"lh/novdd/25C\",\"op.rx\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev996+gb83f9a0a2bd5",
+    "klt_git_commit": "b83f9a0a2bd558137907667a8c30c77c927b092c",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@b83f9a0a2bd558137907667a8c30c77c927b092c",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:37Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:f12645a4659fc9a1a0bd55585e1ac723f1c3a12571946b42c16c2f1899b016b1",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "op.rx",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 2751.0635998,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 2751.0635998
+      },
+      "max": {
+        "corner_id": "sf_hh/novdd/25C",
+        "value": 3672.1335155
+      },
+      "step": "op"
+    },
+    {
+      "name": "op.ru",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 3023.3193377,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 3023.3193377
+      },
+      "max": {
+        "corner_id": "sf_hh/novdd/25C",
+        "value": 4087.2461032
+      },
+      "step": "op"
+    },
+    {
+      "name": "op.idn",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 5.2398696733e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "lh/novdd/25C",
+        "value": 3.274390054e-05
+      },
+      "max": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 5.2398696733e-05
+      },
+      "step": "op"
+    },
+    {
+      "name": "op.idp",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 5.2170568105e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 5.2170568105e-06
+      },
+      "max": {
+        "corner_id": "lh/novdd/25C",
+        "value": 1.1342374795e-05
+      },
+      "step": "op"
+    },
+    {
+      "name": "ac.cx1",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 2.2409403856e-11,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "sf_ll/novdd/25C",
+        "value": 1.7819585385e-11
+      },
+      "max": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 2.2409403856e-11
+      },
+      "step": "ac"
+    },
+    {
+      "name": "ac.cx2",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 2.2409403856e-11,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "sf_ll/novdd/25C",
+        "value": 1.7819585385e-11
+      },
+      "max": {
+        "corner_id": "sf_min_max/novdd/25C",
+        "value": 2.2409403856e-11
+      },
+      "step": "ac"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "sf_min_max/novdd/25C",
+      "process": "sf_min_max",
+      "supply_v": {},
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 1.475,
+      "peak_rss_bytes": 134537216,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "op.rx",
+          "value": 2751.0635998,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.ru",
+          "value": 3023.3193377,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idn",
+          "value": 5.2398696733e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idp",
+          "value": 5.2170568105e-06,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "ac.cx1",
+          "value": 2.2409403856e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        },
+        {
+          "name": "ac.cx2",
+          "value": 2.2409403856e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/sf_min_max_novdd_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/sf_min_max_novdd_25C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "op",
+          "kind": "op",
+          "status": "ok"
+        },
+        {
+          "name": "ac",
+          "kind": "ac",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf_ll/novdd/25C",
+      "process": "sf_ll",
+      "supply_v": {},
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 3.223,
+      "peak_rss_bytes": 185380864,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "op.rx",
+          "value": 2751.0635998,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.ru",
+          "value": 3023.3193377,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idn",
+          "value": 5.2398696733e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idp",
+          "value": 5.2170568105e-06,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "ac.cx1",
+          "value": 1.7819585385e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        },
+        {
+          "name": "ac.cx2",
+          "value": 1.7819585385e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/sf_ll_novdd_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/sf_ll_novdd_25C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "op",
+          "kind": "op",
+          "status": "ok"
+        },
+        {
+          "name": "ac",
+          "kind": "ac",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf_hh/novdd/25C",
+      "process": "sf_hh",
+      "supply_v": {},
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 3.223,
+      "peak_rss_bytes": 185405440,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "op.rx",
+          "value": 3672.1335155,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.ru",
+          "value": 4087.2461032,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idn",
+          "value": 5.2398696733e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idp",
+          "value": 5.2170568105e-06,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "ac.cx1",
+          "value": 2.2409403856e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        },
+        {
+          "name": "ac.cx2",
+          "value": 2.2409403856e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/sf_hh_novdd_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/sf_hh_novdd_25C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "op",
+          "kind": "op",
+          "status": "ok"
+        },
+        {
+          "name": "ac",
+          "kind": "ac",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "sf/novdd/25C",
+      "process": "sf",
+      "supply_v": {},
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 3.173,
+      "peak_rss_bytes": 185860096,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "op.rx",
+          "value": 3226.2175609,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.ru",
+          "value": 3555.2827208,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idn",
+          "value": 5.2398696733e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idp",
+          "value": 5.2170568105e-06,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "ac.cx1",
+          "value": 2.0060045e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        },
+        {
+          "name": "ac.cx2",
+          "value": 2.0060045e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/sf_novdd_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/sf_novdd_25C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "op",
+          "kind": "op",
+          "status": "ok"
+        },
+        {
+          "name": "ac",
+          "kind": "ac",
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "corner_id": "lh/novdd/25C",
+      "process": "lh",
+      "supply_v": {},
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 3.073,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "op.rx",
+          "value": 2751.0635998,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.ru",
+          "value": 3023.3193377,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idn",
+          "value": 3.274390054e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "op.idp",
+          "value": 1.1342374795e-05,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "op"
+        },
+        {
+          "name": "ac.cx1",
+          "value": 2.2409403856e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        },
+        {
+          "name": "ac.cx2",
+          "value": 2.2409403856e-11,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "step": "ac"
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/lh_novdd_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-14/sim/pdk-corner-probes/_klt/probe-local/out/lh_novdd_25C/corner.cir"
+      },
+      "monte_carlo": null,
+      "steps": [
+        {
+          "name": "op",
+          "kind": "op",
+          "status": "ok"
+        },
+        {
+          "name": "ac",
+          "kind": "ac",
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}
