@@ -42,7 +42,11 @@ from collections import defaultdict
 from pathlib import Path
 
 from . import HARNESS_VERSION, UPSTREAM_PATTERN
-from .corners import DEFAULT_SUPPLY_TOLERANCE, DEFAULT_TEMPERATURES_C
+from .corners import (
+    DEFAULT_SUPPLY_TOLERANCE,
+    DEFAULT_TEMPERATURES_C,
+    library_ref,
+)
 from .evidence import BaseExtensions
 from .pdk import Pdk
 from .runner import PointResult
@@ -665,8 +669,10 @@ def build_record(
     for point in points:
         if point.corner.name not in seen:
             seen.add(point.corner.name)
+            libraries = point.corner.libraries or (None,) * len(point.corner.sections)
             corners.append(
                 {"name": point.corner.name, "sections": list(point.corner.sections),
+                 "libraries": [library_ref(lib, pdk) for lib in libraries],
                  "description": point.corner.description}
             )
 
@@ -700,7 +706,7 @@ def build_record(
         "evidence_dir": (
             PointResult._ref("", evidence_dir, tb.experiment_dir) if evidence_dir else ""
         ),
-        "points": [r.as_dict(base=tb.experiment_dir) for r in results],
+        "points": [r.as_dict(base=tb.experiment_dir, pdk=pdk) for r in results],
         "_evidence_lines": extensions.render_lines(),
     }
 

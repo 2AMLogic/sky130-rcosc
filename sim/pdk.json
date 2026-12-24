@@ -1,0 +1,24 @@
+{
+  "_comment": [
+    "PDK configuration for sim/harness (issue #14). name drives the",
+    "<NAME>_PDK_PATH environment variable (SKY130_PDK_PATH) that pins the",
+    "variant directory directly; default_variant is the open_pdks flavour",
+    "directory of the fleet pin (spec/target-spec.md Section 2:",
+    "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7, the same pin the",
+    "sibling canaries sky130-bandgap, sky130-comparator and sky130-sar-adc",
+    "use); model_lib is the combined ngspice library whose .lib sections",
+    "name 24 of the 45 joint (MOS, R, C) corners of spec Section 6.1,",
+    "relative to the variant directory. The other 21 corners are composed",
+    "at run time into a bench-local library (sim/harness/joint_corners.py)",
+    "whose includes resolve against this library's own directory.",
+    "",
+    "Resolution (sim/harness/pdk.py): SKY130_PDK_PATH, then PDK_ROOT/PDK,",
+    "then sim/pdk.local.json, then this file, then the built-in search roots",
+    "(~/.volare before ~/.ciel). Whichever install is found, sim/toolchain.json",
+    "pins the revision it must record in SOURCES; a different build is",
+    "refused before anything is simulated."
+  ],
+  "name": "sky130",
+  "default_variant": "sky130A",
+  "model_lib": "libs.tech/combined/sky130.lib.spice"
+}

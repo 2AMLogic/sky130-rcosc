@@ -12,7 +12,7 @@ from __future__ import annotations
 #: Bump when a change here would make an existing block's extension modules
 #: (its own corners.py additions, evidence.py subclass, runner.py deck hooks)
 #: worth re-checking against this core.
-HARNESS_VERSION = "1.1.0"
+HARNESS_VERSION = "1.2.0"
 
 #: Where this package was distilled from — read to find the generic/
 #: block-specific split, never forked or vendored wholesale. Recorded here so
@@ -20,3 +20,5 @@ HARNESS_VERSION = "1.1.0"
 UPSTREAM_PATTERN = "https://github.com/2AMLogic/gf180-sar-adc/tree/main/sim/harness"
 
 __all__ = ["HARNESS_VERSION", "UPSTREAM_PATTERN"]
+
+from . import joint_corners as _joint_corners  # noqa: E402,F401

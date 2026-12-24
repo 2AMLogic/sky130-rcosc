@@ -1,0 +1,631 @@
+* sky130.lib.spice (test fixture): the 24 named non-mismatch sections of the
+* pinned sky130A libs.tech/combined/sky130.lib.spice at open_pdks
+* f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7, copied verbatim (its header and
+* the _mm and mc sections are dropped). Source: google/skywater-pdk-libs-
+* sky130_fd_pr via RTimothyEdwards/open_pdks, Apache-2.0. The tests build a
+* PDK tree around this file at run time; nothing here is simulated.
+
+.lib tt
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_tt.spice
+.include continuous/parameters_res_nom.spice
+.include continuous/parameters_cap_nom.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/tt.spice
+.include corners/tt/specialized_cells.spice
+.include rescap/res_typical__cap_typical.spice
+.include rescap/res_typical__cap_typical__lin.spice
+.endl tt
+
+.lib sf
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_sf.spice
+.include continuous/parameters_res_nom.spice
+.include continuous/parameters_cap_nom.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/sf.spice
+.include corners/sf/specialized_cells.spice
+.include rescap/res_typical__cap_typical.spice
+.include rescap/res_typical__cap_typical__lin.spice
+.endl sf
+
+.lib ff
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ff.spice
+.include continuous/parameters_res_nom.spice
+.include continuous/parameters_cap_nom.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ff.spice
+.include corners/ff/specialized_cells.spice
+.include rescap/res_typical__cap_typical.spice
+.include rescap/res_typical__cap_typical__lin.spice
+.endl ff
+
+.lib ss
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ss.spice
+.include continuous/parameters_res_nom.spice
+.include continuous/parameters_cap_nom.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ss.spice
+.include corners/ss/specialized_cells.spice
+.include rescap/res_typical__cap_typical.spice
+.include rescap/res_typical__cap_typical__lin.spice
+.endl ss
+
+.lib fs
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_fs.spice
+.include continuous/parameters_res_nom.spice
+.include continuous/parameters_cap_nom.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/fs.spice
+.include corners/fs/specialized_cells.spice
+.include rescap/res_typical__cap_typical.spice
+.include rescap/res_typical__cap_typical__lin.spice
+.endl fs
+
+.lib ll
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_tt.spice
+.include continuous/parameters_res_low.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/tt.spice
+.include corners/tt/specialized_cells.spice
+.include rescap/res_low__cap_low.spice
+.include rescap/res_low__cap_low__lin.spice
+.endl ll
+
+.lib hh
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_tt.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_high.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/tt.spice
+.include corners/tt/specialized_cells.spice
+.include rescap/res_high__cap_high.spice
+.include rescap/res_high__cap_high__lin.spice
+.endl hh
+
+.lib hl
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_tt.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/tt.spice
+.include corners/tt/specialized_cells.spice
+.include rescap/res_high__cap_low.spice
+.include rescap/res_high__cap_low__lin.spice
+.endl hl
+
+.lib lh
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_tt.spice
+.include continuous/parameters_res_low.spice
+.include continuous/parameters_cap_high.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/tt.spice
+.include corners/tt/specialized_cells.spice
+.include rescap/res_low__cap_high.spice
+.include rescap/res_low__cap_high__lin.spice
+.endl lh
+
+.lib ss_ll
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ss.spice
+.include continuous/parameters_res_low.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ss.spice
+.include corners/ss/specialized_cells.spice
+.include rescap/res_low__cap_low.spice
+.include rescap/res_low__cap_low__lin.spice
+.endl ss_ll
+
+.lib ss_hl
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ss.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ss.spice
+.include corners/ss/specialized_cells.spice
+.include rescap/res_high__cap_low.spice
+.include rescap/res_high__cap_low__lin.spice
+.endl ss_hl
+
+.lib ss_lh
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ss.spice
+.include continuous/parameters_res_low.spice
+.include continuous/parameters_cap_high.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ss.spice
+.include corners/ss/specialized_cells.spice
+.include rescap/res_low__cap_high.spice
+.include rescap/res_low__cap_high__lin.spice
+.endl ss_lh
+
+.lib ss_hh
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ss.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_high.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ss.spice
+.include corners/ss/specialized_cells.spice
+.include rescap/res_high__cap_high.spice
+.include rescap/res_high__cap_high__lin.spice
+.endl ss_hh
+
+.lib sf_ll
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_sf.spice
+.include continuous/parameters_res_low.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/sf.spice
+.include corners/sf/specialized_cells.spice
+.include rescap/res_low__cap_low.spice
+.include rescap/res_low__cap_low__lin.spice
+.endl sf_ll
+
+.lib sf_hl
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_sf.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/sf.spice
+.include corners/sf/specialized_cells.spice
+.include rescap/res_high__cap_low.spice
+.include rescap/res_high__cap_low__lin.spice
+.endl sf_hl
+
+.lib sf_hh
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_sf.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_high.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/sf.spice
+.include corners/sf/specialized_cells.spice
+.include rescap/res_high__cap_high.spice
+.include rescap/res_high__cap_high__lin.spice
+.endl sf_hh
+
+.lib fs_ll
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_fs.spice
+.include continuous/parameters_res_low.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/fs.spice
+.include corners/fs/specialized_cells.spice
+.include rescap/res_low__cap_low.spice
+.include rescap/res_low__cap_low__lin.spice
+.endl fs_ll
+
+.lib fs_hl
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_fs.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/fs.spice
+.include corners/fs/specialized_cells.spice
+.include rescap/res_high__cap_low.spice
+.include rescap/res_high__cap_low__lin.spice
+.endl fs_hl
+
+.lib fs_lh
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_fs.spice
+.include continuous/parameters_res_low.spice
+.include continuous/parameters_cap_high.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/fs.spice
+.include corners/fs/specialized_cells.spice
+.include rescap/res_low__cap_high.spice
+.include rescap/res_low__cap_high__lin.spice
+.endl fs_lh
+
+.lib fs_hh
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_fs.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_high.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/fs.spice
+.include corners/fs/specialized_cells.spice
+.include rescap/res_high__cap_high.spice
+.include rescap/res_high__cap_high__lin.spice
+.endl fs_hh
+
+.lib ff_ll
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ff.spice
+.include continuous/parameters_res_low.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ff.spice
+.include corners/ff/specialized_cells.spice
+.include rescap/res_low__cap_low.spice
+.include rescap/res_low__cap_low__lin.spice
+.endl ff_ll
+
+.lib ff_hl
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ff.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_low.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ff.spice
+.include corners/ff/specialized_cells.spice
+.include rescap/res_high__cap_low.spice
+.include rescap/res_high__cap_low__lin.spice
+.endl ff_hl
+
+.lib ff_lh
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ff.spice
+.include continuous/parameters_res_low.spice
+.include continuous/parameters_cap_high.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ff.spice
+.include corners/ff/specialized_cells.spice
+.include rescap/res_low__cap_high.spice
+.include rescap/res_low__cap_high__lin.spice
+.endl ff_lh
+
+.lib ff_hh
+.param MC_MM_SWITCH=0
+.param MC_PR_SWITCH=0
+.param corner_factor=1
+.param process_mc_factor=1
+.param mismatch_factor=1
+
+.include continuous/parameters_fet_ff.spice
+.include continuous/parameters_res_high.spice
+.include continuous/parameters_cap_high.spice
+
+* Include the model files
+.include continuous/models_global.spice
+.include continuous/models_fet.spice
+.include continuous/models_bjt.spice
+.include continuous/models_diodes.spice
+.include continuous/models_resistors.spice
+.include continuous/models_capacitors.spice
+
+* Legacy discrete models (RF, vpp caps, SONOS, and SRAM)
+.include corners/ff.spice
+.include corners/ff/specialized_cells.spice
+.include rescap/res_high__cap_high.spice
+.include rescap/res_high__cap_high__lin.spice
+.endl ff_hh
+

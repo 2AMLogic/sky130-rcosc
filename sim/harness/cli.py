@@ -25,6 +25,17 @@ this file:
               preflight as ``run`` (after corner/PDK resolution, before any
               workspace or grid); --allow-toolchain-drift overrides drift
               with a printed warning but never malformed pins.
+    klt-request
+              stage the same grid as a ``klt sim`` request instead (see
+              klt_sim.py): freezes the testbench, writes any composed corner
+              libraries, writes the request file and prints the ``klt sim``
+              command that runs it -- on a dispatch worker, on the batch
+              fleet. Checks the PDK pin against the local install (the
+              composed library and the staged models come from it) and
+              nothing else: the simulator runs wherever ``klt sim`` sends it.
+    probe-check
+              judge a corner-probe ``klt sim`` report and write its
+              append-only record (see cornerprobe.py); block-specific.
 
 Scratch workspaces: every ``run`` / ``selftest`` invocation simulates in its
 own freshly created directory under the scratch parent -- ``--workdir`` when
@@ -56,6 +67,7 @@ from pathlib import Path
 
 from . import HARNESS_VERSION
 from . import toolchain as toolchain_mod
+from . import klt_sim
 from .corners import (
     Corner,
     CornerSelectionError,
@@ -466,7 +478,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     normal = _select_corners(args, tb)
     if normal is None:
         return 2
-    if len({corner.sections for corner in normal}) < 2:
+    if len({(corner.sections, corner.libraries) for corner in normal}) < 2:
         names = ", ".join(corner.name for corner in normal)
         print(f"error: selftest needs at least two corners with different model sections "
               f"to show corner switching takes effect; selection resolves to: {names}",
@@ -547,6 +559,112 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _pdk_pin_preflight(pdk, allow_drift: bool) -> "int | dict":
+    """Pin preflight for a grid that simulates elsewhere (``klt-request``).
+
+    Returns the validated pins when the local PDK may be used, else the exit
+    code to return (diagnostic already printed). Only the PDK pin applies
+    here: the composed libraries and the staged model files come from this
+    install, while ngspice runs wherever ``klt sim`` sends the grid.
+    """
+    try:
+        pins = toolchain_mod.load_pins(SIM_DIR)
+    except toolchain_mod.PinsError as exc:
+        print(f"error: invalid toolchain pins: {exc}\n"
+              "Fix sim/toolchain.json (or remove the bad key); nothing was staged.",
+              file=sys.stderr)
+        return 1
+    drifts = [d for d in toolchain_mod.check(pdk.version, "", sys.version.split()[0], pins)
+              if d.tool == "pdk"]
+    if drifts and not allow_drift:
+        print(toolchain_mod.format_drifts(drifts), file=sys.stderr)
+        return 3
+    return pins
+
+
+def _supply_axis(text: str) -> dict[str, list[float]]:
+    """``vdd=1.62,1.8,1.98[,vsrc=...]`` -> ``{vdd: [1.62, 1.8, 1.98], ...}``:
+    one list per swept source, several sources sweeping together by index."""
+    out: dict[str, list[float]] = {}
+    for item in text.split(","):
+        name, sep, value = item.strip().partition("=")
+        if not sep or not name or not value.strip():
+            raise ValueError(f"expected <source>=<volts> entries, got {item.strip()!r}")
+        out.setdefault(name, []).append(float(value))
+    return out
+
+
+def cmd_klt_request(args: argparse.Namespace) -> int:
+    """Stage a ``klt sim`` request for a testbench's grid; run nothing."""
+    try:
+        tb = load(args.experiment)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    corners = _select_corners(args, tb)
+    if corners is None:
+        return 2
+    if tb.supply_tolerance and not args.supply:
+        print(f"error: {tb.experiment} sweeps supply (supply_tolerance "
+              f"{tb.supply_tolerance}); a klt sim request names the swept source: "
+              "pass --supply <source>=v1,v2[,v3]", file=sys.stderr)
+        return 2
+    try:
+        supply = _supply_axis(args.supply) if args.supply else None
+    except ValueError as exc:
+        print(f"error: --supply {args.supply!r}: {exc}", file=sys.stderr)
+        return 2
+    pdk = _resolve_pdk()
+    if pdk is None:
+        return 1
+    pins = _pdk_pin_preflight(pdk, args.allow_toolchain_drift)
+    if isinstance(pins, int):
+        return pins
+    if args.out:
+        out_dir = absolute_path(args.out)
+    else:
+        stamp = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%dT%H%M%S")
+        out_dir = tb.experiment_dir / klt_sim.KLT_DIR / f"{tb.experiment}-{stamp}"
+    try:
+        request_path, report_path, _ = klt_sim.prepare(
+            tb, pdk, corners, out_dir, pdk_revision=pins.get("pdk_version"),
+            backend=args.backend, supply_v=supply, timeout_s=args.timeout_s,
+        )
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"request: {request_path}")
+    print(f"report will be at: {report_path}")
+    return 0
+
+
+def cmd_probe_check(args: argparse.Namespace) -> int:
+    """Judge a corner-probe ``klt sim`` report and write its record."""
+    try:
+        tb = load(args.experiment)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    pdk = _resolve_pdk()
+    if pdk is None:
+        return 1
+    selection = _select_corners(args, tb)
+    if selection is None:
+        return 2
+    try:
+        from . import cornerprobe
+
+        rc, _ = cornerprobe.check(
+            tb, pdk, absolute_path(args.report), repo_root=SIM_DIR.parent,
+            allow_toolchain_drift=args.allow_toolchain_drift, out=sys.stderr,
+            selection=[corner.name for corner in selection],
+        )
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return rc
+
+
 def _int_at_least(minimum: int):
     """argparse type: an integer >= minimum, else a usage error (exit 2)."""
     def parse(text: str) -> int:
@@ -604,6 +722,39 @@ def build_parser() -> argparse.ArgumentParser:
                             help="proceed despite toolchain drift (printed as a warning; "
                                  "malformed pins still fail)")
     p_selftest.set_defaults(func=cmd_selftest)
+
+    p_klt = sub.add_parser("klt-request",
+                           help="stage the grid as a klt sim request (runs nothing)")
+    p_klt.add_argument("experiment")
+    p_klt.add_argument("--corners", default=None,
+                       help="comma-separated corner or corner-set names; overrides the "
+                            "manifest's 'corners' (default: the manifest's selection)")
+    p_klt.add_argument("--out", default="",
+                       help="directory to stage in (default: sim/<slug>/_klt/<slug>-<UTC>; "
+                            "it must not exist)")
+    p_klt.add_argument("--backend", default="batch",
+                       help="backend the printed command names (default: batch)")
+    p_klt.add_argument("--supply", default="",
+                       help="swept sources as <source>=v1,v2[,v3] when the manifest sweeps "
+                            "supply; several sources sweep together by index")
+    p_klt.add_argument("--timeout-s", type=float, default=None,
+                       help="engine budget per corner in seconds (default: klt sim's 120). "
+                            "klt sim sizes a batch job's serial bound as this times the "
+                            "corner count, so a large grid needs a small budget or sharding")
+    p_klt.add_argument("--allow-toolchain-drift", action="store_true",
+                       help="stage despite PDK drift (the pins are not relaxed for a "
+                            "malformed file)")
+    p_klt.set_defaults(func=cmd_klt_request)
+
+    p_probe = sub.add_parser("probe-check",
+                             help="judge a corner-probe klt sim report and write its record")
+    p_probe.add_argument("experiment")
+    p_probe.add_argument("report", help="the klt sim report (--report-out) to judge")
+    p_probe.add_argument("--corners", default=None,
+                         help="comma-separated corner or corner-set names to judge (default: the "
+                              "manifest's selection); a partial selection is recorded as such")
+    p_probe.add_argument("--allow-toolchain-drift", action="store_true")
+    p_probe.set_defaults(func=cmd_probe_check)
 
     return parser
 
