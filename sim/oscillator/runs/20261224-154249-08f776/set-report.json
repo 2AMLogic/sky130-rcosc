@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "status": "error",
+  "request_count": 3,
+  "max_in_flight": 1,
+  "submitted": 1,
+  "refused": 3,
+  "refused_codes": [
+    "not_launched"
+  ],
+  "requests": [
+    {
+      "index": 0,
+      "request": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-15/sim/oscillator/_klt/sweep-3corners/tt/tt.request.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": null,
+      "job_ids": [
+        "klt-sim-8449a06e2457",
+        "klt-sim-e140ff42f8c6",
+        "klt-sim-85d8938f0233",
+        "klt-sim-3fe943dfe829",
+        "klt-sim-9e16908acc6e"
+      ],
+      "report": null,
+      "error": {
+        "message": "batch job klt-sim-8449a06e2457 was accepted but did not launch within 600s (still pending) -- check it with klt sim --job-status klt-sim-8449a06e2457; cancel it with klt sim --cancel klt-sim-8449a06e2457, then submit the request again -- a set's --capacity-retries does this itself only when the fleet's provisioner supports queued-only withdrawal (cancel-queued, klayout-tools#10053)",
+        "code": "not_launched"
+      },
+      "shards": [
+        {
+          "job_id": "klt-sim-8449a06e2457",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-e140ff42f8c6",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-85d8938f0233",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-3fe943dfe829",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        },
+        {
+          "job_id": "klt-sim-9e16908acc6e",
+          "last_state": "pending",
+          "interrupted_observations": 0
+        }
+      ],
+      "expected_report": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-15/sim/oscillator/_klt/sweep-3corners/out/tt/report.json"
+    },
+    {
+      "index": 1,
+      "request": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-15/sim/oscillator/_klt/sweep-3corners/ll/ll.request.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch job klt-sim-8449a06e2457 of abandoned member 0 is still pending past its 600s grace window; not submitting the remaining members while it holds fleet capacity -- check it with klt sim --job-status klt-sim-8449a06e2457; cancel it with klt sim --cancel klt-sim-8449a06e2457, then submit the request again -- a set's --capacity-retries does this itself only when the fleet's provisioner supports queued-only withdrawal (cancel-queued, klayout-tools#10053)",
+        "code": "not_launched"
+      },
+      "shards": []
+    },
+    {
+      "index": 2,
+      "request": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-15/sim/oscillator/_klt/sweep-3corners/hh/hh.request.json",
+      "status": "error",
+      "exit_code": 4,
+      "job_id": null,
+      "job_ids": [],
+      "report": null,
+      "error": {
+        "message": "batch job klt-sim-8449a06e2457 of abandoned member 0 is still pending past its 600s grace window; not submitting the remaining members while it holds fleet capacity -- check it with klt sim --job-status klt-sim-8449a06e2457; cancel it with klt sim --cancel klt-sim-8449a06e2457, then submit the request again -- a set's --capacity-retries does this itself only when the fleet's provisioner supports queued-only withdrawal (cancel-queued, klayout-tools#10053)",
+        "code": "not_launched"
+      },
+      "shards": []
+    }
+  ]
+}
