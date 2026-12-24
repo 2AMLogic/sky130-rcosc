@@ -42,5 +42,27 @@
       "body_sha256": "7b4a827dad7462549e8dbb9b8f1ee93e61747d1a87ba93c9245a86388050db1a"
     },
     "netlist_sha256": "868ffd03b13913ab2b6029260c1195b64a5151a90096983fc8664f3fd16aefeb"
-  }
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev1089+g2f405e20e83a",
+    "klt_git_commit": "2f405e20e83ad427075651a0e68dfeb73d928c55",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-11T08:36:34Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "report_redacted": true
 }

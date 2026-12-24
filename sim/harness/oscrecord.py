@@ -19,9 +19,9 @@ import datetime as dt
 import hashlib
 import json
 import re
-import shutil
 from pathlib import Path
 
+from .cornerprobe import executed_model_digests, retain_report
 from .corners import PvtPoint
 from .trim import TrimSweep, NonMonotoneTrim, calibrate, check_monotonicity
 
@@ -54,6 +54,42 @@ def reading(unit: dict, name: str) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return float(value)
+
+
+_LABEL_RE = re.compile(r"^([^/]+)/.*vvdd=([\d.]+)V.*/(-?[\d.]+)C$")
+
+
+def provenance_of(report: dict, point: PvtPoint, backend: str | None) -> dict:
+    """What a record says about the run, read from the report itself.
+
+    The corner label and the backend are never taken on the caller's word:
+    every unit's ``corner_id`` must name ``point``'s process, supply and
+    temperature, and ``backend``, when given, must be the one the report
+    resolved. Raises ``ValueError`` rather than mislabel a record.
+    """
+    env = report.get("environment") or {}
+    resolved = (env.get("backend") or {}).get("resolved")
+    if not resolved:
+        raise ValueError("the report does not name the backend it ran on")
+    if backend is not None and backend != resolved:
+        raise ValueError(f"--backend {backend!r}, but the report ran on {resolved!r}")
+    for unit in report.get("corners", []):
+        label = _LABEL_RE.match(str(unit.get("corner_id")))
+        if not (label and label[1] == point.corner.name
+                and float(label[2]) == point.vdd and float(label[3]) == point.temp_c):
+            raise ValueError(
+                f"unit {unit.get('corner_id')!r} is not at the selected corner {point.corner_id}; "
+                "give the --corners the report holds"
+            )
+    provenance = report.get("provenance") or {}
+    return {
+        "backend": resolved,
+        "environment": {k: env.get(k) for k in ("engine", "engine_version", "netlist_sha256", "remote")},
+        "provenance": {
+            **{k: provenance.get(k) for k in ("klt_version", "klt_git_commit", "pdk")},
+            "executed_model_digests": executed_model_digests(report),
+        },
+    }
 
 
 def sweep_from_report(report: dict, corner: PvtPoint | None = None) -> dict[int, float]:
@@ -153,15 +189,16 @@ def _stem(report_path: Path) -> str:
 
 
 def _store(report_path: Path, experiment_dir: Path, rec: dict) -> Path:
-    """Keep the report under ``runs/`` and ``rec`` under ``records/``; returns
-    the records directory."""
+    """Keep the report under ``runs/``, its home directory redacted
+    (:func:`harness.cornerprobe.retain_report`), and ``rec`` under
+    ``records/``; returns the records directory."""
     stem = rec["record_id"]
     records = experiment_dir / "records"
     runs = experiment_dir / "runs"
     records.mkdir(parents=True, exist_ok=True)
     runs.mkdir(parents=True, exist_ok=True)
     (runs / stem).mkdir()
-    shutil.copy2(report_path, (runs / stem) / "klt-report.json")
+    rec["report_redacted"] = retain_report(Path(report_path), (runs / stem) / "klt-report.json")
     (records / f"{stem}.json").write_text(json.dumps(rec, indent=2) + "\n")
     return records
 
@@ -231,10 +268,12 @@ def timing_of(unit: dict, vdd: float) -> dict:
 
 
 def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
-                  backend: str, claim: str, extra: dict | None = None) -> tuple[Path, dict]:
+                  backend: str | None = None, claim: str, extra: dict | None = None) -> tuple[Path, dict]:
     """Write the append-only record of a timing-bench report. A unit that did
     not pass or lacks a reading makes the record ``fail``."""
     report = json.loads(Path(report_path).read_text())
+    source = provenance_of(report, point, backend)
+    backend = source["backend"]
     units = [timing_of(u, point.vdd) for u in report.get("corners", [])]
     ok = all(u["status"] == "pass" and all(v is True for v in u["comparisons"].values())
              for u in units)
@@ -246,11 +285,9 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
         "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
         "claim": claim,
         "status": status,
-        "backend": backend,
+        **source,
         "corner": point.corner_id,
         "units": units,
-        "environment": {k: (report.get("environment") or {}).get(k)
-                        for k in ("engine", "engine_version", "netlist_sha256", "remote")},
         **({"extra": extra} if extra else {}),
     }
     records = _store(report_path, experiment_dir, rec)
@@ -269,13 +306,15 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
 
 
 def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoint,
-           backend: str, claim: str, extra: dict | None = None) -> tuple[Path, dict]:
+           backend: str | None = None, claim: str, extra: dict | None = None) -> tuple[Path, dict]:
     """Write the append-only record for ``report_path`` under ``experiment_dir``.
 
     Returns ``(record stem, record)``; the record's JSON and Markdown land in
     ``records/`` and the report itself in ``runs/`` under the same stem.
     """
     report = json.loads(Path(report_path).read_text())
+    source = provenance_of(report, point, backend)
+    backend = source["backend"]
     units = report.get("corners", [])
     codes = sweep_from_report(report)
     problems = [f"unit {u.get('corner_id')!r} is {u.get('status')!r}" for u in units if u.get("status") != "pass"]
@@ -290,7 +329,9 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
     )
     verdict["voh_min_v"] = voh
     verdict["vol_max_v"] = vol
-    ok = bool(codes) and not problems and all(v for v in verdict["comparisons"].values() if v is not None)
+    # fails closed: a comparison that could not be graded is not a pass
+    verdict["ungraded"] = [k for k, v in verdict["comparisons"].items() if v is None]
+    ok = bool(codes) and not problems and all(v is True for v in verdict["comparisons"].values())
     status = "error" if not codes else ("pass" if ok else "fail")
     stem = _stem(report_path)
     rec = {
@@ -299,12 +340,11 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
         "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
         "claim": claim,
         "status": status,
-        "backend": backend,
+        **source,
         "corner": point.corner_id,
         "report_problems": problems,
         "codes": {str(k): codes[k] for k in sorted(codes)},
         "judge": verdict,
-        "environment": {k: (report.get("environment") or {}).get(k) for k in ("engine", "engine_version", "netlist_sha256", "remote")},
         **({"extra": extra} if extra else {}),
     }
     records = _store(report_path, experiment_dir, rec)

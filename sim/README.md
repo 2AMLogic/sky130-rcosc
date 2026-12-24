@@ -32,6 +32,9 @@ current at the codes given. Run from `sim/`; the staging command prints the
 `klt sim` command to run, then `osc-record` writes the record from the report.
 A request holds one corner: `tt` for the nominal sweep, `ll` and `hh` (`tt`
 MOS, fast and slow passives) for the trim-range checks.
+`osc-record` reads the backend and provenance from the report and refuses one
+whose units are not at the `--corners` selected; the retained report has the
+home directory redacted to `$HOME`.
 
 ```sh
 # full 256-code sweep, once per corner (batch fleet)

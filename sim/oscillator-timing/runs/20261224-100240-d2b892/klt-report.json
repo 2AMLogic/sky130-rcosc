@@ -25,7 +25,7 @@
   "environment": {
     "engine": "ngspice",
     "engine_version": "47",
-    "ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "ngspice_binary": "$HOME/.local/bin/ngspice",
     "engine_build": {
       "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
       "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
@@ -690,10 +690,10 @@
       ],
       "diagnostics": [],
       "artifacts": {
-        "log": "/home/ubuntu/GitHub/sky130-rcosc/.loom/worktrees/pr-27/sim/oscillator-timing/_klt/code125/out/tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/ngspice.log",
+        "log": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/pr-27/sim/oscillator-timing/_klt/code125/out/tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/ngspice.log",
         "raw": null,
         "waveform": null,
-        "deck": "/home/ubuntu/GitHub/sky130-rcosc/.loom/worktrees/pr-27/sim/oscillator-timing/_klt/code125/out/tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/corner.cir"
+        "deck": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/pr-27/sim/oscillator-timing/_klt/code125/out/tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/corner.cir"
       },
       "monte_carlo": null
     }

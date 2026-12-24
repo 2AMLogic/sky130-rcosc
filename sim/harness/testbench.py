@@ -899,13 +899,15 @@ def embed_dut(fragment: bytes, dut: bytes, path: str, sha256: str, manifest_path
         line for line in dut.decode("utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("**") and line.strip() != ".end"
     ]
-    text = fragment.decode("utf-8")
-    if text.count(DUT_MARKER) != 1:
+    lines = fragment.decode("utf-8").split("\n")
+    markers = [i for i, line in enumerate(lines) if line.strip() == DUT_MARKER]
+    if len(markers) != 1:
         raise ValueError(
             f"{manifest_path}: the fragment must carry the line '{DUT_MARKER}' exactly once "
-            f"(found {text.count(DUT_MARKER)}); it is where the design netlist is embedded"
+            f"(found {len(markers)}); it is where the design netlist is embedded"
         )
-    out = text.replace(DUT_MARKER, "\n".join(body)).encode("utf-8")
+    lines[markers[0]] = "\n".join(body)
+    out = "\n".join(lines).encode("utf-8")
     body_sha = hashlib.sha256("\n".join(body).encode("utf-8")).hexdigest()
     return out, body_sha
 

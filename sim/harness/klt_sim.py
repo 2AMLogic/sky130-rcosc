@@ -215,6 +215,11 @@ def build_request(
         kind, _, args = tb.analyses[0].strip().partition(" ")
         steps = None
         analysis = {"kind": kind, "args": args.strip()}
+        # the same one-plot rule as the step path, for the plain expressions
+        plain = analysis_steps(tb.analyses, tb.measure)[0].measurements
+        names = [form.get("name") for form in tb.measure_forms] + [name for name, _ in plain]
+        if len(set(names)) != len(names):
+            raise ValueError(f"{tb.name}: 'measure_forms' and 'measure' names must be unique")
     else:
         steps = analysis_steps(tb.analyses, tb.measure)
         analysis = None
@@ -260,11 +265,8 @@ def build_request(
         request["analysis"] = analysis
         request["measurements"] = [
             {key: (qualifier.sub("", value) if key == "expr" else value) for key, value in form.items()}
-            for form in (
-                *tb.measure_forms,
-                *({"name": name, "expr": expr} for name, expr in tb.measure.items()),
-            )
-        ]
+            for form in tb.measure_forms
+        ] + [{"name": name, "expr": expr} for name, expr in plain]
     else:
         request["analysis_steps"] = [
             {

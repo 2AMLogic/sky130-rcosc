@@ -685,6 +685,9 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
     from .corners import PvtPoint
     from . import oscrecord
 
+    if len(corners) != 1:
+        print("error: a report holds one process corner; name it with --corners", file=sys.stderr)
+        return 2
     try:
         common = dict(
             point=PvtPoint(corners[0], tb.temperatures_c[0], tb.nominal_supply_v),
@@ -792,7 +795,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="the corner selection the report holds (default: the manifest's)")
     p_osc.add_argument("--subset", action="store_true",
                        help="the report holds a subset of the codes (spot check), not a full sweep")
-    p_osc.add_argument("--backend", default="batch")
+    p_osc.add_argument("--backend", default=None,
+                       help="check that the report ran on this backend (default: read it from the report)")
     p_osc.add_argument("--timing", action="store_true",
                        help="the report is of the timing bench (startup, duty, currents)")
     p_probe = sub.add_parser("probe-check",

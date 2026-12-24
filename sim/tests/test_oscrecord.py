@@ -17,6 +17,11 @@ def corner_id(code: int) -> str:
     return f"tt/{bits}_vvdd=1.800V/25C"
 
 
+def report(*units, backend="local"):
+    return {"corners": list(units), "environment": {"backend": {"resolved": backend}},
+            "provenance": {"klt_version": "1", "pdk": {"version": "r"}}}
+
+
 def unit(code, **values):
     return {"corner_id": corner_id(code), "status": "pass",
             "measurements": [{"name": k, "value": v} for k, v in values.items()]}
@@ -53,15 +58,51 @@ class OscRecordTest(unittest.TestCase):
         self.assertEqual(oscrecord.worst_levels(units), (1.0, 0.5))
 
     def test_qualified_names_are_not_reported_missing(self):
-        report = {"corners": [unit(3, **{"tran.f_clk": 16e6, "tran.voh": 1.8, "tran.vol": 0.0})]}
+        qualified = report(unit(3, **{"tran.f_clk": 16e6, "tran.voh": 1.8, "tran.vol": 0.0}))
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "report.json"
-            path.write_text(json.dumps(report))
+            path.write_text(json.dumps(qualified))
             _, rec = oscrecord.record(path, Path(tmp), full=False, point=POINT,
-                                      backend="local", claim="c")
+                                      claim="c")
+            self.assertEqual(rec["status"], "fail")
+            self.assertIn("R3_direction", rec["judge"]["ungraded"])
             self.assertEqual(rec["report_problems"], [])
             markdown = next((Path(tmp) / "records").glob("*.md")).read_text()
             self.assertIn("largest adjacent step: n/a", markdown)
+
+    def write(self, tmp, body, **kwargs):
+        path = Path(tmp) / "report.json"
+        path.write_text(json.dumps(body))
+        kwargs = {"full": False, "point": POINT, "claim": "c", **kwargs}
+        return oscrecord.record(path, Path(tmp), **kwargs)
+
+    def test_retained_report_is_redacted(self):
+        body = report(unit(3, f_clk=16e6, voh=1.8, vol=0.0))
+        body["environment"]["ngspice_binary"] = f"{Path.home()}/bin/ngspice"
+        with tempfile.TemporaryDirectory() as tmp:
+            _, rec = self.write(tmp, body)
+            kept = (Path(tmp) / "runs" / rec["record_id"] / "klt-report.json").read_text()
+        self.assertTrue(rec["report_redacted"])
+        self.assertIn("$HOME/bin/ngspice", kept)
+        self.assertNotIn(str(Path.home()), kept)
+
+    def test_provenance_comes_from_the_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, rec = self.write(tmp, report(unit(3, f_clk=16e6), backend="batch"))
+        self.assertEqual(rec["backend"], "batch")
+        self.assertEqual(rec["provenance"]["pdk"], {"version": "r"})
+
+    def test_mislabelled_run_is_refused(self):
+        body = report(unit(3, f_clk=16e6))
+        wrong = [{"backend": "batch"},
+                 {"point": PvtPoint(Corner("hh", ("hh",)), 25, 1.8)},
+                 {"point": PvtPoint(Corner("tt", ("tt",)), 85, 1.8)},
+                 {"point": PvtPoint(Corner("tt", ("tt",)), 25, 1.62)}]
+        for kwargs in wrong:
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError):
+                    self.write(tmp, body, **kwargs)
+                self.assertFalse((Path(tmp) / "records").exists())
 
     def test_timing_readings(self):
         u = unit(5, i_active=-80e-6, i_standby_1=-7e-9, i_standby_2=-9e-9,
@@ -85,6 +126,11 @@ class DutTest(unittest.TestCase):
                                         hashlib.sha256(self.DUT).hexdigest(), Path("tb.json"))
         self.assertEqual(out, b"R1 a b 1k\n")
         self.assertEqual(body, hashlib.sha256(b"R1 a b 1k").hexdigest())
+
+    def test_marker_must_be_the_whole_line(self):
+        with self.assertRaisesRegex(ValueError, "exactly once"):
+            testbench.embed_dut(b"* @dut@ (code sweep)\n", self.DUT, "d.spice",
+                                hashlib.sha256(self.DUT).hexdigest(), Path("tb.json"))
 
     def test_sha_mismatch_raises(self):
         with self.assertRaisesRegex(ValueError, "sha256 mismatch"):
