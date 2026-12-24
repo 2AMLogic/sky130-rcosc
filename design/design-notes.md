@@ -66,6 +66,14 @@ step sizes and monotonicity are open. Design-exploration probes, with no
 record behind them, suggested a span that covers 12.0 to 20.64 MHz, an LSB
 near 30 kHz and a coarse step near 75 kHz. Treat these as estimates.
 
+The three full sweeps (`tt`, `ll`, `hh`) were submitted to the batch fleet
+as one sharded `klt sim --batch-set` (the command is in `sim/README.md`);
+the fleet refused every launch for its shared vCPU budget and no unit ran
+(record `20261224-154047-08f776`, `sim/oscillator/records/`). The set did
+not upload `ll` and `hh` behind the refused `tt` member, and the five
+pending `tt` jobs were cancelled so they hold no fleet capacity. Resubmit
+the same staging command once `klt sim --list-jobs` shows vCPU headroom.
+
 ## Headroom at the passive extremes (estimate, unverified)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and

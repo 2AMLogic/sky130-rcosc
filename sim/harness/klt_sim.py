@@ -164,6 +164,8 @@ def build_request(
     pdk_revision: str | None = None,
     keep_artifacts: bool = False,
     timeout_s: float | None = None,
+    hosts: int | None = None,
+    capacity_retries: int | None = None,
 ) -> dict:
     """The ``klt sim`` request for ``corners`` of testbench ``tb`` on ``pdk``.
 
@@ -180,6 +182,10 @@ def build_request(
     ``timeout_s`` is each unit's engine budget;
     ``klt sim`` sizes a job's serial bound as ``timeout_s`` times the unit
     count, so a large grid needs a small per-unit budget (or sharding).
+    ``hosts`` shards the units across that many fleet jobs (``remote.hosts``),
+    so each job's bound is ``timeout_s`` times its own unit count; a shard
+    refused for capacity is re-launched in up to ``capacity_retries`` further
+    passes (``batch.capacity_retries``; ``klt sim``'s sharded default is 3).
     Manifest ``params``, and a fragment that reads the harness-owned PVT
     parameters, have no request equivalent and are refused rather than
     dropped.
@@ -191,6 +197,9 @@ def build_request(
         or timeout_s <= 0
     ):
         raise ValueError(f"timeout_s must be a positive number of seconds, got {timeout_s!r}")
+    for name, value, least in (("hosts", hosts, 1), ("capacity_retries", capacity_retries, 0)):
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < least):
+            raise ValueError(f"{name} must be an integer >= {least} or None, got {value!r}")
     if tb.params:
         raise ValueError(
             f"{tb.name}: manifest 'params' have no klt sim equivalent; put them in the "
@@ -278,6 +287,10 @@ def build_request(
         ]
     if supply_v:
         request["corners"]["supply_v"] = {name: list(values) for name, values in supply_v.items()}
+    if hosts is not None:
+        request["remote"] = {"hosts": hosts}
+    if capacity_retries is not None:
+        request["batch"] = {"capacity_retries": capacity_retries}
     return request
 
 
@@ -311,6 +324,34 @@ def command(request_path: Path, outdir: Path, report: Path, *, backend: str = "b
     return argv + ["-o", str(outdir), "--report-out", str(report)]
 
 
+def set_command(request_paths: Sequence[Path], outdir: Path, report: Path, *,
+                max_in_flight: int = 1) -> list[str]:
+    """The ``klt sim --batch-set`` argv that runs several staged requests in
+    one invocation: at most ``max_in_flight`` members run at once (the rest
+    queue), each with the same capacity wait as a single submission. The
+    aggregate envelope lands at ``report``; a member's own report is
+    ``<outdir>/<request stem>/report.json`` (``klt sim`` names the member
+    directory after the request file's stem)."""
+    if isinstance(max_in_flight, bool) or not isinstance(max_in_flight, int) or max_in_flight < 1:
+        raise ValueError(f"max_in_flight must be a positive integer, got {max_in_flight!r}")
+    return [
+        "klt", "sim", "--batch-set", *map(str, request_paths),
+        "--max-in-flight", str(max_in_flight),
+        "--format", "json", "--portable-paths",
+        "--wait-for-capacity", str(CAPACITY_WAIT_S),
+        "-o", str(outdir), "--report-out", str(report),
+    ]
+
+
+def member_report(outdir: Path, request_path: Path) -> Path:
+    """Where ``klt sim --batch-set`` puts the report of member
+    ``request_path`` under ``outdir``: the request's stem (a trailing
+    ``.request.json`` stripped), as ``klt sim`` names the member directory."""
+    name = request_path.name
+    stem = name[: -len(".request.json")] if name.endswith(".request.json") else request_path.stem
+    return Path(outdir) / stem / "report.json"
+
+
 def write_request(request: Mapping, path: Path) -> Path:
     """Write ``request`` to ``path`` exclusively (never overwriting)."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -328,6 +369,8 @@ def prepare(
     *,
     pdk_revision: str | None = None,
     backend: str = "batch",
+    request_name: str | None = None,
+    announce: bool = True,
     **request_options,
 ) -> tuple[Path, Path, Path]:
     """Stage a ``klt sim`` run of ``corners`` of ``tb`` in a new ``out_dir``.
@@ -335,9 +378,14 @@ def prepare(
     Freezes the manifest and fragment into ``out_dir/frozen``, writes every
     composed library the selection reads into ``out_dir`` -- the request
     names those files by absolute path, so the directory must stay in place
-    until ``klt sim`` has staged them -- and writes the request beside them.
+    until ``klt sim`` has staged them -- and writes the request beside them,
+    as ``<request_name>.request.json`` (default: the experiment's name; a
+    set of requests staged side by side is given distinct names so each
+    member's report directory under ``-o`` is its own).
     Returns ``(request path, report path, artifacts directory)``, the latter
-    two being where :func:`command` puts them.
+    two being where :func:`command` puts them. Unless ``announce`` is
+    false, prints that single-request command (a set submission prints its
+    own ``--batch-set`` command instead).
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=False)
@@ -354,11 +402,12 @@ def prepare(
         keep_artifacts=True,
         **request_options,
     )
-    request_path = write_request(request, out_dir / f"{tb.experiment}.request.json")
+    request_path = write_request(request, out_dir / f"{request_name or tb.experiment}.request.json")
     report_path = out_dir / "report.json"
     artifacts = out_dir / "out"
-    print("run:")
-    print("  " + " ".join(command(request_path, artifacts, report_path, backend=backend)))
+    if announce:
+        print("run:")
+        print("  " + " ".join(command(request_path, artifacts, report_path, backend=backend)))
     return request_path, report_path, artifacts
 
 

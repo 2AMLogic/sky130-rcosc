@@ -12,9 +12,9 @@ from harness.corners import Corner, PvtPoint
 POINT = PvtPoint(Corner("tt", ("tt",)), 25, 1.8)
 
 
-def corner_id(code: int) -> str:
+def corner_id(code: int, process: str = "tt") -> str:
     bits = "_".join(f"vt{i}={1.8 if code >> i & 1 else 0:.3f}" for i in range(8))
-    return f"tt/{bits}_vvdd=1.800V/25C"
+    return f"{process}/{bits}_vvdd=1.800V/25C"
 
 
 def report(*units, backend="local"):
@@ -22,8 +22,8 @@ def report(*units, backend="local"):
             "provenance": {"klt_version": "1", "pdk": {"version": "r"}}}
 
 
-def unit(code, **values):
-    return {"corner_id": corner_id(code), "status": "pass",
+def unit(code, process="tt", **values):
+    return {"corner_id": corner_id(code, process), "status": "pass",
             "measurements": [{"name": k, "value": v} for k, v in values.items()]}
 
 
@@ -92,6 +92,84 @@ class OscRecordTest(unittest.TestCase):
         self.assertEqual(rec["backend"], "batch")
         self.assertEqual(rec["provenance"]["pdk"], {"version": "r"})
 
+    def test_judge_stamp_is_kept_when_given(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, rec = self.write(tmp, report(unit(3, f_clk=16e6)), judged_by={"harness_version": "1"})
+            self.assertEqual(rec["judged_by"], {"harness_version": "1"})
+        with tempfile.TemporaryDirectory() as tmp:
+            _, plain = self.write(tmp, report(unit(3, f_clk=16e6)))
+        self.assertNotIn("judged_by", plain)
+
+    def refused(self):
+        """A sharded batch report every unit of which the fleet refused to launch."""
+        body = report(*[unit(c) for c in range(4)], backend="batch")
+        for u in body["corners"]:
+            u["status"] = "error"
+            u["diagnostics"] = [{"severity": "error", "code": "lost_shard", "message": "shared vCPU budget exceeded"}]
+        body["environment"]["remote"] = {
+            "unlaunched_shards": 2, "unrun_units": 4, "resumable": True, "shard_map": "out/batch-shards.json",
+            "job_ceiling": {"unit_count": 4, "job_unit_count": 2, "job_bound_s": 240.0, "exceeds_ceiling": False},
+            "run": {"observed_launched_jobs": 0},
+        }
+        return body
+
+    def test_problems_are_grouped_by_reason_with_a_count(self):
+        body = self.refused()
+        body["corners"][0]["status"] = "fail"
+        body["corners"][0]["diagnostics"] = []
+        problems = oscrecord.unit_problems(body["corners"])
+        self.assertEqual(problems[0], "3 unit(s) are 'error' (lost_shard): shared vCPU budget exceeded")
+        self.assertEqual(problems[1], "1 unit(s) are 'fail'")
+        self.assertTrue(problems[2].startswith("4 unit(s) carry no f_clk reading (first "))
+
+    def test_fleet_refusal_is_recorded_as_an_error_with_its_cause(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.json"
+            path.write_text(json.dumps(self.refused()))
+            _, rec = oscrecord.record(path, Path(tmp), full=True, point=POINT, claim="c")
+            markdown = next((Path(tmp) / "records").glob("*.md")).read_text()
+        self.assertEqual(rec["status"], "error")
+        self.assertEqual(rec["codes"], {})
+        self.assertEqual(rec["fleet"]["unrun_units"], 4)
+        self.assertTrue(rec["fleet"]["resumable"])
+        self.assertEqual(rec["fleet"]["job_ceiling"]["job_bound_s"], 240.0)
+        self.assertIn("4 unit(s) are 'error' (lost_shard): shared vCPU budget exceeded", markdown)
+        self.assertIn("4 of 4 unit(s) never ran: 2 shard(s) left submitted", markdown)
+
+    def test_a_local_report_carries_no_fleet_block(self):
+        self.assertIsNone(oscrecord.fleet_state(report(unit(3, f_clk=16e6))))
+
+    def test_set_envelope_is_kept_and_summarised(self):
+        envelope = {
+            "schema_version": 1, "status": "error", "request_count": 3, "max_in_flight": 1,
+            "submitted": 1, "refused": 3, "refused_codes": ["not_launched"],
+            "requests": [
+                {"index": 0, "request": f"{Path.home()}/s/tt/tt.request.json", "status": "error",
+                 "exit_code": 4, "job_ids": ["klt-sim-a", "klt-sim-b"],
+                 "error": {"code": "not_launched", "message": "still pending"}},
+                {"index": 1, "request": f"{Path.home()}/s/ll/ll.request.json", "status": "error",
+                 "exit_code": 4, "job_ids": [], "error": {"code": "not_launched"}},
+            ],
+        }
+        summary = oscrecord.set_summary(envelope)
+        self.assertEqual(summary["refused_codes"], ["not_launched"])
+        self.assertEqual(summary["members"][0], {
+            "index": 0, "request": "tt.request.json", "status": "error", "exit_code": 4,
+            "error_code": "not_launched", "job_ids": ["klt-sim-a", "klt-sim-b"]})
+        self.assertEqual(summary["members"][1]["job_ids"], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "set-report.json").write_text(json.dumps(envelope))
+            path = Path(tmp) / "report.json"
+            path.write_text(json.dumps(self.refused()))
+            _, rec = oscrecord.record(path, Path(tmp), full=True, point=POINT, claim="c",
+                                      set_report=Path(tmp) / "set-report.json")
+            kept = (Path(tmp) / "runs" / rec["record_id"] / "set-report.json").read_text()
+            markdown = (Path(tmp) / "records" / f"{rec['record_id']}.md").read_text()
+        self.assertEqual(rec["fleet"]["set"]["members"][1]["request"], "ll.request.json")
+        self.assertIn("$HOME/s/tt/tt.request.json", kept)
+        self.assertNotIn(str(Path.home()), kept)
+        self.assertIn("member 1 `ll.request.json` error (not_launched)", markdown)
+
     def test_mislabelled_run_is_refused(self):
         body = report(unit(3, f_clk=16e6))
         wrong = [{"backend": "batch"},
@@ -116,6 +194,105 @@ class OscRecordTest(unittest.TestCase):
         self.assertFalse(result["comparisons"]["R8_duty_48_to_52pct"])
         self.assertAlmostEqual(result["i_standby_max_a"], 9e-9)
         self.assertIsNone(oscrecord.timing_of(unit(5), 1.8)["comparisons"]["R9_active_le_120uA"])
+
+
+EXTREME = PvtPoint(Corner("ll", ("ll",)), 25, 1.8)
+
+
+def shifted(codes, scale):
+    """A sweep whose frequency at every code is ``scale`` times the nominal one."""
+    return {c: scale * (23.0e6 - c * 0.05e6) for c in codes}
+
+
+class SpotCheckTest(unittest.TestCase):
+    """R4's interior-code condition graded from the codes a spot check holds."""
+
+    def spot(self, codes, scale=1.0, direction=-1):
+        table = shifted(codes, scale)
+        ordered = sorted(table)
+        return oscrecord.spot_check(ordered, [table[k] for k in ordered], declared_direction=direction)
+
+    def test_adjacent_bracket_resolves_the_code(self):
+        result = self.spot([100, 139, 140, 141, 200])
+        self.assertEqual(result["code_opt"], 140)
+        self.assertTrue(result["interior"])
+
+    def test_bracket_with_a_gap_is_interior_when_it_holds_no_end_code(self):
+        result = self.spot([100, 200])
+        self.assertEqual(result["code_opt_range"], [100, 200])
+        self.assertTrue(result["interior"])
+        self.assertNotIn("code_opt", result)
+
+    def test_bracket_with_a_gap_over_an_end_code_is_ungraded(self):
+        self.assertIsNone(self.spot([0, 200])["interior"])
+        self.assertIsNone(self.spot([100, 255])["interior"])
+
+    def test_fast_extreme_target_beyond_the_end_code_is_a_clip(self):
+        # every code 60 % too fast: even code 255 (16.4 MHz) cannot slow down to 16 MHz
+        result = self.spot([0, 64, 128, 192, 255], scale=1.6)
+        self.assertFalse(result["interior"])
+        self.assertEqual(result["clip_end"], "high")
+
+    def test_slow_extreme_target_below_the_end_code_is_a_clip(self):
+        # every code 40 % too slow: even code 0 (13.8 MHz) cannot reach 16 MHz
+        result = self.spot([0, 64, 128], scale=0.6)
+        self.assertFalse(result["interior"])
+        self.assertEqual(result["clip_end"], "low")
+
+    def test_beyond_the_range_without_an_end_code_is_ungraded(self):
+        self.assertIsNone(self.spot([64, 128, 192], scale=1.6)["interior"])
+        self.assertIsNone(self.spot([64, 128, 192], scale=0.6)["interior"])
+
+    def test_non_monotone_or_single_code_is_ungraded(self):
+        table = {10: 20e6, 20: 19e6, 30: 19.5e6}
+        self.assertIsNone(oscrecord.spot_check([10, 20, 30], [20e6, 19e6, 19.5e6])["interior"])
+        self.assertIsNone(self.spot([140])["interior"])
+
+    def test_an_exact_hit_is_that_code(self):
+        table = {100: 16.5e6, 140: 16.0e6, 200: 15.5e6}
+        result = oscrecord.spot_check([100, 140, 200], [16.5e6, 16.0e6, 15.5e6])
+        self.assertEqual((result["code_opt"], result["interior"]), (140, True))
+
+    def test_subset_record_grades_the_interior_code(self):
+        # five codes around where a 32 % fast sweep crosses 16 MHz, two of them adjacent pairs
+        body = report(*[unit(c, "ll", f_clk=f, voh=1.8, vol=0.0)
+                        for c, f in shifted([215, 217, 218, 219, 221], 1.32).items()])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.json"
+            path.write_text(json.dumps(body))
+            _, rec = oscrecord.record(path, Path(tmp), full=False, point=EXTREME, claim="c")
+            markdown = next((Path(tmp) / "records").glob("*.md")).read_text()
+        self.assertEqual(rec["status"], "pass")
+        self.assertEqual(rec["judge"]["code_opt"], 218)
+        self.assertTrue(rec["judge"]["comparisons"]["R4_interior_code"])
+        self.assertTrue(rec["judge"]["comparisons"]["R5_within_0.5pct"])
+        self.assertEqual(rec["judge"]["ungraded"], [])
+        self.assertIn("subset spot check", markdown)
+
+    def test_passive_extreme_full_sweep_is_not_asked_for_the_reference_span(self):
+        # every code 32 % too fast (the spec's fast passive extreme): the sweep no longer
+        # reaches 12 MHz, which only the reference corner must, and code_opt moves up
+        result = oscrecord.judge(shifted(range(256), 1.32), EXTREME, full=True, reference=False)
+        self.assertNotIn("R4_span_reaches_12.0_to_20.64_MHz", result["comparisons"])
+        self.assertNotIn("R2_15.92_to_16.08_MHz", result["comparisons"])
+        self.assertTrue(result["comparisons"]["R4_interior_code"])
+        self.assertEqual(result["code_opt"], 218)
+        self.assertEqual((result["unused_codes_low_end"], result["unused_codes_high_end"]), (218, 37))
+        reference = oscrecord.judge(shifted(range(256), 1.32), POINT, full=True)
+        self.assertFalse(reference["comparisons"]["R4_span_reaches_12.0_to_20.64_MHz"])
+        self.assertTrue(reference["comparisons"]["R4_interior_code"])
+
+    def test_record_passes_reference_flag_from_the_corner(self):
+        body = report(*[unit(c, "hh", f_clk=f, voh=1.8, vol=0.0)
+                        for c, f in shifted(range(256), 0.79).items()])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.json"
+            path.write_text(json.dumps(body))
+            _, rec = oscrecord.record(path, Path(tmp), full=True,
+                                      point=PvtPoint(Corner("hh", ("hh",)), 25, 1.8), claim="c")
+        self.assertFalse(rec["judge"]["reference_sweep"])
+        self.assertTrue(rec["judge"]["comparisons"]["R4_interior_code"])
+        self.assertEqual(rec["status"], "pass")
 
 
 class DutTest(unittest.TestCase):
@@ -152,6 +329,46 @@ class MeasureFormsRequestTest(unittest.TestCase):
             self.assertIn("f_clk", names)
             self.assertIn("voh", names)
             self.assertNotIn("tran1.", json.dumps(request["measurements"]))
+
+    def test_sharding_and_capacity_retries_reach_the_request(self):
+        sim = Path(__file__).resolve().parents[1]
+        tb = testbench.load(sim / "oscillator")
+        pdk = type("P", (), {"model_lib_rel": "lib", "variant": "sky130A",
+                              "design_include_rel": None})()
+        request = klt_sim.build_request(tb, pdk, [Corner("tt", ("tt",))], netlist=Path("n.spice"),
+                                        timeout_s=60, hosts=5, capacity_retries=0)
+        self.assertEqual(request["remote"], {"hosts": 5})
+        self.assertEqual(request["batch"], {"capacity_retries": 0})
+        self.assertEqual(request["options"]["timeout_s"], 60)
+        for bad in ({"hosts": 0}, {"hosts": 2.5}, {"hosts": True}, {"capacity_retries": -1}):
+            with self.assertRaises(ValueError):
+                klt_sim.build_request(tb, pdk, [Corner("tt", ("tt",))], netlist=Path("n.spice"), **bad)
+        plain = klt_sim.build_request(tb, pdk, [Corner("tt", ("tt",))], netlist=Path("n.spice"))
+        self.assertNotIn("remote", plain)
+        self.assertNotIn("batch", plain)
+
+
+class BatchSetCommandTest(unittest.TestCase):
+    REQUESTS = [Path("/s/tt/tt.request.json"), Path("/s/ll/ll.request.json")]
+
+    def test_set_command_waits_for_capacity_on_every_member(self):
+        argv = klt_sim.set_command(self.REQUESTS, Path("/s/out"), Path("/s/set-report.json"), max_in_flight=2)
+        self.assertEqual(argv[:2], ["klt", "sim"])
+        self.assertEqual(argv[argv.index("--batch-set") + 1:argv.index("--max-in-flight")],
+                         [str(p) for p in self.REQUESTS])
+        self.assertEqual(argv[argv.index("--max-in-flight") + 1], "2")
+        self.assertEqual(argv[argv.index("--wait-for-capacity") + 1], "600")
+        self.assertEqual(argv[argv.index("-o") + 1], "/s/out")
+        self.assertEqual(argv[argv.index("--report-out") + 1], "/s/set-report.json")
+        with self.assertRaises(ValueError):
+            klt_sim.set_command(self.REQUESTS, Path("/s/out"), Path("/s/r.json"), max_in_flight=0)
+
+    def test_member_report_follows_the_request_stem(self):
+        self.assertEqual(klt_sim.member_report(Path("/s/out"), self.REQUESTS[0]), Path("/s/out/tt/report.json"))
+        self.assertEqual(klt_sim.member_report(Path("/s/out"), Path("/s/oscillator.request.json")),
+                         Path("/s/out/oscillator/report.json"))
+        self.assertEqual(klt_sim.member_report(Path("/s/out"), Path("/s/other.sim.json")),
+                         Path("/s/out/other.sim/report.json"))
 
 
 if __name__ == "__main__":

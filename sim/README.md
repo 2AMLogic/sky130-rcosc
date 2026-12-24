@@ -30,18 +30,33 @@ not through the harness's local `run_grid`.
 code). `oscillator-timing/` measures startup, duty cycle, active and standby
 current at the codes given. Run from `sim/`; the staging command prints the
 `klt sim` command to run, then `osc-record` writes the record from the report.
-A request holds one corner: `tt` for the nominal sweep, `ll` and `hh` (`tt`
-MOS, fast and slow passives) for the trim-range checks.
-`osc-record` reads the backend and provenance from the report and refuses one
-whose units are not at the `--corners` selected; the retained report has the
-home directory redacted to `$HOME`.
+A request holds one corner: `tt` (the reference sweep, tt MOS with nominal
+passives) and `ll` / `hh` (tt MOS, fast and slow passives: the passive
+extremes of R4's interior-code condition).
 
 ```sh
-# full 256-code sweep, once per corner (batch fleet)
-python3 -m harness.cli klt-request oscillator --corners tt --timeout-s 300 \
+# the three corners in one fleet submission, each a full 256-code sweep in
+# five shards (batch fleet; one member at a time so the first corner's
+# shards have the vCPU budget to themselves)
+python3 -m harness.cli klt-set-request oscillator --corners tt,ll,hh \
+    --timeout-s 60 --hosts 5 --capacity-retries 0 \
+    --supply "$(cat oscillator/testbench/supply_codes.txt)" \
+    --out "$PWD/oscillator/_klt/sweep-3corners"
+# run the printed `klt sim --batch-set ... --wait-for-capacity 600`, then, per member:
+python3 -m harness.cli osc-record oscillator oscillator/_klt/sweep-3corners/out/tt/report.json \
+    --corners tt --set-report oscillator/_klt/sweep-3corners/set-report.json
+python3 -m harness.cli osc-record oscillator oscillator/_klt/sweep-3corners/out/ll/report.json --corners ll
+python3 -m harness.cli osc-record oscillator oscillator/_klt/sweep-3corners/out/hh/report.json --corners hh
+
+# one corner alone (batch fleet)
+python3 -m harness.cli klt-request oscillator --corners tt --timeout-s 60 --hosts 5 \
     --supply "$(cat oscillator/testbench/supply_codes.txt)" --out "$PWD/oscillator/_klt/tt"
-# run the printed `klt sim ... --backend batch --wait-for-capacity 600`, then:
-python3 -m harness.cli osc-record oscillator oscillator/_klt/tt/report.json --corners tt
+
+# a spot check of a few codes at one extreme: pass --subset to osc-record,
+# which then grades R4's interior-code condition from the codes measured
+python3 -m harness.cli klt-request oscillator --corners ll --timeout-s 60 \
+    --supply vvdd=1.8,...,vt7=... --out "$PWD/oscillator/_klt/ll-spot"
+python3 -m harness.cli osc-record oscillator oscillator/_klt/ll-spot/report.json --corners ll --subset
 
 # timing readings at one code (single unit, may run locally); here code 125
 python3 -m harness.cli klt-request oscillator-timing --backend local --timeout-s 900 \
@@ -51,6 +66,35 @@ python3 -m harness.cli klt-request oscillator-timing --backend local --timeout-s
 python3 -m harness.cli osc-record oscillator-timing \
     oscillator-timing/_klt/code125/report.json --timing --backend local
 ```
+
+`--timeout-s 60` is about 2.7x the 22 s a code-sweep unit takes on ngspice
+47; with 256 units in five shards (`--hosts 5`) each job's serial bound is
+3240 s, inside the fleet's 3600 s whole-job ceiling, so `klt sim --dry-run`
+raises no warning. `--capacity-retries 0` keeps a refused sweep to one
+600 s capacity wait per member (klt's sharded default is three more passes,
+up to 40 minutes per corner). A member the fleet never launches ends
+`not_launched` with its shard jobs left `pending` in S3, and the set then
+does not submit the members behind it while those jobs hold fleet capacity:
+cancel them (`klt sim --cancel <job id>`, one per job id in the envelope)
+and submit the request again when `klt sim --list-jobs` shows vCPU headroom.
+Pass `--set-report` to `osc-record` for a member that ran under a set; the
+envelope is kept beside its report and summarised under `fleet.set`.
+
+`osc-record` reads the backend and provenance from the report and refuses one
+whose units are not at the `--corners` selected; the retained report has the
+home directory redacted to `$HOME`. A report whose units never ran (a
+refused launch, a lost shard) is recorded `error` with `report_problems`
+grouped by cause and a `fleet` block holding the run's own account of what
+was left unrun. What a record is asked depends on the corner and the sweep:
+the reference sweep (`tt`, every code) is graded for R3's direction and step,
+R4's span, interior code and R5's residual, and R2's nominal frequency; a
+full sweep at `ll` / `hh` for R3, the interior code and R5 (R4's span and R2
+belong to the reference corner); a `--subset` spot check for R3 between the
+adjacent codes present and the interior-code condition, which it resolves
+when the target falls between adjacent codes (`code_opt`), locates in a gap
+(`code_opt_range`) when it does not, calls a clip when the target lies
+beyond a measured end code, and leaves ungraded (`None`, so the record
+fails) when the subset cannot tell.
 
 ## Hermetic tests (`tests/`)
 

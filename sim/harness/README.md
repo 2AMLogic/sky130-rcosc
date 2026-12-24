@@ -26,8 +26,8 @@ re-derive it.
 | `evidence.py` | `BaseExtensions` — an open, unstructured evidence-record extension slot (`extra` dict + `notes`), so a fresh block has a working evidence path before it has ratified its own schema. |
 | `report.py` | Record-id minting (`<YYYYMMDD>-<HHMMSS>-<short-sha>`) and exclusive reservation of the record's `corners/<record-id>/` evidence bundle (raw per-point logs and composed decks, `INCOMPLETE` until the record is written), grid summaries, per-axis sensitivity, spec-check evaluation, and an append-only Markdown writer. |
 | `strict_json.py` | The `object_pairs_hook` both file loaders (`tb.json`, `toolchain.json`) decode through, refusing an object that declares the same key twice — the stdlib decoder would otherwise silently keep only the last value. Fully generic already — no block-specific content. |
-| `cli.py` | `list` / `run` / `selftest` subcommands wiring the above together, plus `klt-request` (stage the same grid as a `klt sim` request) and `probe-check` (the corner-probe record). |
-| `klt_sim.py` | `klt sim` wiring: a request built from a testbench's `analyses` / `measure` and a corner selection (`analysis_steps[]`, one `corners.process` bundle per corner naming each section's library), the `klt sim` argv to run it, and a report read back as readings. No block content. |
+| `cli.py` | `list` / `run` / `selftest` subcommands wiring the above together, plus `klt-request` (stage the same grid as a `klt sim` request), `klt-set-request` (one request per corner for one `klt sim --batch-set` submission), `probe-check` (the corner-probe record) and `osc-record` (the oscillator code-sweep and timing records). |
+| `klt_sim.py` | `klt sim` wiring: a request built from a testbench's `analyses` / `measure` and a corner selection (`analysis_steps[]`, one `corners.process` bundle per corner naming each section's library), with the fleet sharding (`remote.hosts`) and capacity-retry budget a large grid needs; the `klt sim` argv to run one request or a `--batch-set` of several, and a report read back as readings. No block content. |
 
 Every module's docstring opens with a `GENERIC CORE` paragraph (what it is
 safe to use unmodified) and, where one exists, an `EXTENSION POINT`
@@ -50,6 +50,7 @@ part of the scaffold:
 | `oscmodel.py` | The synthetic behavioural oscillator the hermetic tests in `sim/tests/` run against. |
 | `joint_corners.py` | The 45 joint `(MOS, R, C)` process corners of spec Section 6.1 as the `"joint"` corner set: the 24 the PDK library names and the 21 composed at run time into a bench-local library, the Section 6.1 include comparison against the MOS template, and the deck A probe comparisons with the NC-21 control. |
 | `cornerprobe.py` | The deck A corner-probe campaign over the joint corners: judges a `klt sim` report (every corner resolved on the pinned PDK, the report having executed this repository's libraries, every composed corner passing the include check and its six comparisons, NC-21 rejected as specified) and writes the append-only record. |
+| `oscrecord.py` | The oscillator records: judges a code-sweep `klt sim` report (the trim calibration protocol of `trim.py` on a full sweep, or R4's interior-code condition from the codes a spot check holds; R4's span and R2 at the reference corner only) or a timing-bench report (startup, duty, currents), against the proposed target numbers, and writes the append-only record with the report's own provenance. A report whose units never ran is recorded `error` with the fleet's own account (`environment.remote`) of what was left unrun, and a `--batch-set` member's envelope beside it. |
 
 See `../README.md` for what each extracts and how to run the tests. `joint_corners.py` registers its corner set when the package is imported (`harness/__init__.py` imports it), so `--corners joint` resolves from every entry point.
 
@@ -158,9 +159,13 @@ On a dispatch worker a grid does not run through `run_grid`; it goes to the
 batch fleet. `klt-request` stages the same grid as a `klt sim` request:
 
 ```
-python3 -m harness.cli klt-request <experiment-slug> [--corners ...] [--timeout-s N]
+python3 -m harness.cli klt-request <experiment-slug> [--corners ...] [--timeout-s N] [--hosts N]
 klt sim ...                             # the command klt-request prints
 python3 -m harness.cli probe-check <experiment-slug> <report.json>
+
+# several corners as one fleet submission: one request each, run in sequence
+python3 -m harness.cli klt-set-request <experiment-slug> --corners tt,ll,hh --out <dir> [...]
+klt sim --batch-set ...                 # the command klt-set-request prints
 ```
 
 - The request is written to a new `sim/<slug>/_klt/<slug>-<UTC>/`
@@ -204,7 +209,15 @@ python3 -m harness.cli probe-check <experiment-slug> <report.json>
   local install, the ngspice floor against the report's engine.
 - `klt sim` sizes a batch job's serial bound as `options.timeout_s` times
   the corner count; a large grid needs a smaller per-corner budget
-  (`--timeout-s`) than klt's 120 s default, or sharding (`--hosts`).
+  (`--timeout-s`) than klt's 120 s default, or sharding (`--hosts`, which
+  sets `remote.hosts`: one fleet job per shard, each bound by its own unit
+  count, merged in unit order). `--capacity-retries` sets
+  `batch.capacity_retries`, the further passes a shard refused for capacity
+  is re-launched in after the first 600 s wait (klt's sharded default is
+  3). `klt-set-request` stages one request per corner, named after the
+  corner, and prints the `--batch-set` command that runs them in sequence
+  (`--max-in-flight`, default 1) with the same capacity wait; each member's
+  report lands at `<out>/<corner>/report.json` (`klt_sim.member_report`).
   Manifest `params` and a supply sweep without `--supply <source>=v1,v2` are
   refused rather than silently dropped.
 

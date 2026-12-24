@@ -33,9 +33,16 @@ this file:
               fleet. Checks the PDK pin against the local install (the
               composed library and the staged models come from it) and
               nothing else: the simulator runs wherever ``klt sim`` sends it.
+    klt-set-request
+              stage one request per selected corner of a testbench, named
+              after the corner, and print the one ``klt sim --batch-set``
+              command that runs them in sequence on the fleet
     probe-check
               judge a corner-probe ``klt sim`` report and write its
               append-only record (see cornerprobe.py); block-specific.
+    osc-record
+              judge an oscillator code-sweep or timing ``klt sim`` report and
+              write its append-only record (see oscrecord.py); block-specific.
 
 Scratch workspaces: every ``run`` / ``selftest`` invocation simulates in its
 own freshly created directory under the scratch parent -- ``--workdir`` when
@@ -636,12 +643,73 @@ def cmd_klt_request(args: argparse.Namespace) -> int:
         request_path, report_path, _ = klt_sim.prepare(
             tb, pdk, corners, out_dir, pdk_revision=pins.get("pdk_version"),
             backend=args.backend, supply_v=supply, timeout_s=args.timeout_s,
+            hosts=args.hosts, capacity_retries=args.capacity_retries,
         )
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     print(f"request: {request_path}")
     print(f"report will be at: {report_path}")
+    return 0
+
+
+def cmd_klt_set_request(args: argparse.Namespace) -> int:
+    """Stage one ``klt sim`` request per selected corner of a testbench, for
+    one ``--batch-set`` submission; run nothing.
+
+    Each corner's request is staged under ``--out/<corner>/`` and named after
+    the corner, so the member directory ``klt sim --batch-set`` writes under
+    its ``-o`` is that corner's name and ``osc-record`` finds the report at
+    ``<out>/out/<corner>/report.json``.
+    """
+    try:
+        tb = load(args.experiment)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if tb.supply_tolerance and not args.supply:
+        print(f"error: {tb.experiment} sweeps supply (supply_tolerance "
+              f"{tb.supply_tolerance}); a klt sim request names the swept source: "
+              "pass --supply <source>=v1,v2[,v3]", file=sys.stderr)
+        return 2
+    try:
+        supply = _supply_axis(args.supply) if args.supply else None
+    except ValueError as exc:
+        print(f"error: --supply {args.supply!r}: {exc}", file=sys.stderr)
+        return 2
+    cli_names = parse_corner_list(args.corners) if args.corners is not None else None
+    try:
+        names = select_corner_names(cli_names, tb.corners)
+        corners = resolve_corners(names)
+    except CornerSelectionError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    pdk = _resolve_pdk()
+    if pdk is None:
+        return 1
+    pins = _pdk_pin_preflight(pdk, args.allow_toolchain_drift)
+    if isinstance(pins, int):
+        return pins
+    out_root = absolute_path(args.out)
+    staged = []
+    try:
+        out_root.mkdir(parents=True, exist_ok=False)
+        for name, corner in zip(names, corners):
+            staged.append(klt_sim.prepare(
+                tb, pdk, [corner], out_root / name, pdk_revision=pins.get("pdk_version"),
+                request_name=name, supply_v=supply, timeout_s=args.timeout_s,
+                hosts=args.hosts, capacity_retries=args.capacity_retries, announce=False,
+            ))
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print("run:")
+    print("  " + " ".join(klt_sim.set_command(
+        [request for request, _, _ in staged], out_root / "out", out_root / "set-report.json",
+        max_in_flight=args.max_in_flight)))
+    for (request, _, _), name in zip(staged, names):
+        print(f"request {name}: {request}")
+        print(f"report will be at: {klt_sim.member_report(out_root / 'out', request)}")
     return 0
 
 
@@ -693,12 +761,16 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
             point=PvtPoint(corners[0], tb.temperatures_c[0], tb.nominal_supply_v),
             backend=args.backend, claim=tb.claim,
             extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256},
+            judged_by={"harness_version": HARNESS_VERSION,
+                       **git_provenance(SIM_DIR.parent)},
         )
         report = absolute_path(args.report)
         if args.timing:
             path, rec = oscrecord.record_timing(report, tb.experiment_dir, **common)
         else:
-            path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset, **common)
+            path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset,
+                                         set_report=absolute_path(args.set_report) if args.set_report else None,
+                                         **common)
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -782,10 +854,41 @@ def build_parser() -> argparse.ArgumentParser:
                        help="engine budget per corner in seconds (default: klt sim's 120). "
                             "klt sim sizes a batch job's serial bound as this times the "
                             "corner count, so a large grid needs a small budget or sharding")
+    p_klt.add_argument("--hosts", type=_int_at_least(1), default=None,
+                       help="shard the units across this many fleet jobs (remote.hosts), so "
+                            "each job's bound is --timeout-s times its own unit count")
+    p_klt.add_argument("--capacity-retries", type=_int_at_least(0), default=None,
+                       help="passes a shard refused for capacity is re-launched in after the "
+                            "first (batch.capacity_retries; klt sim's sharded default is 3)")
     p_klt.add_argument("--allow-toolchain-drift", action="store_true",
                        help="stage despite PDK drift (the pins are not relaxed for a "
                             "malformed file)")
     p_klt.set_defaults(func=cmd_klt_request)
+
+    p_set = sub.add_parser("klt-set-request",
+                           help="stage one request per corner for one klt sim --batch-set "
+                                "submission (runs nothing)")
+    p_set.add_argument("experiment")
+    p_set.add_argument("--corners", default=None,
+                       help="comma-separated corner or corner-set names; one request per "
+                            "corner, in this order (default: the manifest's selection)")
+    p_set.add_argument("--out", required=True,
+                       help="directory to stage in, one subdirectory per corner (it must "
+                            "not exist)")
+    p_set.add_argument("--supply", default="",
+                       help="swept sources as <source>=v1,v2[,v3] when the manifest sweeps "
+                            "supply; several sources sweep together by index")
+    p_set.add_argument("--timeout-s", type=float, default=None,
+                       help="engine budget per corner in seconds (as klt-request)")
+    p_set.add_argument("--hosts", type=_int_at_least(1), default=None,
+                       help="shard each member's units across this many fleet jobs")
+    p_set.add_argument("--capacity-retries", type=_int_at_least(0), default=None,
+                       help="as klt-request")
+    p_set.add_argument("--max-in-flight", type=_int_at_least(1), default=1,
+                       help="how many members run at once (default: 1, so the first corner's "
+                            "shards have the fleet's budget to themselves)")
+    p_set.add_argument("--allow-toolchain-drift", action="store_true")
+    p_set.set_defaults(func=cmd_klt_set_request)
 
     p_osc = sub.add_parser("osc-record",
                            help="judge an oscillator code-sweep klt sim report and write its record")
@@ -799,6 +902,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="check that the report ran on this backend (default: read it from the report)")
     p_osc.add_argument("--timing", action="store_true",
                        help="the report is of the timing bench (startup, duty, currents)")
+    p_osc.add_argument("--set-report", default=None,
+                       help="the klt sim --batch-set envelope the report's request ran under; kept "
+                            "beside the report and summarised under fleet.set")
     p_probe = sub.add_parser("probe-check",
                              help="judge a corner-probe klt sim report and write its record")
     p_probe.add_argument("experiment")
