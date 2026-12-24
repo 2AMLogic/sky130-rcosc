@@ -1552,8 +1552,8 @@ Internet Archive snapshots. Datasheets [R35] and [R36] were read on 2026-12-22.
   73(3), 2025. https://doi.org/10.1109/TCSI.2025.3604129
 - [R25] STMicroelectronics, STM32G031x4/x6/x8 datasheet DS12992 Rev 4, Table 41
   "HSI16 oscillator characteristics". https://www.st.com/resource/en/datasheet/stm32g031g8.pdf
-- [R26] Texas Instruments, TM4C123GH6PM datasheet SPMS251, Table 24-15 "PIOSC
-  Clock Characteristics". https://www.ti.com/lit/ds/symlink/tm4c123gh6pm.pdf
+- [R26] Texas Instruments, TM4C123GH6PM datasheet SPMS376E, Table 24-15 "PIOSC
+  Clock Characteristics", p. 1375. https://www.ti.com/lit/ds/symlink/tm4c123gh6pm.pdf
 - [R27] Texas Instruments, CC2652R datasheet SWRS207J, section 8.14.3.2. https://www.ti.com/lit/ds/symlink/cc2652r.pdf
 - [R28] Texas Instruments, MSPM0G3507 datasheet SLASEX6C, section 7.9.1. https://www.ti.com/lit/ds/symlink/mspm0g3507.pdf
 - [R29] Texas Instruments, MSP430FR2433 datasheet SLASE59F, Table 5-7. https://www.ti.com/lit/ds/symlink/msp430fr2433.pdf
