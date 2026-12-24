@@ -1,0 +1,1585 @@
+{
+  "artifacts_copied": [
+    {
+      "corner": "sf_min_max",
+      "file": "sf_min_max.cir",
+      "kind": "deck"
+    },
+    {
+      "corner": "sf_min_max",
+      "file": "sf_min_max.log",
+      "kind": "log"
+    },
+    {
+      "corner": "sf_ll",
+      "file": "sf_ll.cir",
+      "kind": "deck"
+    },
+    {
+      "corner": "sf_ll",
+      "file": "sf_ll.log",
+      "kind": "log"
+    },
+    {
+      "corner": "sf_hh",
+      "file": "sf_hh.cir",
+      "kind": "deck"
+    },
+    {
+      "corner": "sf_hh",
+      "file": "sf_hh.log",
+      "kind": "log"
+    },
+    {
+      "corner": "sf",
+      "file": "sf.cir",
+      "kind": "deck"
+    },
+    {
+      "corner": "sf",
+      "file": "sf.log",
+      "kind": "log"
+    },
+    {
+      "corner": "lh",
+      "file": "lh.cir",
+      "kind": "deck"
+    },
+    {
+      "corner": "lh",
+      "file": "lh.log",
+      "kind": "log"
+    }
+  ],
+  "claim": "Every composed (mos, r, c) corner of spec Section 6.1 loads the models its logical corner names: its include list differs from the pinned MOS template only by the Section 6.1 resistor, capacitor and legacy rescap substitutions, and each of its six deck A readings agrees with its named reference within 0.1 %. NC-21 (named lh presented as (sf, min, max)) is rejected by the include check and the MOS current pair.",
+  "complete": false,
+  "composed": [
+    {
+      "comparisons": [
+        {
+          "difference_pct": 0.0,
+          "reading": "rx",
+          "reference": "sf_ll",
+          "reference_value": 2751.0635998,
+          "value": 2751.0635998
+        },
+        {
+          "difference_pct": 0.0,
+          "reading": "ru",
+          "reference": "sf_ll",
+          "reference_value": 3023.3193377,
+          "value": 3023.3193377
+        },
+        {
+          "difference_pct": 0.0,
+          "reading": "cx1",
+          "reference": "sf_hh",
+          "reference_value": 2.2409403856e-11,
+          "value": 2.2409403856e-11
+        },
+        {
+          "difference_pct": 0.0,
+          "reading": "cx2",
+          "reference": "sf_hh",
+          "reference_value": 2.2409403856e-11,
+          "value": 2.2409403856e-11
+        },
+        {
+          "difference_pct": 0.0,
+          "reading": "idn",
+          "reference": "sf",
+          "reference_value": 5.2398696733e-05,
+          "value": 5.2398696733e-05
+        },
+        {
+          "difference_pct": 0.0,
+          "reading": "idp",
+          "reference": "sf",
+          "reference_value": 5.2170568105e-06,
+          "value": 5.2170568105e-06
+        }
+      ],
+      "corner": "sf_min_max",
+      "include_problems": [],
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_high.spice",
+        "libs.tech/combined/rescap/res_low__cap_high__lin.spice"
+      ],
+      "logical": [
+        "sf",
+        "min",
+        "max"
+      ],
+      "passed": true,
+      "substitutions": [
+        {
+          "from": "libs.tech/combined/continuous/parameters_res_nom.spice",
+          "index": 1,
+          "kind": "resistor parameters",
+          "to": "libs.tech/combined/continuous/parameters_res_low.spice"
+        },
+        {
+          "from": "libs.tech/combined/continuous/parameters_cap_nom.spice",
+          "index": 2,
+          "kind": "capacitor parameters",
+          "to": "libs.tech/combined/continuous/parameters_cap_high.spice"
+        },
+        {
+          "from": "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+          "index": 11,
+          "kind": "rescap",
+          "to": "libs.tech/combined/rescap/res_low__cap_high.spice"
+        },
+        {
+          "from": "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice",
+          "index": 12,
+          "kind": "rescap",
+          "to": "libs.tech/combined/rescap/res_low__cap_high__lin.spice"
+        }
+      ],
+      "template": "sf",
+      "within_tolerance": true
+    }
+  ],
+  "corners": [
+    {
+      "composed": false,
+      "corner": "ll",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_tt.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/tt.spice",
+        "libs.tech/combined/corners/tt/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_low.spice",
+        "libs.tech/combined/rescap/res_low__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "tt",
+        "min",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "ll",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "tt_min_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_tt.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/tt.spice",
+        "libs.tech/combined/corners/tt/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "tt",
+        "min",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "tt_min_nom",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "lh",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_tt.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/tt.spice",
+        "libs.tech/combined/corners/tt/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_high.spice",
+        "libs.tech/combined/rescap/res_low__cap_high__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "tt",
+        "min",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "lh",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "tt_nom_min",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_tt.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/tt.spice",
+        "libs.tech/combined/corners/tt/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "tt",
+        "nom",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "tt_nom_min",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "tt",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_tt.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/tt.spice",
+        "libs.tech/combined/corners/tt/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "tt",
+        "nom",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "tt",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "tt_nom_max",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_tt.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/tt.spice",
+        "libs.tech/combined/corners/tt/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "tt",
+        "nom",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "tt_nom_max",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "hl",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_tt.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/tt.spice",
+        "libs.tech/combined/corners/tt/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_low.spice",
+        "libs.tech/combined/rescap/res_high__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "tt",
+        "max",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "hl",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "tt_max_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_tt.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/tt.spice",
+        "libs.tech/combined/corners/tt/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "tt",
+        "max",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "tt_max_nom",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "hh",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_tt.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/tt.spice",
+        "libs.tech/combined/corners/tt/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_high.spice",
+        "libs.tech/combined/rescap/res_high__cap_high__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "tt",
+        "max",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "hh",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ss_ll",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ss.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ss.spice",
+        "libs.tech/combined/corners/ss/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_low.spice",
+        "libs.tech/combined/rescap/res_low__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ss",
+        "min",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "ss_ll",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "ss_min_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ss.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ss.spice",
+        "libs.tech/combined/corners/ss/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "ss",
+        "min",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "ss_min_nom",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ss_lh",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ss.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ss.spice",
+        "libs.tech/combined/corners/ss/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_high.spice",
+        "libs.tech/combined/rescap/res_low__cap_high__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ss",
+        "min",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "ss_lh",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "ss_nom_min",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ss.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ss.spice",
+        "libs.tech/combined/corners/ss/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "ss",
+        "nom",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "ss_nom_min",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ss",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ss.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ss.spice",
+        "libs.tech/combined/corners/ss/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ss",
+        "nom",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "ss",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "ss_nom_max",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ss.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ss.spice",
+        "libs.tech/combined/corners/ss/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "ss",
+        "nom",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "ss_nom_max",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ss_hl",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ss.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ss.spice",
+        "libs.tech/combined/corners/ss/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_low.spice",
+        "libs.tech/combined/rescap/res_high__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ss",
+        "max",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "ss_hl",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "ss_max_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ss.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ss.spice",
+        "libs.tech/combined/corners/ss/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "ss",
+        "max",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "ss_max_nom",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ss_hh",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ss.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ss.spice",
+        "libs.tech/combined/corners/ss/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_high.spice",
+        "libs.tech/combined/rescap/res_high__cap_high__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ss",
+        "max",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "ss_hh",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ff_ll",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ff.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ff.spice",
+        "libs.tech/combined/corners/ff/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_low.spice",
+        "libs.tech/combined/rescap/res_low__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ff",
+        "min",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "ff_ll",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "ff_min_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ff.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ff.spice",
+        "libs.tech/combined/corners/ff/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "ff",
+        "min",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "ff_min_nom",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ff_lh",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ff.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ff.spice",
+        "libs.tech/combined/corners/ff/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_high.spice",
+        "libs.tech/combined/rescap/res_low__cap_high__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ff",
+        "min",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "ff_lh",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "ff_nom_min",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ff.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ff.spice",
+        "libs.tech/combined/corners/ff/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "ff",
+        "nom",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "ff_nom_min",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ff",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ff.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ff.spice",
+        "libs.tech/combined/corners/ff/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ff",
+        "nom",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "ff",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "ff_nom_max",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ff.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ff.spice",
+        "libs.tech/combined/corners/ff/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "ff",
+        "nom",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "ff_nom_max",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ff_hl",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ff.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ff.spice",
+        "libs.tech/combined/corners/ff/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_low.spice",
+        "libs.tech/combined/rescap/res_high__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ff",
+        "max",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "ff_hl",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "ff_max_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ff.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ff.spice",
+        "libs.tech/combined/corners/ff/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "ff",
+        "max",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "ff_max_nom",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "ff_hh",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_ff.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/ff.spice",
+        "libs.tech/combined/corners/ff/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_high.spice",
+        "libs.tech/combined/rescap/res_high__cap_high__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "ff",
+        "max",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "ff_hh",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "sf_ll",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_low.spice",
+        "libs.tech/combined/rescap/res_low__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "sf",
+        "min",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "sf_ll",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "sf_min_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "sf",
+        "min",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "sf_min_nom",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "sf_min_max",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_high.spice",
+        "libs.tech/combined/rescap/res_low__cap_high__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "sf",
+        "min",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "sf_min_max",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "sf_nom_min",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "sf",
+        "nom",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "sf_nom_min",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "sf",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "sf",
+        "nom",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "sf",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "sf_nom_max",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "sf",
+        "nom",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "sf_nom_max",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "sf_hl",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_low.spice",
+        "libs.tech/combined/rescap/res_high__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "sf",
+        "max",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "sf_hl",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "sf_max_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "sf",
+        "max",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "sf_max_nom",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "sf_hh",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_sf.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/sf.spice",
+        "libs.tech/combined/corners/sf/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_high.spice",
+        "libs.tech/combined/rescap/res_high__cap_high__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "sf",
+        "max",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "sf_hh",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "fs_ll",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_fs.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/fs.spice",
+        "libs.tech/combined/corners/fs/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_low.spice",
+        "libs.tech/combined/rescap/res_low__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "fs",
+        "min",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "fs_ll",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "fs_min_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_fs.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/fs.spice",
+        "libs.tech/combined/corners/fs/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "fs",
+        "min",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "fs_min_nom",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "fs_lh",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_fs.spice",
+        "libs.tech/combined/continuous/parameters_res_low.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/fs.spice",
+        "libs.tech/combined/corners/fs/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_low__cap_high.spice",
+        "libs.tech/combined/rescap/res_low__cap_high__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "fs",
+        "min",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "fs_lh",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "fs_nom_min",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_fs.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/fs.spice",
+        "libs.tech/combined/corners/fs/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "fs",
+        "nom",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "fs_nom_min",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "fs",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_fs.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/fs.spice",
+        "libs.tech/combined/corners/fs/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "fs",
+        "nom",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "fs",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "fs_nom_max",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_fs.spice",
+        "libs.tech/combined/continuous/parameters_res_nom.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/fs.spice",
+        "libs.tech/combined/corners/fs/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "fs",
+        "nom",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "fs_nom_max",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "fs_hl",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_fs.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_low.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/fs.spice",
+        "libs.tech/combined/corners/fs/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_low.spice",
+        "libs.tech/combined/rescap/res_high__cap_low__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "fs",
+        "max",
+        "min"
+      ],
+      "missing_includes": [],
+      "section": "fs_hl",
+      "section_found": true
+    },
+    {
+      "composed": true,
+      "corner": "fs_max_nom",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_fs.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_nom.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/fs.spice",
+        "libs.tech/combined/corners/fs/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical.spice",
+        "libs.tech/combined/rescap/res_typical__cap_typical__lin.spice"
+      ],
+      "library": "sky130_joint.lib.spice",
+      "logical": [
+        "fs",
+        "max",
+        "nom"
+      ],
+      "missing_includes": [],
+      "section": "fs_max_nom",
+      "section_found": true
+    },
+    {
+      "composed": false,
+      "corner": "fs_hh",
+      "includes": [
+        "libs.tech/combined/continuous/parameters_fet_fs.spice",
+        "libs.tech/combined/continuous/parameters_res_high.spice",
+        "libs.tech/combined/continuous/parameters_cap_high.spice",
+        "libs.tech/combined/continuous/models_global.spice",
+        "libs.tech/combined/continuous/models_fet.spice",
+        "libs.tech/combined/continuous/models_bjt.spice",
+        "libs.tech/combined/continuous/models_diodes.spice",
+        "libs.tech/combined/continuous/models_resistors.spice",
+        "libs.tech/combined/continuous/models_capacitors.spice",
+        "libs.tech/combined/corners/fs.spice",
+        "libs.tech/combined/corners/fs/specialized_cells.spice",
+        "libs.tech/combined/rescap/res_high__cap_high.spice",
+        "libs.tech/combined/rescap/res_high__cap_high__lin.spice"
+      ],
+      "library": "libs.tech/combined/sky130.lib.spice",
+      "logical": [
+        "fs",
+        "max",
+        "max"
+      ],
+      "missing_includes": [],
+      "section": "fs_hh",
+      "section_found": true
+    }
+  ],
+  "environment": {
+    "git": {
+      "branch": "feature/issue-14",
+      "commit": "ce785b6661df9849dad1c4629af09807f38484c3",
+      "dirty": false,
+      "short": "ce785b6"
+    },
+    "harness_upstream": "https://github.com/2AMLogic/gf180-sar-adc/tree/main/sim/harness",
+    "harness_version": "1.2.0",
+    "host": "loom-crew-4",
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "pdk": {
+      "discovered_via": "search_root:~/.ciel",
+      "name": "sky130",
+      "variant": "sky130A",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "toolchain": {
+      "conforms": true,
+      "drift": [],
+      "drift_allowed": false,
+      "pinned": true,
+      "pins": {
+        "ngspice_min_major": 47,
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "python_min": "3.9"
+      }
+    },
+    "user": "ubuntu"
+  },
+  "experiment": "pdk-corner-probes",
+  "klt": {
+    "backend": {
+      "requested": "local",
+      "resolved": "local",
+      "source": "flag"
+    },
+    "composed_library_sha256": "a28e633e5e0811773d059113ba5da46a4c8fd6ea4f11b0f7b31e1608c4e5e53c",
+    "engine_banner": "ngspice-47 : Circuit level simulation program",
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "a28e633e5e0811773d059113ba5da46a4c8fd6ea4f11b0f7b31e1608c4e5e53c",
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    },
+    "klt_version": "0.10.11.dev996+gb83f9a0a2bd5",
+    "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "pdk_revision_comparison": null,
+    "remote": null,
+    "reported_pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "nc21": {
+    "as": [
+      "sf",
+      "min",
+      "max"
+    ],
+    "comparisons": [
+      {
+        "difference_pct": 0.0,
+        "reading": "rx",
+        "reference": "sf_ll",
+        "reference_value": 2751.0635998,
+        "value": 2751.0635998
+      },
+      {
+        "difference_pct": 0.0,
+        "reading": "ru",
+        "reference": "sf_ll",
+        "reference_value": 3023.3193377,
+        "value": 3023.3193377
+      },
+      {
+        "difference_pct": 0.0,
+        "reading": "cx1",
+        "reference": "sf_hh",
+        "reference_value": 2.2409403856e-11,
+        "value": 2.2409403856e-11
+      },
+      {
+        "difference_pct": 0.0,
+        "reading": "cx2",
+        "reference": "sf_hh",
+        "reference_value": 2.2409403856e-11,
+        "value": 2.2409403856e-11
+      },
+      {
+        "difference_pct": -37.51008597246594,
+        "reading": "idn",
+        "reference": "sf",
+        "reference_value": 5.2398696733e-05,
+        "value": 3.274390054e-05
+      },
+      {
+        "difference_pct": 117.40945531150832,
+        "reading": "idp",
+        "reference": "sf",
+        "reference_value": 5.2170568105e-06,
+        "value": 1.1342374795e-05
+      }
+    ],
+    "control_passed": true,
+    "current_pair_rejects": true,
+    "include_check_rejects": true,
+    "include_problems": [
+      "include[0]: expected 'libs.tech/combined/continuous/parameters_fet_sf.spice', found 'libs.tech/combined/continuous/parameters_fet_tt.spice'",
+      "include[9]: expected 'libs.tech/combined/corners/sf.spice', found 'libs.tech/combined/corners/tt.spice'",
+      "include[10]: expected 'libs.tech/combined/corners/sf/specialized_cells.spice', found 'libs.tech/combined/corners/tt/specialized_cells.spice'"
+    ],
+    "passives_agree": true,
+    "presented": "lh",
+    "rejected": true
+  },
+  "passed": true,
+  "pdk_model_lib": "libs.tech/combined/sky130.lib.spice",
+  "problems": [],
+  "readings": {
+    "lh": {
+      "cx1": 2.2409403856e-11,
+      "cx2": 2.2409403856e-11,
+      "idn": 3.274390054e-05,
+      "idp": 1.1342374795e-05,
+      "ru": 3023.3193377,
+      "rx": 2751.0635998
+    },
+    "sf": {
+      "cx1": 2.0060045e-11,
+      "cx2": 2.0060045e-11,
+      "idn": 5.2398696733e-05,
+      "idp": 5.2170568105e-06,
+      "ru": 3555.2827208,
+      "rx": 3226.2175609
+    },
+    "sf_hh": {
+      "cx1": 2.2409403856e-11,
+      "cx2": 2.2409403856e-11,
+      "idn": 5.2398696733e-05,
+      "idp": 5.2170568105e-06,
+      "ru": 4087.2461032,
+      "rx": 3672.1335155
+    },
+    "sf_ll": {
+      "cx1": 1.7819585385e-11,
+      "cx2": 1.7819585385e-11,
+      "idn": 5.2398696733e-05,
+      "idp": 5.2170568105e-06,
+      "ru": 3023.3193377,
+      "rx": 2751.0635998
+    },
+    "sf_min_max": {
+      "cx1": 2.2409403856e-11,
+      "cx2": 2.2409403856e-11,
+      "idn": 5.2398696733e-05,
+      "idp": 5.2170568105e-06,
+      "ru": 3023.3193377,
+      "rx": 2751.0635998
+    }
+  },
+  "record_id": "20261224-042939-ce785b6",
+  "report_redacted": true,
+  "selection": [
+    "sf_min_max"
+  ],
+  "status": "pass",
+  "tolerance_pct": 0.1,
+  "written_utc": "2026-12-24T04:29:39.300449+00:00"
+}

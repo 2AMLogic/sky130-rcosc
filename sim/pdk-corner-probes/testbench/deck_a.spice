@@ -1,0 +1,19 @@
+* Spec Appendix A deck A, circuit body: passive values and 1.8 V MOS operating points.
+* The corner section, .temp and the control block come from tb.json (harness run)
+* or from the klt sim request built from it; this file is only the circuit.
+Vg g 0 0.9
+Vdn dn 0 0.9
+Vdp dp 0 0.9
+Vsp sp 0 1.8
+Xn dn g 0 0 sky130_fd_pr__nfet_01v8 w=1 l=0.15
+Xp dp g sp sp sky130_fd_pr__pfet_01v8 w=1 l=0.15
+Vd 2 0 dc 0.5
+Xxh 2 3 0 sky130_fd_pr__res_high_po w=5.73 l=55.73
+Xuh 4 2 sub sky130_fd_pr__res_xhigh_po w=5.73 l=10
+Xc1 5 0 sky130_fd_pr__cap_mim_m3_1 w=100 l=100
+Xc2 6 0 sky130_fd_pr__cap_mim_m3_2 w=100 l=100
+Vc 5 0 ac 1
+Vd2 6 0 ac 1
+Vm 3 0 0
+Vu 4 0 0
+Vs sub 0 0

@@ -1,0 +1,420 @@
+"""`klt sim` wiring: a request built from a testbench and its corners, and a
+report read back as readings.
+
+GENERIC CORE (wiring, with no block content). A corner grid on a dispatch
+worker does not run through :func:`runner.run_grid`; it runs through
+``klt sim``, which sends it to the batch fleet (``--backend batch
+--wait-for-capacity 600``). This module is the one translation between the
+harness's description of a run -- a ``tb.json`` and a corner selection --
+and the ``klt sim`` request contract:
+
+- ``analyses`` become ``analysis_steps[]``, one named solve per analysis in
+  order. The harness runs every analysis and only then evaluates each
+  ``measure`` expression, so an expression names the plot it reads by
+  ngspice's own plot name (``op1.vm#branch``, ``ac1.frequency``); here that
+  qualifier says which step a measurement belongs to, and is stripped to
+  give the step-local expression ``klt sim`` evaluates in that step's own
+  plot.
+- each corner becomes a ``corners.process`` bundle naming, for every
+  section, the library it is read from: PDK-relative for the PDK's own
+  libraries (the runner resolves them against its own PDK), or the absolute
+  path of a composed library the harness wrote
+  (:class:`corners.CornerLibrary`). A composed library is not in the runner
+  image, so a request that selects one stages its model inputs
+  (``options.stage_model_inputs``): ``klt sim`` uploads the library and its
+  whole include closure, and the run executes this host's pinned PDK bytes.
+  Express that with ``options.pdk_revision`` and the report records whether
+  the worker's PDK stamp agrees.
+
+Nothing here runs ``klt``: :func:`prepare` writes the request file and
+prints the ``klt sim`` argv (:func:`command`), so a caller decides the
+backend and owns the capacity wait.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from .corners import Corner, CornerLibrary
+from .pdk import Pdk
+from .runner import NUMDGT
+from .testbench import RESERVED_PVT_PARAMS, Testbench, freeze
+
+#: Seconds to wait for fleet capacity on a batch submission (2am#6872).
+CAPACITY_WAIT_S = 600
+
+#: Scratch directory, under an experiment, that a staged request lives in
+#: until ``klt sim`` has staged it (git-ignored with the other scratch).
+KLT_DIR = "_klt"
+
+_NAME_RE = re.compile(r"[a-z][a-z0-9_]*\Z")
+
+
+@dataclass(frozen=True)
+class Step:
+    """One ``analysis_steps[]`` entry: a named solve and the measurements
+    evaluated in its own plot, as ``(name, expression)`` pairs."""
+
+    name: str
+    kind: str
+    args: str
+    measurements: tuple[tuple[str, str], ...]
+
+
+def _qualifier(kind: str) -> re.Pattern[str]:
+    """``<kind><n>.`` -- ngspice's plot name for an analysis of ``kind``
+    (``op1.``, ``ac1.``), wherever it occurs in an expression."""
+    return re.compile(rf"(?<![\w.]){kind}\d+\.")
+
+
+def analysis_steps(analyses: Sequence[str], measure: Mapping[str, str]) -> list[Step]:
+    """The ``analyses`` and ``measure`` of a testbench as ordered steps.
+
+    Each analysis is ``<kind> [args]`` and defines one step named after its
+    kind; a kind declared twice is refused, since the harness deck would
+    then hold two plots of that name and a measurement could not say which
+    it reads. Every measurement expression must read exactly one step's plot
+    through ngspice's own plot name ``<kind><n>`` (``op1.``, ``ac1.``: the
+    name the harness deck holds for that analysis); the qualifier is removed
+    to give the step-local expression.
+    """
+    steps: dict[str, dict] = {}
+    order: list[str] = []
+    for analysis in analyses:
+        kind, _, args = analysis.strip().partition(" ")
+        if not _NAME_RE.fullmatch(kind):
+            raise ValueError(f"analysis {analysis!r}: expected '<kind> [args]'")
+        if kind in steps:
+            raise ValueError(f"analysis kind {kind!r} is declared twice; one step per kind")
+        steps[kind] = {"args": args.strip(), "measurements": []}
+        order.append(kind)
+    for name, expression in measure.items():
+        owners = [kind for kind in order if _qualifier(kind).search(expression)]
+        if len(owners) != 1:
+            raise ValueError(
+                f"measurement {name!r} must read exactly one analysis plot through its "
+                f"ngspice plot name (one of {', '.join(kind + '<n>.' for kind in order)}); "
+                f"it reads {sorted(owners) or 'none'}"
+            )
+        owner = owners[0]
+        steps[owner]["measurements"].append((name, _qualifier(owner).sub("", expression)))
+    return [
+        Step(kind, kind, steps[kind]["args"], tuple(steps[kind]["measurements"])) for kind in order
+    ]
+
+
+def _ngspice_options(options: Sequence[str]) -> dict:
+    """``.options`` lines of a testbench as klt's ``options.ngspice_options`` map."""
+    out: dict = {}
+    for line in options:
+        for item in line.split():
+            key, sep, value = item.partition("=")
+            if not sep or not key:
+                raise ValueError(
+                    f"options {line!r}: klt sim takes solver options as name=value pairs"
+                )
+            out[key] = float(value) if re.fullmatch(r"[-+0-9.eE]+", value) else value
+    return out
+
+
+def _library_ref(library: str | CornerLibrary | None, pdk: Pdk, library_dir: Path | None) -> str:
+    if library is None:
+        return pdk.model_lib_rel
+    if isinstance(library, CornerLibrary):
+        if library_dir is None:
+            raise ValueError(f"composed library {library.filename!r} selected; give library_dir")
+        return str(Path(library_dir) / library.filename)
+    return library
+
+
+def build_request(
+    tb: Testbench,
+    pdk: Pdk,
+    corners: Sequence[Corner],
+    *,
+    netlist: Path,
+    library_dir: Path | None = None,
+    supply_v: Mapping[str, Sequence[float]] | None = None,
+    stage_model_inputs: bool | None = None,
+    pdk_revision: str | None = None,
+    keep_artifacts: bool = False,
+    timeout_s: float | None = None,
+) -> dict:
+    """The ``klt sim`` request for ``corners`` of testbench ``tb`` on ``pdk``.
+
+    ``netlist`` is the circuit body the request points at (a frozen copy of
+    the fragment; klt's netlist convention is the harness's own) and
+    ``library_dir`` the directory :func:`runner.write_corner_libraries`
+    wrote the composed libraries into. Temperature is the manifest's axis;
+    ``supply_v`` names the swept sources, since the harness's supply axis
+    does not say which source carries it. ``stage_model_inputs`` defaults to
+    whether any selected corner reads a composed library. ``pdk_revision``
+    is echoed and, on batch, checked against the worker's stamp (the PDK's
+    ``SOURCES`` text). ``timeout_s`` is each unit's engine budget;
+    ``klt sim`` sizes a job's serial bound as ``timeout_s`` times the unit
+    count, so a large grid needs a small per-unit budget (or sharding).
+    Manifest ``params``, and a fragment that reads the harness-owned PVT
+    parameters, have no request equivalent and are refused rather than
+    dropped.
+    """
+    if timeout_s is not None and (
+        isinstance(timeout_s, bool)
+        or not isinstance(timeout_s, (int, float))
+        or not math.isfinite(timeout_s)
+        or timeout_s <= 0
+    ):
+        raise ValueError(f"timeout_s must be a positive number of seconds, got {timeout_s!r}")
+    if tb.params:
+        raise ValueError(
+            f"{tb.name}: manifest 'params' have no klt sim equivalent; put them in the "
+            "netlist fragment or select them with a klt corner axis"
+        )
+    fragment = tb.captured_netlist().decode("utf-8")
+    owned = [
+        name
+        for name in RESERVED_PVT_PARAMS
+        if re.search(rf"(?<![\w.]){name}(?![\w.])", fragment, re.IGNORECASE)
+    ]
+    if owned:
+        raise ValueError(
+            f"{tb.name}: the netlist fragment reads the harness-owned parameter(s) "
+            f"{', '.join(owned)}, which a composed deck defines per point and a klt sim "
+            "request does not; sweep the supply source (--supply) instead, and take the "
+            "temperature from the manifest"
+        )
+    steps = analysis_steps(tb.analyses, tb.measure)
+    process = []
+    for corner in corners:
+        libraries = corner.libraries or (None,) * len(corner.sections)
+        process.append(
+            {
+                "name": corner.name,
+                "sections": [
+                    {"lib": _library_ref(library, pdk, library_dir), "section": section}
+                    for section, library in zip(corner.sections, libraries)
+                ],
+            }
+        )
+    composed = any(corner.composed_libraries for corner in corners)
+    options: dict = {
+        "stage_model_inputs": composed if stage_model_inputs is None else stage_model_inputs,
+        "ngspice_init": [f"set numdgt={NUMDGT}"],
+        "keep_artifacts": keep_artifacts,
+        "portable_artifacts": keep_artifacts,
+    }
+    if tb.options:
+        options["ngspice_options"] = _ngspice_options(tb.options)
+    if pdk_revision is not None:
+        options["pdk_revision"] = pdk_revision
+    if timeout_s is not None:
+        options["timeout_s"] = timeout_s
+    models = {"pdk": pdk.variant, "lib": pdk.model_lib_rel}
+    if pdk.design_include_rel:
+        models["param_file"] = pdk.design_include_rel
+    request: dict = {
+        "netlist": str(netlist),
+        "models": models,
+        "corners": {"process": process, "temperature_c": list(tb.temperatures_c)},
+        "analysis_steps": [
+            {
+                "name": step.name,
+                "analysis": {"kind": step.kind, "args": step.args},
+                "measurements": [{"name": name, "expr": expr} for name, expr in step.measurements],
+            }
+            for step in steps
+        ],
+        "options": options,
+    }
+    if supply_v:
+        request["corners"]["supply_v"] = {name: list(values) for name, values in supply_v.items()}
+    return request
+
+
+def request_corner_names(request: Mapping) -> list[str]:
+    """The ``corners.process`` names of a request, in order."""
+    return [
+        entry if isinstance(entry, str) else entry["name"]
+        for entry in request["corners"]["process"]
+    ]
+
+
+def command(request_path: Path, outdir: Path, report: Path, *, backend: str = "batch") -> list[str]:
+    """The ``klt sim`` argv that runs ``request_path``: ``--format json`` so
+    the report is the verdict whatever the exit code, ``--portable-paths``
+    so the report a batch run hands to the evidence tree names no host path,
+    ``--report-out`` naming that copy, and -- on the ``batch`` backend only,
+    where ``klt sim`` accepts it -- the capacity wait every fleet submission
+    carries."""
+    argv = [
+        "klt",
+        "sim",
+        str(request_path),
+        "--backend",
+        backend,
+        "--format",
+        "json",
+        "--portable-paths",
+    ]
+    if backend == "batch":
+        argv += ["--wait-for-capacity", str(CAPACITY_WAIT_S)]
+    return argv + ["-o", str(outdir), "--report-out", str(report)]
+
+
+def write_request(request: Mapping, path: Path) -> Path:
+    """Write ``request`` to ``path`` exclusively (never overwriting)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "x", encoding="utf-8") as fh:
+        json.dump(request, fh, indent=2)
+        fh.write("\n")
+    return path
+
+
+def prepare(
+    tb: Testbench,
+    pdk: Pdk,
+    corners: Sequence[Corner],
+    out_dir: Path,
+    *,
+    pdk_revision: str | None = None,
+    backend: str = "batch",
+    **request_options,
+) -> tuple[Path, Path, Path]:
+    """Stage a ``klt sim`` run of ``corners`` of ``tb`` in a new ``out_dir``.
+
+    Freezes the manifest and fragment into ``out_dir/frozen``, writes every
+    composed library the selection reads into ``out_dir`` -- the request
+    names those files by absolute path, so the directory must stay in place
+    until ``klt sim`` has staged them -- and writes the request beside them.
+    Returns ``(request path, report path, artifacts directory)``, the latter
+    two being where :func:`command` puts them.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=False)
+    frozen = freeze(tb, out_dir / "frozen")
+    for library in {lib for corner in corners for lib in corner.composed_libraries}:
+        (out_dir / library.filename).write_text(library.compose(pdk))
+    request = build_request(
+        tb,
+        pdk,
+        corners,
+        netlist=frozen / tb.netlist.name,
+        library_dir=out_dir,
+        pdk_revision=pdk_revision,
+        keep_artifacts=True,
+        **request_options,
+    )
+    request_path = write_request(request, out_dir / f"{tb.experiment}.request.json")
+    report_path = out_dir / "report.json"
+    artifacts = out_dir / "out"
+    print("run:")
+    print("  " + " ".join(command(request_path, artifacts, report_path, backend=backend)))
+    return request_path, report_path, artifacts
+
+
+def read_report(path: Path) -> dict:
+    """A ``klt sim`` JSON report, or ``ValueError`` naming what it is not."""
+    try:
+        report = json.loads(Path(path).read_text())
+    except ValueError as exc:
+        raise ValueError(f"{path}: not a klt sim report: {exc}") from None
+    if not isinstance(report, dict) or not isinstance(report.get("corners"), list):
+        raise ValueError(f"{path}: not a klt sim corner report (no 'corners' list)")
+    return report
+
+
+def report_readings(report: Mapping) -> dict[str, dict[str, float]]:
+    """Per-corner readings of a report: corner name, then the measurement
+    name without its ``<step>.`` prefix, then the value. A measurement that
+    produced no value is left out, so a missing reading stays missing."""
+    out: dict[str, dict[str, float]] = {}
+    for corner in report.get("corners", []):
+        readings = out.setdefault(str(corner.get("process")), {})
+        for measurement in corner.get("measurements") or []:
+            value = measurement.get("value")
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            readings[str(measurement.get("name")).partition(".")[2]] = float(value)
+    return out
+
+
+def report_problems(report: Mapping, expected: Mapping[str, Sequence[str]]) -> list[str]:
+    """Why ``report`` does not hold one passing corner with every expected
+    reading for each name in ``expected``; empty when it does.
+
+    A missing, duplicated, failed or errored corner, a step that did not
+    complete, a reading without a finite value, and a corner nobody asked
+    for are each named.
+    """
+    problems: list[str] = []
+    seen: dict[str, int] = {}
+    for corner in report.get("corners", []):
+        name = str(corner.get("process"))
+        seen[name] = seen.get(name, 0) + 1
+        if name not in expected:
+            problems.append(f"corner {name!r} is not part of the expected matrix")
+            continue
+        if corner.get("status") != "pass":
+            problems.append(f"corner {name!r} has status {corner.get('status')!r}")
+        for step in corner.get("steps") or []:
+            if step.get("status") != "ok":
+                problems.append(
+                    f"corner {name!r}: step {step.get('name')!r} is {step.get('status')!r}"
+                )
+        readings = report_readings({"corners": [corner]}).get(name, {})
+        for reading in expected[name]:
+            value = readings.get(reading)
+            if value is None:
+                problems.append(f"corner {name!r}: no {reading!r} reading")
+    for name, count in seen.items():
+        if name in expected and count > 1:
+            problems.append(f"corner {name!r} appears {count} times")
+    for name in expected:
+        if name not in seen:
+            problems.append(f"corner {name!r} is missing")
+    return problems
+
+
+def _digest_entries(report: Mapping) -> list[tuple[str, str, str, str]]:
+    """``(field, kind, source_sha256, sha256)`` per model file the report
+    says was staged, else the model library and each per-section library it
+    resolved."""
+    environment = report.get("environment") or {}
+    staged = environment.get("staged_model_inputs")
+    if isinstance(staged, list):
+        return [
+            (
+                str(e.get("field")),
+                str(e.get("kind")),
+                str(e.get("source_sha256")),
+                str(e.get("sha256")),
+            )
+            for e in staged
+            if isinstance(e, dict)
+        ]
+    resolved = [
+        ("corner_section_libs", "library", "", str(e.get("sha256")))
+        for e in environment.get("corner_section_libs") or []
+        if isinstance(e, dict)
+    ]
+    if isinstance(environment.get("models_lib_sha256"), str):
+        resolved.append(("models.lib", "library", "", environment["models_lib_sha256"]))
+    return resolved
+
+
+def executed_model_digests(report: Mapping) -> dict[str, list[str]]:
+    """Source digests (``source_sha256``) of the model files a report ran,
+    by request field: ``"models.lib"`` and ``"corners.process[i].sections[j].lib"``.
+    A local (unstaged) run reports its model library under ``"models.lib"``
+    and its per-section libraries under ``"corner_section_libs"``."""
+    out: dict[str, list[str]] = {}
+    for field, kind, source, digest in _digest_entries(report):
+        if field == "corner_section_libs":
+            out.setdefault(field, []).append(digest)
+        elif kind == "library":
+            out.setdefault(field, []).append(source or digest)
+    return out

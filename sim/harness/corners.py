@@ -33,12 +33,26 @@ as-is). Two ways to extend:
    to add block-specific corners on top -- see
    ``gf180-sar-adc/sim/harness/corners.py`` for a worked example that adds
    MiM/MOS-cap-dominated corners for a CDAC-heavy block.
+
+A CORNER'S OWN LIBRARY. By default every section of a corner is read from the
+one model library ``sim/pdk.json`` names. A corner that has no section in the
+PDK's own library -- a composition of PDK sections a block derives at run
+time -- names the library each of its sections is read from instead
+(:attr:`Corner.libraries`): another PDK library, or a :class:`CornerLibrary`
+the harness writes beside the deck out of the PDK's own sections (see
+``joint_corners`` for the sky130 joint ``(MOS, R, C)`` corners). ``FAMILIES``
+is unchanged: a composed corner is still one section of one family.
 """
 
 from __future__ import annotations
 
 import itertools
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Callable
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from .pdk import Pdk
 
 # Default PVT axes. A block's own CLAUDE.md / spec should state its PVT
 # requirement explicitly; these are reasonable open-PDK defaults to start
@@ -55,13 +69,102 @@ FAMILIES: tuple[str, ...] = ("mos",)
 
 
 @dataclass(frozen=True)
+class CornerLibrary:
+    """A corner library the harness writes at run time, beside the deck.
+
+    Some corners have no section in the PDK's own model library: a block
+    composes them out of the PDK's sections. ``filename`` is the name of the
+    library file the harness writes into the deck's directory
+    (:func:`runner.write_corner_libraries`), and ``compose`` returns that
+    file's text for a resolved :class:`pdk.Pdk`. ``compose`` must be a pure
+    function of the PDK install: every point of a grid that reads the same
+    library writes the same bytes, so the file a deck references is always
+    the file that point composed.
+    """
+
+    filename: str
+    compose: Callable[["Pdk"], str]
+
+
+@dataclass(frozen=True)
 class Corner:
     """A named process corner: an ordered list of model ``.lib`` sections,
-    one per entry in :data:`FAMILIES`."""
+    one per entry in :data:`FAMILIES`, each read from the library the
+    corner names for it (:attr:`libraries`).
+    """
 
     name: str
     sections: tuple[str, ...]
     description: str = ""
+    #: Library each ``sections`` entry is read from. Empty -- the default --
+    #: reads every section from the PDK's model library. Otherwise exactly
+    #: one entry per section: ``None`` is the PDK's model library again, a
+    #: string is a library path relative to the PDK variant directory, and a
+    #: :class:`CornerLibrary` is one the harness writes beside the deck.
+    libraries: tuple[str | CornerLibrary | None, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.libraries and len(self.libraries) != len(self.sections):
+            raise ValueError(
+                f"corner {self.name!r}: {len(self.libraries)} librar(ies) for "
+                f"{len(self.sections)} section(s) -- name one per section, or none"
+            )
+
+    @property
+    def composed_libraries(self) -> tuple[CornerLibrary, ...]:
+        """The run-time libraries this corner reads, in section order, deduplicated."""
+        seen: list[CornerLibrary] = []
+        for library in self.libraries:
+            if isinstance(library, CornerLibrary) and library not in seen:
+                seen.append(library)
+        return tuple(seen)
+
+    def library_paths(self, pdk: "Pdk", lib_dir: Path | str | None = None) -> list[Path]:
+        """Absolute library file for each section, in order.
+
+        ``None`` entries (and an empty :attr:`libraries`) resolve to the
+        PDK's model library and a string to ``<variant dir>/<string>``. A
+        :class:`CornerLibrary` resolves to ``lib_dir / filename``:
+        :func:`runner.write_corner_libraries` writes it first, so a missing
+        ``lib_dir`` or file is a caller error and is named as one.
+        """
+        libraries = self.libraries or (None,) * len(self.sections)
+        paths: list[Path] = []
+        for section, library in zip(self.sections, libraries):
+            if library is None:
+                paths.append(pdk.model_lib)
+            elif isinstance(library, CornerLibrary):
+                if lib_dir is None:
+                    raise ValueError(
+                        f"corner {self.name!r}: section {section!r} is read from the "
+                        f"composed library {library.filename!r}; pass lib_dir, the "
+                        f"directory runner.write_corner_libraries wrote it into"
+                    )
+                path = Path(lib_dir) / library.filename
+                if not path.is_file():
+                    raise ValueError(
+                        f"corner {self.name!r}: composed library {path} does not exist; "
+                        f"call runner.write_corner_libraries(corner, pdk, lib_dir) first"
+                    )
+                paths.append(path)
+            else:
+                paths.append(pdk.path / library)
+        return paths
+
+
+def library_ref(library: str | CornerLibrary | None, pdk: "Pdk | None" = None) -> str | None:
+    """How a record names the library a section is read from.
+
+    The PDK's model library is its ``sim/pdk.json``-relative path when
+    ``pdk`` is given (else ``None``), a PDK-variant-relative string is
+    itself, and a :class:`CornerLibrary` is its ``filename`` -- never an
+    absolute host path.
+    """
+    if library is None:
+        return pdk.model_lib_rel if pdk is not None else None
+    if isinstance(library, CornerLibrary):
+        return library.filename
+    return library
 
 
 #: The classic five MOS corners. Section names match FAMILIES = ("mos",);
@@ -86,10 +189,19 @@ DEFAULT_CORNER_SET = "mos"
 
 
 def register_corner(
-    name: str, sections: tuple[str, ...], description: str = "", *, sets: tuple[str, ...] = ()
+    name: str,
+    sections: tuple[str, ...],
+    description: str = "",
+    *,
+    sets: tuple[str, ...] = (),
+    libraries: tuple[str | CornerLibrary | None, ...] = (),
 ) -> None:
     """Extension point: add a block-specific corner (and optionally the
     corner set(s) it belongs to) on top of the generic core.
+
+    ``libraries`` names the library each section is read from
+    (:attr:`Corner.libraries`); empty reads them all from the PDK's model
+    library.
 
     ``sections`` must have one entry per :data:`FAMILIES` in order -- add to
     ``FAMILIES`` first if this corner needs a device family the core does not
@@ -100,7 +212,12 @@ def register_corner(
             f"corner {name!r}: {len(sections)} section(s) given, "
             f"expected one per family {FAMILIES!r}"
         )
-    CORNERS[name] = Corner(name=name, sections=sections, description=description)
+    CORNERS[name] = Corner(
+        name=name,
+        sections=sections,
+        description=description,
+        libraries=tuple(libraries) or (),
+    )
     for set_name in sets:
         CORNER_SETS[set_name] = CORNER_SETS.get(set_name, ()) + (name,)
 
@@ -279,10 +396,14 @@ class PvtPoint:
         """
         return f"{self.corner.name}_{self.temp_c:g}c_{_format_supply(self.vdd)}v"
 
-    def as_dict(self) -> dict:
+    def as_dict(self, pdk: "Pdk | None" = None) -> dict:
+        """Serialisable form. ``pdk`` names the PDK's model library by its
+        ``sim/pdk.json``-relative path; without it that library is ``None``."""
+        libraries = self.corner.libraries or (None,) * len(self.corner.sections)
         return {
             "corner": self.corner.name,
             "corner_sections": list(self.corner.sections),
+            "corner_libraries": [library_ref(lib, pdk) for lib in libraries],
             "temp_c": self.temp_c,
             "vdd": self.vdd,
             "corner_id": self.corner_id,

@@ -12,6 +12,11 @@ sim/build/
 # per-invocation harness scratch workspaces (kept for diagnosis, never evidence)
 sim/*/_build/
 sim/*/_selftest/
+# staged klt sim requests, the composed corner libraries they name, and the
+# run's artifacts (the record's bundle under sim/*/corners/ is the evidence)
+sim/*/_klt/
+# machine-local PDK override (same shape as sim/pdk.json, wins per key)
+sim/pdk.local.json
 # local klt install, created by the setup script
 .venv/
 # >>> loom-managed (do not edit) >>>

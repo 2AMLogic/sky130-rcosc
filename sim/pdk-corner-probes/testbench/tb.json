@@ -1,0 +1,33 @@
+{
+  "name": "pdk-corner-probes",
+  "netlist": "deck_a.spice",
+  "description": "Spec Appendix A deck A on every joint (MOS, R, C) process corner of spec Section 6.1 at 25 C: xhrpoly and uhrpoly resistance, the two MIM capacitances, and the 1.8 V NMOS / PMOS drain-current magnitudes. The 21 composed corners are judged against their named references by sim/harness/cornerprobe.py; this manifest is also what `harness.cli klt-request` builds the batch request from.",
+  "claim": "Every composed (mos, r, c) corner of spec Section 6.1 loads the models its logical corner names: its include list differs from the pinned MOS template only by the Section 6.1 resistor, capacitor and legacy rescap substitutions, and each of its six deck A readings agrees with its named reference within 0.1 %. NC-21 (named lh presented as (sf, min, max)) is rejected by the include check and the MOS current pair.",
+  "netlist_provenance": "schematic (spec Appendix A deck A: PDK device probes, no DUT)",
+  "nominal_supply_v": 1.8,
+  "supply_tolerance": 0,
+  "temperatures_c": [25],
+  "corners": ["joint"],
+  "analyses": ["op", "ac dec 10 1e6 1.1e6"],
+  "measure": {
+    "rx": "0.5/abs(op1.vm#branch)",
+    "ru": "0.5/abs(op1.vu#branch)",
+    "idn": "abs(op1.vdn#branch)",
+    "idp": "abs(op1.vdp#branch)",
+    "cx1": "real(-imag(ac1.vc#branch)[0]/(2*pi*ac1.frequency[0]))",
+    "cx2": "real(-imag(ac1.vd2#branch)[0]/(2*pi*ac1.frequency[0]))"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated",
+    "extra": {
+      "units": "rx and ru in ohm; idn and idp in A; cx1 and cx2 in F",
+      "geometry": "xhrpoly w=5.73 l=55.73; uhrpoly w=5.73 l=10; both MIMs 100 x 100 um; FETs w=1 l=0.15",
+      "plots": "each expression names the analysis plot it reads by ngspice's own plot name (op1, ac1): the harness runs both analyses before evaluating any expression"
+    },
+    "notes": [
+      "Deck A prints resistances from the DC operating point and capacitances from the AC current at 1 MHz, exactly as spec Appendix A writes it, in one deck per corner.",
+      "On a dispatch worker this grid runs through `klt sim` on the batch fleet (harness.cli klt-request, then harness.cli probe-check on the report); a single corner may run locally through harness.cli run --no-write."
+    ]
+  }
+}

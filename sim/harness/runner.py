@@ -16,6 +16,14 @@ PDK-variant-specific MIM capacitor model to a stable subckt name a CDAC
 testbench can instantiate without hardcoding a metal-stack assumption. A
 block with no such need passes nothing; the generic core never assumes one
 exists.
+
+A CORNER'S OWN LIBRARY: a corner whose section is not in the PDK's model
+library names a :class:`corners.CornerLibrary` instead, and the harness
+writes that library beside the deck (:func:`write_corner_libraries`) out of
+the PDK's own sections -- a composed corner. ``compose_deck`` takes the
+directory it was written into as ``lib_dir``; :func:`run_point` passes its
+own workdir and, for a recorded run, retains a copy beside the retained
+deck. The ``.lib`` lines in the deck are always absolute.
 """
 
 from __future__ import annotations
@@ -25,13 +33,14 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Callable
 
-from .corners import PvtPoint, check_unique_artifact_ids
+from .corners import Corner, PvtPoint, check_unique_artifact_ids
 from .pdk import Pdk
 from .testbench import (
     _reserved_param_message,
@@ -42,6 +51,9 @@ from .testbench import (
 
 NGSPICE = "ngspice"
 DEFAULT_TIMEOUT_S = 300
+#: Significant digits a composed deck prints measurements with (ngspice's
+#: ``numdgt``); a ``klt sim`` request built from a testbench asks for the same.
+NUMDGT = 10
 
 # `print` output for a length-1 vector: "m_vout = 6.9043645202e-01"
 _MEAS_RE = re.compile(r"^\s*m_(\w+)\s*=\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$")
@@ -94,12 +106,50 @@ def ngspice_version() -> str:
     return out.strip().splitlines()[0] if out.strip() else "unknown"
 
 
+def write_corner_libraries(corner: Corner, pdk: Pdk, directory: Path | str) -> list[Path]:
+    """Write every composed library ``corner`` reads from into ``directory``.
+
+    Returns the files written, in section order and without repeats -- empty
+    for a corner read wholly from the PDK's own libraries. Each file's text
+    is whatever its :class:`~corners.CornerLibrary.compose` returns for
+    ``pdk``. The write is atomic (a temporary file in ``directory``, then
+    :func:`os.replace`), so the points of one concurrent grid may all write
+    the same library: a deck never sees a half-written file, and since the
+    text is a pure function of the PDK install, the last writer leaves the
+    same bytes.
+    """
+    libraries = corner.composed_libraries
+    if not libraries:
+        return []
+    out = absolute_path(directory)
+    out.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    for library in libraries:
+        data = library.compose(pdk).encode("utf-8")
+        path = out / library.filename
+        fd, tmp = tempfile.mkstemp(prefix=f".{library.filename}.", dir=out)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+        written.append(path)
+    return written
+
+
 def compose_deck(
     tb: Testbench,
     pdk: Pdk,
     point: PvtPoint,
     num_threads: int = 0,
     extra_subckts: ExtraSubckts | None = None,
+    lib_dir: Path | str | None = None,
 ) -> str:
     """Build the complete, self-contained ngspice deck for one PVT point.
 
@@ -113,6 +163,11 @@ def compose_deck(
     contended host.
 
     ``extra_subckts`` -- see the module docstring's EXTENSION POINT.
+
+    ``lib_dir`` is the directory :func:`write_corner_libraries` wrote the
+    corner's composed libraries into, when the corner reads any (see the
+    module docstring). Each of the corner's sections becomes one ``.lib``
+    line naming its library by absolute path.
 
     Composition refuses competing definitions of the harness-owned PVT
     parameters from either side: a ``params`` collision or a fragment
@@ -143,8 +198,8 @@ def compose_deck(
     lines += ["", f"* ---- {pdk.name} models -----------------------------------------------"]
     if pdk.design_include is not None:
         lines.append(f'.include "{absolute_path(pdk.design_include)}"')
-    for section in point.corner.sections:
-        lines.append(f'.lib "{absolute_path(pdk.model_lib)}" {section}')
+    for section, library in zip(point.corner.sections, point.corner.library_paths(pdk, lib_dir)):
+        lines.append(f'.lib "{absolute_path(library)}" {section}')
 
     if extra_subckts is not None:
         lines += ["", *extra_subckts(pdk)]
@@ -163,7 +218,7 @@ def compose_deck(
         "",
         "* ---- measurement ----------------------------------------------------",
         ".control",
-        "set numdgt=10",
+        f"set numdgt={NUMDGT}",
         "set noaskquit",
     ]
     if num_threads:
@@ -204,11 +259,12 @@ class PointResult:
         except ValueError:
             return name
 
-    def as_dict(self, base: Path | None = None) -> dict:
+    def as_dict(self, base: Path | None = None, pdk: Pdk | None = None) -> dict:
         """Serialisable form. ``base`` (normally the experiment directory)
         turns ``deck`` / ``log`` into references relative to it that still
-        resolve after scratch space is cleared, rather than bare file names."""
-        record = self.point.as_dict()
+        resolve after scratch space is cleared, rather than bare file names.
+        ``pdk`` names the PDK's model library in ``corner_libraries``."""
+        record = self.point.as_dict(pdk=pdk)
         record.update(
             {
                 "status": self.status,
@@ -266,8 +322,9 @@ def run_point(
     deck is also retained there as ``<corner-id>.spice`` (a netlist snapshot
     alone does not freeze the generated model sections, ``.temp``,
     parameters and control block), and the result's ``deck`` names that
-    retained copy. ``log_dir`` defaults to ``workdir`` so a throwaway run
-    does not touch the evidence tree.
+    retained copy; a composed library the corner reads is retained there
+    too, under its own name. ``log_dir`` defaults to ``workdir`` so a
+    throwaway run does not touch the evidence tree.
     """
     workdir = absolute_path(workdir)
     log_dir = workdir if log_dir is None else absolute_path(log_dir)
@@ -275,8 +332,11 @@ def run_point(
     log_dir.mkdir(parents=True, exist_ok=True)
     deck_path = workdir / f"{point.corner_id}.spice"
     log_path = log_dir / f"{point.corner_id}.log"
+    write_corner_libraries(point.corner, pdk, workdir)
+    if log_dir != workdir:
+        write_corner_libraries(point.corner, pdk, log_dir)
     deck_text = compose_deck(
-        tb, pdk, point, num_threads=num_threads, extra_subckts=extra_subckts
+        tb, pdk, point, num_threads=num_threads, extra_subckts=extra_subckts, lib_dir=workdir
     )
     deck_path.write_text(deck_text)
     kept_deck = deck_path

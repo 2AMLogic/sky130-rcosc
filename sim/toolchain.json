@@ -1,0 +1,22 @@
+{
+  "_comment": [
+    "Toolchain pins for every record under sim/ (issue #14), checked before",
+    "any point is simulated (sim/harness/toolchain.py).",
+    "",
+    "pdk_version is the whole first line of the PDK's SOURCES file, which is",
+    "what sim/harness/pdk.py reports as the install revision: the open_pdks",
+    "commit of spec/target-spec.md Section 2 with its 'open_pdks ' prefix.",
+    "Exact, because the hash is the device models. The sibling canaries pin",
+    "the same commit under an 'open_pdks' key; this harness's pin schema has",
+    "no such key, so the value carries the prefix instead.",
+    "",
+    "ngspice_min_major is a floor: the spec's deck A probes ran on ngspice",
+    "47 and 47.1 (spec Appendix A), and the batch runner image carries 47.",
+    "",
+    "python_min is a floor; the hermetic suite under sim/tests/ passes on",
+    "3.9 through 3.13."
+  ],
+  "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "ngspice_min_major": 47,
+  "python_min": "3.9"
+}

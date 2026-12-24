@@ -26,7 +26,8 @@ re-derive it.
 | `evidence.py` | `BaseExtensions` — an open, unstructured evidence-record extension slot (`extra` dict + `notes`), so a fresh block has a working evidence path before it has ratified its own schema. |
 | `report.py` | Record-id minting (`<YYYYMMDD>-<HHMMSS>-<short-sha>`) and exclusive reservation of the record's `corners/<record-id>/` evidence bundle (raw per-point logs and composed decks, `INCOMPLETE` until the record is written), grid summaries, per-axis sensitivity, spec-check evaluation, and an append-only Markdown writer. |
 | `strict_json.py` | The `object_pairs_hook` both file loaders (`tb.json`, `toolchain.json`) decode through, refusing an object that declares the same key twice — the stdlib decoder would otherwise silently keep only the last value. Fully generic already — no block-specific content. |
-| `cli.py` | `list` / `run` / `selftest` subcommands wiring the above together. |
+| `cli.py` | `list` / `run` / `selftest` subcommands wiring the above together, plus `klt-request` (stage the same grid as a `klt sim` request) and `probe-check` (the corner-probe record). |
+| `klt_sim.py` | `klt sim` wiring: a request built from a testbench's `analyses` / `measure` and a corner selection (`analysis_steps[]`, one `corners.process` bundle per corner naming each section's library), the `klt sim` argv to run it, and a report read back as readings. No block content. |
 
 Every module's docstring opens with a `GENERIC CORE` paragraph (what it is
 safe to use unmodified) and, where one exists, an `EXTENSION POINT`
@@ -47,8 +48,10 @@ part of the scaffold:
 | `trim.py` | The 1-point digital trim calibration: strict-monotonicity check, bracketed search, trim-clip flag. |
 | `vtsweep.py` | Voltage/temperature sweep evaluation at the single nominal trim code. |
 | `oscmodel.py` | The synthetic behavioural oscillator the hermetic tests in `sim/tests/` run against. |
+| `joint_corners.py` | The 45 joint `(MOS, R, C)` process corners of spec Section 6.1 as the `"joint"` corner set: the 24 the PDK library names and the 21 composed at run time into a bench-local library, the Section 6.1 include comparison against the MOS template, and the deck A probe comparisons with the NC-21 control. |
+| `cornerprobe.py` | The deck A corner-probe campaign over the joint corners: judges a `klt sim` report (every corner resolved on the pinned PDK, the report having executed this repository's libraries, every composed corner passing the include check and its six comparisons, NC-21 rejected as specified) and writes the append-only record. |
 
-See `../README.md` for what each extracts and how to run the tests.
+See `../README.md` for what each extracts and how to run the tests. `joint_corners.py` registers its corner set when the package is imported (`harness/__init__.py` imports it), so `--corners joint` resolves from every entry point.
 
 ## Extension points — what a block layers on top
 
@@ -86,6 +89,118 @@ This core deliberately does not know:
   block's evidence convention wants a specific layout (a toolchain-drift
   banner, a rendered per-axis sensitivity table, etc.).
 
+## A corner's own library (composed corners)
+
+By default every section of a corner is read from the one model library
+`sim/pdk.json` names. A corner whose section the PDK does not have — a
+*composition* of the PDK's own sections — names the library each of its
+sections is read from instead (`Corner.libraries`, one entry per section):
+`None` for the PDK's model library again, a string for a library relative to
+the PDK variant directory, or a `CornerLibrary(filename, compose)` that the
+harness writes beside the deck out of the PDK's own sections.
+
+- `runner.write_corner_libraries(corner, pdk, directory)` writes each
+  composed library the corner reads into `directory` (atomically; the text is
+  a pure function of the PDK install, so the points of a concurrent grid all
+  leave the same bytes) and returns the files — nothing for a corner read
+  wholly from the PDK's own libraries.
+- `runner.compose_deck(..., lib_dir=directory)` emits one `.lib` line per
+  section naming that library by absolute path; a composed corner without
+  its `lib_dir`, or with the file missing there, is a `ValueError` naming
+  the corner. `run_point` passes its own workdir and, for a recorded run,
+  retains a copy of the library beside the retained deck.
+- `Corner.libraries` is part of the corner's identity: `selftest` counts two
+  corners as distinct only when their sections *or* libraries differ, and a
+  record names each corner's libraries (`grid.corners[].libraries`,
+  `points[].corner_libraries`) by PDK-relative path or file name, never by a
+  host path. `sabotage` still forces every corner to the PDK's `tt`.
+- A `klt sim` request names the same libraries per section
+  (`klt_sim.build_request`); a composed library is uploaded with the job
+  (`options.stage_model_inputs`), since it is not in the runner image.
+
+## The joint `(MOS, R, C)` corner set (`joint_corners.py`)
+
+A process corner `p = (mos, r, c)` takes `mos` from `tt`/`ss`/`ff`/`sf`/`fs`
+and `r`, `c` independently from `min`/`nom`/`max` (spec Section 6.1). The
+pinned `libs.tech/combined/sky130.lib.spice` names 24 of the 45; the other
+21 are composed:
+
+| Passive axes | PDK section | Composed section |
+|---|---|---|
+| both nominal | the MOS name (`tt`, `ss`, `ff`, `sf`, `fs`) | none |
+| both at extremes | `ll`/`lh`/`hl`/`hh` for `tt`, `<mos>_<ll,lh,hl,hh>` otherwise | `(sf, min, max)` only: `sf_min_max` (the library header lists `sf_lh` but defines no such section) |
+| exactly one nominal | none | `<mos>_<r>_<c>`, e.g. `tt_min_nom`, `ss_nom_max` (20) |
+
+Select all 45 with `--corners joint` (or `"corners": ["joint"]` in a
+manifest); the generic default stays the five MOS corners. A composed
+section is the body of its MOS's nominal-passive section with exactly the
+Section 6.1 substitutions applied: `continuous/parameters_res_<low|nom|high>`
+and `continuous/parameters_cap_<low|nom|high>` follow their own axis, and
+the two legacy `rescap` files follow both — only when both axes are at an
+extreme, since the PDK ships no legacy pair with one nominal axis. The
+includes are written absolute, resolved against the pinned
+`libs.tech/combined/`.
+
+`include_problems(pdk, library, section, mos, r, c)` compares a presented
+section's resolved include list, entry for entry and in order, with what the
+Section 6.1 recipe makes of the pinned MOS template, so the FET parameters,
+the shared models and both MOS corner paths are verified as well as the
+substitutions. `compare_probes` holds each of a composed corner's six deck A
+readings (two resistances, two capacitances, two drain currents) to its
+named references — `(mos, r, r)`, `(mos, c, c)` and the nominal-passive
+`mos` section — within 0.1 %, and `evaluate_probes` adds the NC-21 control:
+named `lh` presented as `(sf, min, max)` agrees on all four passive readings
+and must be rejected by its TT include paths and its MOS current pair.
+
+## Running a grid through `klt sim` (`klt_sim.py`)
+
+On a dispatch worker a grid does not run through `run_grid`; it goes to the
+batch fleet. `klt-request` stages the same grid as a `klt sim` request:
+
+```
+python3 -m harness.cli klt-request <experiment-slug> [--corners ...] [--timeout-s N]
+klt sim ...                             # the command klt-request prints
+python3 -m harness.cli probe-check <experiment-slug> <report.json>
+```
+
+- The request is written to a new `sim/<slug>/_klt/<slug>-<UTC>/`
+  (git-ignored; `--out` chooses another directory) with a frozen copy of the
+  manifest and fragment, which the request points at, and every composed
+  library the selection reads, which it names by absolute path — leave the
+  directory in place until `klt sim` has staged the files. The staged
+  directory, its request and the run's artifacts are scratch; the record's
+  bundle under `corners/<record-id>/` is the evidence.
+- `analyses` become `analysis_steps[]`, one named solve per analysis in
+  order. The harness runs every analysis before evaluating any `measure`
+  expression, so an expression names the plot it reads by ngspice's own plot
+  name (`op1.vm#branch`, `ac1.frequency`); here that qualifier says which
+  step a measurement belongs to and is stripped to the step-local
+  expression. A kind declared twice, or a measurement reading no plot or
+  two, is refused.
+- Each corner becomes a `corners.process` bundle naming, for every section,
+  `{"lib", "section"}`: PDK-relative for the PDK's own libraries (the
+  runner resolves them against its own PDK), the absolute path for a
+  composed one. A request with a composed corner sets
+  `options.stage_model_inputs`, so `klt sim` uploads the library and its
+  whole include closure and the run executes this host's pinned PDK bytes;
+  `options.pdk_revision` (the `pdk_version` pin) is asserted and the report
+  records whether the worker's stamp agreed. `probe-check` refuses a report
+  that did not execute the pinned model library and this repository's
+  composed library, by source digest.
+- `probe-check` is block-specific: it holds the report to the `joint` set,
+  resolves all 45 corners on the pinned PDK, runs `evaluate_probes`, and
+  writes `records/<record-id>.{md,json}` with the report, the PDK-relative
+  composed library and every kept deck and log in the bundle. A record is
+  written whatever the verdict — `pass`, `fail`, or `error` for an
+  incomplete or foreign report — and only a `pass` record exits 0. The
+  toolchain pins are checked without a local ngspice: the PDK against the
+  local install, the ngspice floor against the report's engine.
+- `klt sim` sizes a batch job's serial bound as `options.timeout_s` times
+  the corner count; a large grid needs a smaller per-corner budget
+  (`--timeout-s`) than klt's 120 s default, or sharding (`--hosts`).
+  Manifest `params` and a supply sweep without `--supply <source>=v1,v2` are
+  refused rather than silently dropped.
+
 ## Result reconciliation
 
 `report.build_record()` requires a nonempty requested grid and exactly one
@@ -108,7 +223,10 @@ stderr and exits 1. A recorded run still writes its error record first.
 - `sim/pdk.json` — required. `{"name": ..., "default_variant": ...,
   "model_lib": "path/relative/to/variant/dir", "design_include": "...",
   "search_roots": [...]}`. See `pdk.py`'s module docstring for the full
-  shape. Discovered install dirs (env var, `PDK_ROOT`, `search_roots`) are
+  shape. Committed for sky130A: `name` `sky130` (so `SKY130_PDK_PATH` pins a
+  variant directory directly), `default_variant` `sky130A` and `model_lib`
+  `libs.tech/combined/sky130.lib.spice`, the combined library whose sections
+  name the joint corners of spec Section 6.1. Discovered install dirs (env var, `PDK_ROOT`, `search_roots`) are
   anchored to an absolute, lexically normalized path (`os.path.abspath`; no
   symlink resolution) against the cwd at discovery time, so a relative root
   such as `PDK_ROOT=../pdks` keeps working when ngspice runs in its own
@@ -127,7 +245,10 @@ stderr and exits 1. A recorded run still writes its error record first.
   to `toolchain.check()`/`summary()` are validated the same way. A file that
   declares the same key twice — `_` commentary keys included — is likewise
   rejected at parse time, naming the file and the duplicate key
-  (see `strict_json.py`).
+  (see `strict_json.py`). The committed file pins `pdk_version` to the
+  whole first `SOURCES` line of the pinned install, `open_pdks f6eeac7...`
+  (the spec Section 2 pin with its `open_pdks ` prefix, which is what
+  `Pdk.version` reports), `ngspice_min_major` to 47 and `python_min` to 3.9.
 - `sim/<experiment-slug>/testbench/tb.json` — one per experiment. See
   `testbench.py`'s module docstring for the manifest schema.
 
@@ -190,6 +311,7 @@ From `sim/`:
 python3 -m harness.cli list
 python3 -m harness.cli run <experiment-slug> --corners mos
 python3 -m harness.cli selftest <experiment-slug>
+python3 -m harness.cli klt-request <experiment-slug>      # stage it as a klt sim request instead
 ```
 
 ### Which corners a run uses
@@ -318,7 +440,10 @@ those leftovers can be deleted.)
 `harness/` needs no third-party dependencies — everything above is Python
 standard library, so it runs the same way in a fresh agent container as on a
 developer box, once `sim/pdk.json` points it at an installed PDK and
-`ngspice` is on `PATH`.
+`ngspice` is on `PATH`. The hermetic tests under `sim/tests/` need neither:
+they build a sky130A-shaped PDK tree around the committed library fixture
+(`tests/fixtures/sky130.lib.spice`, the 24 named sections of the pinned
+library) and run no simulator.
 
 ## Why extend in place rather than fork this package per block
 
