@@ -493,10 +493,10 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
     verdict["ungraded"] = [k for k, v in verdict["comparisons"].items() if v is None]
     ok = bool(codes) and not problems and all(v is True for v in verdict["comparisons"].values())
     status = "error" if not codes else ("pass" if ok else "fail")
-    fleet = fleet_state(report)
-    if set_report is not None:
-        fleet = fleet or {}
-        fleet["set"] = set_summary(json.loads(Path(set_report).read_text()))
+    # two separate facts: units the fleet left unrun, and the set this ran under
+    unrun = fleet_state(report)
+    envelope = None if set_report is None else set_summary(json.loads(Path(set_report).read_text()))
+    fleet = {**(unrun or {}), **({"set": envelope} if envelope else {})}
     stem = _stem(report_path)
     rec = {
         "record_id": stem,
@@ -517,36 +517,54 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
                      companions={"set-report.json": set_report} if set_report is not None else None)
     rows = "\n".join(f"| {k} | {codes[int(k)] / 1e6:.4f} |" for k in sorted(codes, key=int))
     comparisons = "\n".join(f"| {k} | {v} |" for k, v in verdict["comparisons"].items())
-    if not full:
+    if not codes:
+        kind = "nothing graded"
+    elif not full:
         kind = "subset spot check"
     else:
         kind = "full sweep, reference corner (R4 span and R2 graded)" if reference else \
                "full sweep, passive extreme (interior code graded; R4 span and R2 apply at the reference corner only)"
-    spot = verdict.get("spot_check") or {}
+    # a record with no readings states no span, direction or code
+    readings_md = ""
+    if codes:
+        spot = verdict.get("spot_check") or {}
+        residual = verdict.get("residual")
+        readings_md = (
+            f"- Declared trim direction: s = {verdict.get('declared_direction')} (observed {verdict.get('observed_direction')})\n"
+            f"- Strictly monotone: {verdict.get('strictly_monotone')}; largest adjacent step: "
+            f"{_khz(verdict.get('max_abs_step_hz'))}\n"
+            f"- Span: {verdict['f_min_hz'] / 1e6:.3f} MHz (code {verdict['code_at_f_min']}) to "
+            f"{verdict['f_max_hz'] / 1e6:.3f} MHz (code {verdict['code_at_f_max']})\n"
+            f"- code_opt: {verdict.get('code_opt')}; residual "
+            f"{'n/a' if residual is None else f'{residual * 100:.3f} %'}; "
+            f"unused codes {verdict.get('unused_codes_low_end')} / {verdict.get('unused_codes_high_end')}\n"
+            + (f"- Spot check: code_opt in {spot.get('code_opt_range')}; interior {spot.get('interior')} "
+               f"({spot.get('note') or 'bracketed'})\n" if spot else "")
+        )
     problems_md = "\n".join(f"- {line}" for line in problems)
+    unrun_md = ""
+    if unrun:
+        unrun_md = (
+            f"\n## Fleet\n\n{unrun.get('unrun_units')} of {unrun['job_ceiling'].get('unit_count')} "
+            f"unit(s) never ran: {unrun.get('unlaunched_shards')} shard(s) left submitted, not launched; "
+            f"resumable with `klt sim <request> --resume --wait-for-capacity 600`\n"
+        )
+    set_md = ""
+    if envelope:
+        set_md = "\nSet submission (`set-report.json`): " + "; ".join(
+            f"member {m['index']} `{m['request']}` {m['status']}"
+            + (f" ({m['error_code']})" if m.get("error_code") else "")
+            + (f", {len(m['job_ids'])} job(s)" if m.get("job_ids") else "")
+            for m in envelope["members"]) + "\n"
     (records / f"{stem}.md").write_text(
         f"# Oscillator code-sweep record {stem}\n\n"
         f"Schematic-stage characterization of design/rcosc.spice; it claims no spec-row signoff.\n\n"
         f"- Status: **{status}** ({backend})\n- Corner: `{point.corner_id}`\n- Units: {len(codes)} code(s); {kind}\n"
-        f"- Declared trim direction: s = {verdict.get('declared_direction')} (observed {verdict.get('observed_direction')})\n"
-        f"- Strictly monotone: {verdict.get('strictly_monotone')}; largest adjacent step: "
-        f"{_khz(verdict.get('max_abs_step_hz'))}\n"
-        f"- Span: {verdict.get('f_min_hz', 0) / 1e6:.3f} MHz (code {verdict.get('code_at_f_min')}) to "
-        f"{verdict.get('f_max_hz', 0) / 1e6:.3f} MHz (code {verdict.get('code_at_f_max')})\n"
-        f"- code_opt: {verdict.get('code_opt')}; residual {verdict.get('residual', 0) * 100:.3f} %; "
-        f"unused codes {verdict.get('unused_codes_low_end')} / {verdict.get('unused_codes_high_end')}\n"
-        + (f"- Spot check: code_opt in {spot.get('code_opt_range')}; interior {spot.get('interior')} "
-           f"({spot.get('note') or 'bracketed'})\n" if spot else "")
+        + readings_md
         + f"- Levels (worst unit): VOH min {voh} V, VOL max {vol} V\n"
         + (f"\n## Report problems\n\n{problems_md}\n" if problems else "")
-        + (f"\n## Fleet\n\n{fleet.get('unrun_units')} of {(fleet.get('job_ceiling') or {}).get('unit_count')} "
-           f"unit(s) never ran: {fleet.get('unlaunched_shards')} shard(s) left submitted, not launched; "
-           f"resumable with `klt sim <request> --resume --wait-for-capacity 600`\n" if fleet else "")
-        + ("\nSet submission (`set-report.json`): " + "; ".join(
-            f"member {m['index']} `{m['request']}` {m['status']}"
-            + (f" ({m['error_code']})" if m.get("error_code") else "")
-            + (f", {len(m['job_ids'])} job(s)" if m.get("job_ids") else "")
-            for m in fleet["set"]["members"]) + "\n" if fleet and fleet.get("set") else "")
+        + unrun_md
+        + set_md
         + f"\n| Comparison (proposed target) | Holds |\n|---|---|\n{comparisons}\n\n"
         f"| Code | f (MHz) |\n|---|---|\n{rows}\n"
     )

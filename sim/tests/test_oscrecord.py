@@ -135,6 +135,9 @@ class OscRecordTest(unittest.TestCase):
         self.assertEqual(rec["fleet"]["job_ceiling"]["job_bound_s"], 240.0)
         self.assertIn("4 unit(s) are 'error' (lost_shard): shared vCPU budget exceeded", markdown)
         self.assertIn("4 of 4 unit(s) never ran: 2 shard(s) left submitted", markdown)
+        self.assertIn("0 code(s); nothing graded", markdown)
+        for claim in ("R2 graded", "Span:", "residual", "Declared trim direction"):
+            self.assertNotIn(claim, markdown)
 
     def test_a_local_report_carries_no_fleet_block(self):
         self.assertIsNone(oscrecord.fleet_state(report(unit(3, f_clk=16e6))))
@@ -169,6 +172,21 @@ class OscRecordTest(unittest.TestCase):
         self.assertIn("$HOME/s/tt/tt.request.json", kept)
         self.assertNotIn(str(Path.home()), kept)
         self.assertIn("member 1 `ll.request.json` error (not_launched)", markdown)
+
+    def test_a_run_that_completed_in_a_set_is_not_said_to_have_unrun_units(self):
+        body = report(*[unit(c, f_clk=f, voh=1.8, vol=0.0) for c, f in sweep(range(256)).items()],
+                      backend="batch")
+        envelope = {"request_count": 1, "requests": [
+            {"index": 0, "request": "tt.request.json", "status": "ok", "exit_code": 0, "job_ids": ["klt-sim-a"]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "set-report.json").write_text(json.dumps(envelope))
+            _, rec = self.write(tmp, body, full=True, set_report=Path(tmp) / "set-report.json")
+            markdown = (Path(tmp) / "records" / f"{rec['record_id']}.md").read_text()
+        self.assertEqual(rec["status"], "pass")
+        self.assertEqual(list(rec["fleet"]), ["set"])
+        self.assertIn("member 0 `tt.request.json` ok, 1 job(s)", markdown)
+        for claim in ("never ran", "## Fleet", "--resume"):
+            self.assertNotIn(claim, markdown)
 
     def test_mislabelled_run_is_refused(self):
         body = report(unit(3, f_clk=16e6))
