@@ -1,0 +1,31 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+klt_step_begin 0 unknown1
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: vd2: has no value, DC 0 assumed
+Note: vc: has no value, DC 0 assumed
+
+No. of Data Rows : 1
+klt_step_end 0 op1
+op__rx = 2.7510635998e+03
+op__ru = 3.0233193377e+03
+op__idn = 5.2398696733e-05
+op__idp = 5.2170568105e-06
+klt_step_begin 1 unknown2
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: vd2: has no value, DC 0 assumed
+Note: vc: has no value, DC 0 assumed
+
+No. of Data Rows : 1
+klt_step_end 1 ac2
+ac__cx1 = 2.0060045000e-11
+ac__cx2 = 2.0060045000e-11
+ngspice-47 done
