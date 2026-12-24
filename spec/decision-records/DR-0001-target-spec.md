@@ -229,14 +229,19 @@ This record does not decide the topology, the compensation, chopping or delay
 technique, the trim word length beyond the minimum the step and coverage rows
 imply, or the resistor flavor.
 
-**Ratification.** This record and all thirteen rows are proposed. When ready
-for ratification, push the status change on this same PR (#7). For full
-adoption mark the record and all rows `RATIFIED`. For partial adoption mark
-only the selected rows `RATIFIED` and leave the others proposed.
-Then request fresh EE and market reviews of that commit from
-distinct reviewers who authored neither the PR nor the design. Any later push
-requires fresh reviews on the new head. Once the operator ratifies and
-`2am/ratification` is green, merge the reviewed commit per `CLAUDE.md`.
+**Ratification.** This record and all thirteen rows are proposed. The PR
+that introduces them (#7) merges them at `proposed` and ratifies nothing. A
+later PR ratifies them, carrying the evidence that ratification is judged on.
+(Operator ruling of 2026-12-23, recorded in the
+[PR #7 discussion](https://github.com/2AMLogic/sky130-rcosc/pull/7#issuecomment-8016327854).)
+That later PR makes the status change. For full adoption it marks the record
+and all rows `RATIFIED`. For partial adoption it marks only the selected rows
+`RATIFIED` and leaves the others proposed. The status change is pushed before
+EE and market reviews of that commit are requested from distinct reviewers who
+authored neither that PR nor the design. Any later push requires fresh reviews
+on the new head. Once the operator ratifies and `2am/ratification` is green,
+the reviewed commit merges per `CLAUDE.md`. Until then, design work treats the
+rows as proposed targets.
 
 ## Alternatives considered
 

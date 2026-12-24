@@ -2,11 +2,12 @@
 
 **Status: proposed — not ratified.** This document is drafted per issue #1 and
 filed by [DR-0001](decision-records/DR-0001-target-spec.md), also `Status:
-proposed`. When ready, mark the rows submitted for ratification `RATIFIED`
-on PR #7 before requesting fresh EE and market reviews of that commit. The
-reviewers must be distinct and neither may have authored the PR or the design.
-The rows become commitments when the operator ratifies, `2am/ratification`
-is green and the reviewed commit merges per `CLAUDE.md`.
+proposed`. PR #7 merges it at that status. A later PR ratifies it: that PR
+marks the rows submitted for ratification `RATIFIED` before requesting EE and
+market reviews of that commit. The reviewers must be distinct and neither may
+have authored that PR or the design. The rows become commitments when the
+operator ratifies, `2am/ratification` is green and the reviewed commit merges
+per `CLAUDE.md`.
 
 Every row states its basis. A basis is one of:
 
