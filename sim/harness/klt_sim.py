@@ -209,7 +209,15 @@ def build_request(
             "request does not; sweep the supply source (--supply) instead, and take the "
             "temperature from the manifest"
         )
-    steps = analysis_steps(tb.analyses, tb.measure)
+    if tb.measure_forms:
+        if len(tb.analyses) != 1:
+            raise ValueError(f"{tb.name}: 'measure_forms' need exactly one analysis")
+        kind, _, args = tb.analyses[0].strip().partition(" ")
+        steps = None
+        analysis = {"kind": kind, "args": args.strip()}
+    else:
+        steps = analysis_steps(tb.analyses, tb.measure)
+        analysis = None
     process = []
     for corner in corners:
         libraries = corner.libraries or (None,) * len(corner.sections)
@@ -242,16 +250,30 @@ def build_request(
         "netlist": str(netlist),
         "models": models,
         "corners": {"process": process, "temperature_c": list(tb.temperatures_c)},
-        "analysis_steps": [
+        "options": options,
+    }
+    if analysis is not None:
+        # scalar request: the klt measurement forms (crossings, cycle_mean,
+        # energy, windowed) are refused inside analysis_steps[]
+        kind = analysis["kind"]
+        qualifier = _qualifier(kind)
+        request["analysis"] = analysis
+        request["measurements"] = [
+            {key: (qualifier.sub("", value) if key == "expr" else value) for key, value in form.items()}
+            for form in (
+                *tb.measure_forms,
+                *({"name": name, "expr": expr} for name, expr in tb.measure.items()),
+            )
+        ]
+    else:
+        request["analysis_steps"] = [
             {
                 "name": step.name,
                 "analysis": {"kind": step.kind, "args": step.args},
                 "measurements": [{"name": name, "expr": expr} for name, expr in step.measurements],
             }
             for step in steps
-        ],
-        "options": options,
-    }
+        ]
     if supply_v:
         request["corners"]["supply_v"] = {name: list(values) for name, values in supply_v.items()}
     return request

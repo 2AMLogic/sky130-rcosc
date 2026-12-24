@@ -1,0 +1,69 @@
+{
+  "name": "oscillator-code-sweep",
+  "netlist": "code_sweep.spice",
+  "description": "CLK_OUT frequency at every 8-bit TRIM code of design/rcosc.spice (issue #15) at tt, 25 C and 1.80 V, 20 fF load: the reference code sweep of spec Section 6.3 step 1, schematic-stage. The eight trim sources are swept together by index (one unit per code) through `harness.cli klt-request --supply`.",
+  "claim": "Characterization only: a schematic-stage record of f(code) with the declared trim direction s = -1 (more code, more timing capacitance, lower frequency). No spec row is signed off by this record.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 1.8,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    25
+  ],
+  "corners": [
+    "tt"
+  ],
+  "analyses": [
+    "tran 0.05n 3u 0 0.2n"
+  ],
+  "measure": {
+    "voh": "vecmax(tran1.v(clk_out))",
+    "vol": "vecmin(tran1.v(clk_out))"
+  },
+  "measure_forms": [
+    {
+      "name": "f_clk",
+      "unit": "Hz",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "1u",
+        "to": "3u",
+        "max": 400,
+        "reduce": [
+          "period"
+        ],
+        "value_from": "frequency"
+      }
+    },
+    {
+      "name": "n_rise",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "1u",
+        "to": "3u",
+        "max": 400
+      }
+    }
+  ],
+  "dut": {
+    "path": "../../../design/rcosc.spice",
+    "sha256": "14bbc2f2d2b10a095fc3bd099fa30e55c55ec05c0b49540f15acaa78329e4ff1"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated",
+    "extra": {
+      "stage": "schematic",
+      "signoff": "none",
+      "declared_trim_direction": "-1 (frequency decreases with the code)",
+      "units": "f_clk in Hz; n_rise counts rising CLK_OUT crossings of 0.9 V in [1, 3] us"
+    },
+    "notes": [
+      "Code k sets TRIMi = bit i of k; the direction is declared before the sweep: s = -1, frequency strictly decreases with the code.",
+      "Schematic-stage record: it claims no spec-row signoff (spec/target-spec.md is Status: proposed)."
+    ]
+  }
+}
