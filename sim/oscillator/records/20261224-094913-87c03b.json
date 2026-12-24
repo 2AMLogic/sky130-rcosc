@@ -1,0 +1,71 @@
+{
+  "record_id": "20261224-094913-87c03b",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: a schematic-stage record of f(code) with the declared trim direction s = -1 (more code, more timing capacitance, lower frequency). No spec row is signed off by this record.",
+  "status": "fail",
+  "backend": "local",
+  "corner": "tt_25c_1.80v",
+  "report_problems": [],
+  "codes": {
+    "99": 18594928.986140583
+  },
+  "judge": {
+    "corner_id": "tt_25c_1.80v",
+    "codes_measured": 1,
+    "full_sweep": false,
+    "f_min_hz": 18594928.986140583,
+    "f_max_hz": 18594928.986140583,
+    "code_at_f_min": 99,
+    "code_at_f_max": 99,
+    "headroom_low_hz": 4000000.0,
+    "declared_direction": -1,
+    "comparisons": {
+      "R3_direction": true,
+      "R3_step_le_80k": false,
+      "R4_span_reaches_12.0_to_20.64_MHz": false,
+      "levels_0.1VDD_to_0.9VDD": true
+    },
+    "observed_direction": -1,
+    "strictly_monotone": true,
+    "max_abs_step_hz": null,
+    "voh_max_v": 1.931131076,
+    "vol_min_v": -0.1095957804
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "b3c6ecc111c2d5e8c68bc1ab0692e6505e62b0eb2e604218cb1d4147ede5e919",
+    "remote": null
+  },
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "14bbc2f2d2b10a095fc3bd099fa30e55c55ec05c0b49540f15acaa78329e4ff1",
+      "body_sha256": "7b4a827dad7462549e8dbb9b8f1ee93e61747d1a87ba93c9245a86388050db1a"
+    },
+    "netlist_sha256": "b3c6ecc111c2d5e8c68bc1ab0692e6505e62b0eb2e604218cb1d4147ede5e919"
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev1089+g2f405e20e83a",
+    "klt_git_commit": "2f405e20e83ad427075651a0e68dfeb73d928c55",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:37Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "report_redacted": true
+}

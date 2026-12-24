@@ -225,7 +225,12 @@ MANIFEST_KEYS = (
     "checks",
     "options",
     "evidence",
+    "dut",
+    "measure_forms",
 )
+
+#: The line a fragment marks as the place the design netlist goes.
+DUT_MARKER = "* @dut@"
 
 #: Parameter names the harness itself defines per PVT point. Manifest
 #: ``params`` may not reuse them (case-insensitive), and neither may a
@@ -470,6 +475,13 @@ class Testbench:
     #: then. When set, composed decks include ``frozen_netlist``.
     frozen_netlist: Path | None = field(default=None, repr=False, compare=False)
     frozen_manifest: Path | None = field(default=None, repr=False, compare=False)
+    #: The design netlist embedded at ``* @dut@`` (:func:`embed_dut`): its
+    #: path relative to the testbench directory, the sha256 of the committed
+    #: file and of the body that was embedded.  ``None`` without a ``dut``.
+    dut: dict | None = field(default=None, repr=False, compare=False)
+    #: ``klt sim`` measurement-form objects (``crossings``, ``cycle_mean``,
+    #: ``energy``, ``windowed`` ...) passed through beside ``measure``.
+    measure_forms: tuple = field(default=(), repr=False, compare=False)
 
     @property
     def experiment(self) -> str:
@@ -541,6 +553,7 @@ class Testbench:
             "manifest_sha256": self.manifest_sha256,
             "nominal_supply_v": self.nominal_supply_v,
             "supply_tolerance": self.supply_tolerance,
+            **({"dut": dict(self.dut)} if self.dut else {}),
         }
 
 
@@ -768,6 +781,29 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
     if not netlist.is_file():
         raise FileNotFoundError(f"{manifest_path}: netlist {netlist} does not exist")
     netlist_bytes = netlist.read_bytes()
+    dut = None
+    if "dut" in manifest:
+        spec = manifest["dut"]
+        if not isinstance(spec, dict) or set(spec) != {"path", "sha256"} or not all(
+            isinstance(v, str) and v.strip() for v in spec.values()
+        ):
+            raise ValueError(
+                f"{manifest_path}: 'dut' must be an object {{\"path\", \"sha256\"}} naming the "
+                "design netlist (relative to the testbench directory) and its sha256"
+            )
+        dut_path = (directory / spec["path"]).resolve()
+        if not dut_path.is_file():
+            raise FileNotFoundError(f"{manifest_path}: dut {dut_path} does not exist")
+        netlist_bytes, body_sha = embed_dut(
+            netlist_bytes, dut_path.read_bytes(), spec["path"], spec["sha256"], manifest_path
+        )
+        dut = {"path": spec["path"], "sha256": spec["sha256"],
+               "body_sha256": body_sha}
+    forms = manifest.get("measure_forms", [])
+    if not isinstance(forms, list) or not all(isinstance(f, dict) for f in forms):
+        raise ValueError(
+            f"{manifest_path}: 'measure_forms' must be a JSON array of klt sim measurement objects"
+        )
 
     raw_measure = _require(manifest, "measure", manifest_path)
     if not isinstance(raw_measure, dict):
@@ -836,9 +872,44 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
         evidence=extensions,
         manifest_bytes=manifest_bytes,
         netlist_bytes=netlist_bytes,
+        dut=dut,
+        measure_forms=tuple(forms),
     )
     validate_netlist(tb)
     return tb
+
+
+def embed_dut(fragment: bytes, dut: bytes, path: str, sha256: str, manifest_path: Path) -> tuple[bytes, str]:
+    """``fragment`` with its ``* @dut@`` line replaced by the body of ``dut``,
+    and the sha256 of that embedded body.
+
+    The body is the design netlist as xschem wrote it minus its ``**``
+    comment lines and the trailing ``.end``: the same reduction a deck
+    includes, so the harness's own rules (no ``.end`` in a fragment) hold
+    for the embedded copy too.  ``sha256`` must match the committed file,
+    so a testbench cannot silently simulate a design other than the one
+    named in its manifest.
+    """
+    if hashlib.sha256(dut).hexdigest() != sha256:
+        raise ValueError(
+            f"{manifest_path}: dut sha256 mismatch for {path}: manifest says {sha256}, "
+            f"file hashes to {hashlib.sha256(dut).hexdigest()}"
+        )
+    body = [
+        line for line in dut.decode("utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("**") and line.strip() != ".end"
+    ]
+    lines = fragment.decode("utf-8").split("\n")
+    markers = [i for i, line in enumerate(lines) if line.strip() == DUT_MARKER]
+    if len(markers) != 1:
+        raise ValueError(
+            f"{manifest_path}: the fragment must carry the line '{DUT_MARKER}' exactly once "
+            f"(found {len(markers)}); it is where the design netlist is embedded"
+        )
+    lines[markers[0]] = "\n".join(body)
+    out = "\n".join(lines).encode("utf-8")
+    body_sha = hashlib.sha256("\n".join(body).encode("utf-8")).hexdigest()
+    return out, body_sha
 
 
 def _write_frozen(path: Path, data: bytes) -> None:

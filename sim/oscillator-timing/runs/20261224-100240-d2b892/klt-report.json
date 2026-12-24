@@ -1,0 +1,701 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "$HOME/.local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "request",
+      "lines": [
+        "set numdgt=10"
+      ],
+      "sha256": "sha256:1991b38f07644710a81848f6b6dd7d4f62a6eb843e6eb9f486190cc126aff54a"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "868ffd03b13913ab2b6029260c1195b64a5151a90096983fc8664f3fd16aefeb",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "868ffd03b13913ab2b6029260c1195b64a5151a90096983fc8664f3fd16aefeb"
+      }
+    ],
+    "max_workers": 1,
+    "netlist_identity": "sha256:fa515f3387157cb4e5d8d4c7bd0521883e722b36fef379450ced4a2c810f91b3",
+    "corner_section_libs": [
+      {
+        "name": "sky130.lib.spice",
+        "path": null,
+        "scope": "external",
+        "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      }
+    ],
+    "portable_artifacts": {
+      "substitutions": [
+        {
+          "token": "$CORNER_DIR",
+          "stands_for": "per-corner artifact directory"
+        },
+        {
+          "token": "$SECTION_LIB_DIR_0",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$REQUEST_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$ARTIFACTS_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$HOME",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        }
+      ]
+    },
+    "device_multiplier": {
+      "findings": [],
+      "note": "13 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XC_f1 (sky130_fd_pr__cap_mim_m3_1), XC_d1 (sky130_fd_pr__cap_mim_m3_1), XC_f2 (sky130_fd_pr__cap_mim_m3_1), XC_d2 (sky130_fd_pr__cap_mim_m3_1), XC_f3 (sky130_fd_pr__cap_mim_m3_1), +8 more. Their vendor-mult/m= pair was not cross-checked."
+    },
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    },
+    "timeout_preflight_warning": "options.timeout_s (900s) looks implausible for a tran analysis with ~3.22e+05 timepoints (0.05n step, 16.1u window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 6.44e+03s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 10,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"clk_standby_max\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"f_clk\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"i_active\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"i_standby_1\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"i_standby_2\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"i_standby_3\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"n_fall\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"t_start\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"voh\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vol\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"clk_standby_max\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"f_clk\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"i_active\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"i_standby_1\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"i_standby_2\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"i_standby_3\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"n_fall\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"t_start\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"voh\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vol\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev1089+g2f405e20e83a",
+    "klt_git_commit": "2f405e20e83ad427075651a0e68dfeb73d928c55",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@2f405e20e83ad427075651a0e68dfeb73d928c55",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-11T08:36:34Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:868ffd03b13913ab2b6029260c1195b64a5151a90096983fc8664f3fd16aefeb",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "t_start",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 15,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 15
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 15
+      }
+    },
+    {
+      "name": "f_clk",
+      "unit": "Hz",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 17699629.315764505,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 17699629.315764505
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 17699629.315764505
+      }
+    },
+    {
+      "name": "n_fall",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 36,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 36
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 36
+      }
+    },
+    {
+      "name": "i_active",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -8.68599e-05,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -8.68599e-05
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -8.68599e-05
+      }
+    },
+    {
+      "name": "i_standby_1",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -1.48118e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -1.48118e-06
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -1.48118e-06
+      }
+    },
+    {
+      "name": "i_standby_2",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -1.13798e-06,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -1.13798e-06
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -1.13798e-06
+      }
+    },
+    {
+      "name": "i_standby_3",
+      "unit": "A",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -8.86949e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -8.86949e-07
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -8.86949e-07
+      }
+    },
+    {
+      "name": "clk_standby_max",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.5829e-07,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.5829e-07
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.5829e-07
+      }
+    },
+    {
+      "name": "voh",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.9353205337,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.9353205337
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.9353205337
+      }
+    },
+    {
+      "name": "vol",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -0.1112035258,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -0.1112035258
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -0.1112035258
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+      "process": "tt",
+      "supply_v": {
+        "vvdd": 1.8,
+        "vt0": 1.8,
+        "vt1": 0.0,
+        "vt2": 1.8,
+        "vt3": 1.8,
+        "vt4": 1.8,
+        "vt5": 1.8,
+        "vt6": 1.8,
+        "vt7": 0.0
+      },
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 89.822,
+      "peak_rss_bytes": 610050048,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "t_start",
+          "value": 15,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.7416043520305212e-07,
+              2.47556052169294e-07,
+              3.09205333900847e-07,
+              3.6744859492767806e-07,
+              4.243635556796079e-07,
+              4.808934076232906e-07,
+              5.368779658091921e-07,
+              5.927848571891663e-07,
+              6.485815783548242e-07,
+              7.042671734209144e-07,
+              7.600555223690655e-07,
+              8.158735118372218e-07,
+              8.720876878387467e-07,
+              9.281980513757618e-07,
+              9.840366625057505e-07
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "name": "f_clk",
+          "value": 17699629.315764505,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.0402648648662276e-06,
+              1.096456611654995e-06,
+              1.1527369862965438e-06,
+              1.209191290139443e-06,
+              1.2655908029385903e-06,
+              1.3220124689949837e-06,
+              1.37825197340115e-06,
+              1.4346220744338755e-06,
+              1.4909081407535951e-06,
+              1.5472089573032666e-06,
+              1.603497279954505e-06,
+              1.6597932963109166e-06,
+              1.7161872279112024e-06,
+              1.772681488099166e-06,
+              1.829219431355177e-06,
+              1.885882314383281e-06,
+              1.942601534286163e-06,
+              1.998981286375065e-06,
+              2.0556357207474247e-06,
+              2.112244313023702e-06,
+              2.1688845228420148e-06,
+              2.2254278029929307e-06,
+              2.2820814215091464e-06,
+              2.338614442398184e-06,
+              2.395265317830529e-06,
+              2.451800855675349e-06,
+              2.5084483079571565e-06,
+              2.5649882878114215e-06,
+              2.6216344804878988e-06,
+              2.6781770853557947e-06,
+              2.73482937817607e-06,
+              2.7913655588161983e-06,
+              2.8480277162312614e-06,
+              2.9045525311708596e-06,
+              2.9612090492575508e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false,
+            "reductions": {
+              "period": {
+                "n": 34,
+                "mean": 5.649835836445068e-08,
+                "std": 1.4834133493381744e-10,
+                "min": 5.619174678876736e-08,
+                "max": 5.671921990288203e-08
+              }
+            }
+          }
+        },
+        {
+          "name": "n_fall",
+          "value": 36,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.0120937657841697e-06,
+              1.0681720987115128e-06,
+              1.124409343610428e-06,
+              1.1807425772023659e-06,
+              1.237293982885737e-06,
+              1.2937150041693043e-06,
+              1.3499415376898414e-06,
+              1.406181944656367e-06,
+              1.4625583737736207e-06,
+              1.5188553646952375e-06,
+              1.5751579974073887e-06,
+              1.6314459689634854e-06,
+              1.6877124949664531e-06,
+              1.7443191482737058e-06,
+              1.8007761830677492e-06,
+              1.8574115176224387e-06,
+              1.914064537480255e-06,
+              1.970581937410953e-06,
+              2.0271505487616427e-06,
+              2.0837513316080354e-06,
+              2.1403517930953672e-06,
+              2.196965266377944e-06,
+              2.2535413169025005e-06,
+              2.3101532271831685e-06,
+              2.3667260243047626e-06,
+              2.423338671789238e-06,
+              2.47991117960335e-06,
+              2.5365254805771516e-06,
+              2.593098121444719e-06,
+              2.649713540858191e-06,
+              2.706286510033922e-06,
+              2.762900934755196e-06,
+              2.819473463547011e-06,
+              2.876084698958448e-06,
+              2.932657944302588e-06,
+              2.989204766412145e-06
+            ],
+            "edges": [
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall",
+              "fall"
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "name": "i_active",
+          "value": -8.68599e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_standby_1",
+          "value": -1.48118e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_standby_2",
+          "value": -1.13798e-06,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "i_standby_3",
+          "value": -8.86949e-07,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "clk_standby_max",
+          "value": 1.5829e-07,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "voh",
+          "value": 1.9353205337,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vol",
+          "value": -0.1112035258,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/pr-27/sim/oscillator-timing/_klt/code125/out/tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/pr-27/sim/oscillator-timing/_klt/code125/out/tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/corner.cir"
+      },
+      "monte_carlo": null
+    }
+  ]
+}

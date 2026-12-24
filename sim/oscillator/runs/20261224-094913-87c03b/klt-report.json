@@ -1,0 +1,604 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "$HOME/.local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "request",
+      "lines": [
+        "set numdgt=10"
+      ],
+      "sha256": "sha256:1991b38f07644710a81848f6b6dd7d4f62a6eb843e6eb9f486190cc126aff54a"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "b3c6ecc111c2d5e8c68bc1ab0692e6505e62b0eb2e604218cb1d4147ede5e919",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "b3c6ecc111c2d5e8c68bc1ab0692e6505e62b0eb2e604218cb1d4147ede5e919"
+      }
+    ],
+    "max_workers": 1,
+    "netlist_identity": "sha256:fc2b2b8387bd4686f6b70aaf134ee850300ef2efae4245dd6fc24b7e301ba7e3",
+    "corner_section_libs": [
+      {
+        "name": "sky130.lib.spice",
+        "path": null,
+        "scope": "external",
+        "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      }
+    ],
+    "portable_artifacts": {
+      "substitutions": [
+        {
+          "token": "$CORNER_DIR",
+          "stands_for": "per-corner artifact directory"
+        },
+        {
+          "token": "$SECTION_LIB_DIR_0",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$REQUEST_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$ARTIFACTS_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$HOME",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        }
+      ]
+    },
+    "device_multiplier": {
+      "findings": [],
+      "note": "13 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XC_f1 (sky130_fd_pr__cap_mim_m3_1), XC_d1 (sky130_fd_pr__cap_mim_m3_1), XC_f2 (sky130_fd_pr__cap_mim_m3_1), XC_d2 (sky130_fd_pr__cap_mim_m3_1), XC_f3 (sky130_fd_pr__cap_mim_m3_1), +8 more. Their vendor-mult/m= pair was not cross-checked."
+    },
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    },
+    "timeout_preflight_warning": "options.timeout_s (120s) looks implausible for a tran analysis with ~6e+04 timepoints (0.05n step, 3u window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 1.2e+03s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 5,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"f_clk\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"n_rise\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"pw_high\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"voh\"]/observation",
+      "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vol\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"f_clk\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"n_rise\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"pw_high\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"voh\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vol\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.11.dev1089+g2f405e20e83a",
+    "klt_git_commit": "2f405e20e83ad427075651a0e68dfeb73d928c55",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@2f405e20e83ad427075651a0e68dfeb73d928c55",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:37Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:b3c6ecc111c2d5e8c68bc1ab0692e6505e62b0eb2e604218cb1d4147ede5e919",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "f_clk",
+      "unit": "Hz",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 18594928.986140583,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 18594928.986140583
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 18594928.986140583
+      }
+    },
+    {
+      "name": "n_rise",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 37,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 37
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 37
+      }
+    },
+    {
+      "name": "pw_high",
+      "unit": "s",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 37,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 37
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 37
+      }
+    },
+    {
+      "name": "voh",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.931131076,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.931131076
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.931131076
+      }
+    },
+    {
+      "name": "vol",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -0.1095957804,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -0.1095957804
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -0.1095957804
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+      "process": "tt",
+      "supply_v": {
+        "vvdd": 1.8,
+        "vt0": 1.8,
+        "vt1": 1.8,
+        "vt2": 0.0,
+        "vt3": 0.0,
+        "vt4": 0.0,
+        "vt5": 1.8,
+        "vt6": 1.8,
+        "vt7": 0.0
+      },
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 17.365,
+      "peak_rss_bytes": 291381248,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "f_clk",
+          "value": 18594928.986140583,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.0531940853661801e-06,
+              1.1069033190370236e-06,
+              1.1605470751749614e-06,
+              1.2142112921740291e-06,
+              1.2678137823445467e-06,
+              1.3213991045828094e-06,
+              1.3752240299098368e-06,
+              1.4291046040305374e-06,
+              1.4828071607508057e-06,
+              1.5365212579563516e-06,
+              1.5903600039703371e-06,
+              1.644061356338436e-06,
+              1.6978743771965174e-06,
+              1.7517038595689226e-06,
+              1.8055330881344308e-06,
+              1.859560416979596e-06,
+              1.9133504863119838e-06,
+              1.9671302647959097e-06,
+              2.020918333010536e-06,
+              2.074686843854411e-06,
+              2.128486974234664e-06,
+              2.1823774683860756e-06,
+              2.236349322042357e-06,
+              2.2901008970904873e-06,
+              2.3438787520132287e-06,
+              2.3977545807694326e-06,
+              2.451575613668264e-06,
+              2.5053796493093393e-06,
+              2.559121412358877e-06,
+              2.6128582783458428e-06,
+              2.666598194870796e-06,
+              2.7204223344623755e-06,
+              2.774164806969179e-06,
+              2.8279830831492565e-06,
+              2.881668468286441e-06,
+              2.935333482316984e-06,
+              2.989205781180238e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false,
+            "reductions": {
+              "period": {
+                "n": 36,
+                "mean": 5.3778102661501596e-08,
+                "std": 9.248446545451641e-11,
+                "min": 5.3585322238262655e-08,
+                "max": 5.40273288451653e-08
+              }
+            }
+          }
+        },
+        {
+          "name": "n_rise",
+          "value": 37,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.0531940853661801e-06,
+              1.1069033190370236e-06,
+              1.1605470751749614e-06,
+              1.2142112921740291e-06,
+              1.2678137823445467e-06,
+              1.3213991045828094e-06,
+              1.3752240299098368e-06,
+              1.4291046040305374e-06,
+              1.4828071607508057e-06,
+              1.5365212579563516e-06,
+              1.5903600039703371e-06,
+              1.644061356338436e-06,
+              1.6978743771965174e-06,
+              1.7517038595689226e-06,
+              1.8055330881344308e-06,
+              1.859560416979596e-06,
+              1.9133504863119838e-06,
+              1.9671302647959097e-06,
+              2.020918333010536e-06,
+              2.074686843854411e-06,
+              2.128486974234664e-06,
+              2.1823774683860756e-06,
+              2.236349322042357e-06,
+              2.2901008970904873e-06,
+              2.3438787520132287e-06,
+              2.3977545807694326e-06,
+              2.451575613668264e-06,
+              2.5053796493093393e-06,
+              2.559121412358877e-06,
+              2.6128582783458428e-06,
+              2.666598194870796e-06,
+              2.7204223344623755e-06,
+              2.774164806969179e-06,
+              2.8279830831492565e-06,
+              2.881668468286441e-06,
+              2.935333482316984e-06,
+              2.989205781180238e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "name": "pw_high",
+          "value": 37,
+          "unit": "s",
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.0531940853661801e-06,
+              1.1069033190370236e-06,
+              1.1605470751749614e-06,
+              1.2142112921740291e-06,
+              1.2678137823445467e-06,
+              1.3213991045828094e-06,
+              1.3752240299098368e-06,
+              1.4291046040305374e-06,
+              1.4828071607508057e-06,
+              1.5365212579563516e-06,
+              1.5903600039703371e-06,
+              1.644061356338436e-06,
+              1.6978743771965174e-06,
+              1.7517038595689226e-06,
+              1.8055330881344308e-06,
+              1.859560416979596e-06,
+              1.9133504863119838e-06,
+              1.9671302647959097e-06,
+              2.020918333010536e-06,
+              2.074686843854411e-06,
+              2.128486974234664e-06,
+              2.1823774683860756e-06,
+              2.236349322042357e-06,
+              2.2901008970904873e-06,
+              2.3438787520132287e-06,
+              2.3977545807694326e-06,
+              2.451575613668264e-06,
+              2.5053796493093393e-06,
+              2.559121412358877e-06,
+              2.6128582783458428e-06,
+              2.666598194870796e-06,
+              2.7204223344623755e-06,
+              2.774164806969179e-06,
+              2.8279830831492565e-06,
+              2.881668468286441e-06,
+              2.935333482316984e-06,
+              2.989205781180238e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false,
+            "reductions": {
+              "pulse_width": {
+                "n": 38,
+                "min": 1.0794218819762252e-08,
+                "max": 2.6883531455958878e-08,
+                "mean": 2.6271903922989165e-08
+              }
+            }
+          }
+        },
+        {
+          "name": "voh",
+          "value": 1.931131076,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vol",
+          "value": -0.1095957804,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/tmp/probe15/klt1/out/tt_vt01p800_vt11p800_vt20p000_vt30p000_vt40p000_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/tmp/probe15/klt1/out/tt_vt01p800_vt11p800_vt20p000_vt30p000_vt40p000_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/corner.cir"
+      },
+      "monte_carlo": null
+    }
+  ]
+}

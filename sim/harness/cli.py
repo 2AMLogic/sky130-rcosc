@@ -672,6 +672,40 @@ def cmd_probe_check(args: argparse.Namespace) -> int:
     return rc
 
 
+def cmd_osc_record(args: argparse.Namespace) -> int:
+    """Judge an oscillator code-sweep ``klt sim`` report and write its record."""
+    try:
+        tb = load(args.experiment)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    corners = _select_corners(args, tb)
+    if corners is None:
+        return 2
+    from .corners import PvtPoint
+    from . import oscrecord
+
+    if len(corners) != 1:
+        print("error: a report holds one process corner; name it with --corners", file=sys.stderr)
+        return 2
+    try:
+        common = dict(
+            point=PvtPoint(corners[0], tb.temperatures_c[0], tb.nominal_supply_v),
+            backend=args.backend, claim=tb.claim,
+            extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256},
+        )
+        report = absolute_path(args.report)
+        if args.timing:
+            path, rec = oscrecord.record_timing(report, tb.experiment_dir, **common)
+        else:
+            path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset, **common)
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"record: {path} ({rec['status']})")
+    return 0 if rec["status"] == "pass" else 1
+
+
 def _int_at_least(minimum: int):
     """argparse type: an integer >= minimum, else a usage error (exit 2)."""
     def parse(text: str) -> int:
@@ -753,6 +787,18 @@ def build_parser() -> argparse.ArgumentParser:
                             "malformed file)")
     p_klt.set_defaults(func=cmd_klt_request)
 
+    p_osc = sub.add_parser("osc-record",
+                           help="judge an oscillator code-sweep klt sim report and write its record")
+    p_osc.add_argument("experiment")
+    p_osc.add_argument("report", help="the klt sim report (--report-out) to judge")
+    p_osc.add_argument("--corners", default=None,
+                       help="the corner selection the report holds (default: the manifest's)")
+    p_osc.add_argument("--subset", action="store_true",
+                       help="the report holds a subset of the codes (spot check), not a full sweep")
+    p_osc.add_argument("--backend", default=None,
+                       help="check that the report ran on this backend (default: read it from the report)")
+    p_osc.add_argument("--timing", action="store_true",
+                       help="the report is of the timing bench (startup, duty, currents)")
     p_probe = sub.add_parser("probe-check",
                              help="judge a corner-probe klt sim report and write its record")
     p_probe.add_argument("experiment")
@@ -762,6 +808,7 @@ def build_parser() -> argparse.ArgumentParser:
                               "manifest's selection); a partial selection is recorded as such")
     p_probe.add_argument("--allow-toolchain-drift", action="store_true")
     p_probe.set_defaults(func=cmd_probe_check)
+    p_osc.set_defaults(func=cmd_osc_record)
 
     return parser
 

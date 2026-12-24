@@ -24,6 +24,34 @@ library, kept decks and logs) under pdk-corner-probes/corners/. See
 through `klt sim` (`harness.cli klt-request`, then `harness.cli probe-check`),
 not through the harness's local `run_grid`.
 
+## Experiments: `oscillator/` and `oscillator-timing/`
+
+`oscillator/` is the trim code sweep of `design/rcosc.spice` (one unit per
+code). `oscillator-timing/` measures startup, duty cycle, active and standby
+current at the codes given. Run from `sim/`; the staging command prints the
+`klt sim` command to run, then `osc-record` writes the record from the report.
+A request holds one corner: `tt` for the nominal sweep, `ll` and `hh` (`tt`
+MOS, fast and slow passives) for the trim-range checks.
+`osc-record` reads the backend and provenance from the report and refuses one
+whose units are not at the `--corners` selected; the retained report has the
+home directory redacted to `$HOME`.
+
+```sh
+# full 256-code sweep, once per corner (batch fleet)
+python3 -m harness.cli klt-request oscillator --corners tt --timeout-s 300 \
+    --supply "$(cat oscillator/testbench/supply_codes.txt)" --out "$PWD/oscillator/_klt/tt"
+# run the printed `klt sim ... --backend batch --wait-for-capacity 600`, then:
+python3 -m harness.cli osc-record oscillator oscillator/_klt/tt/report.json --corners tt
+
+# timing readings at one code (single unit, may run locally); here code 125
+python3 -m harness.cli klt-request oscillator-timing --backend local --timeout-s 900 \
+    --supply vvdd=1.8,vt0=1.8,vt1=0,vt2=1.8,vt3=1.8,vt4=1.8,vt5=1.8,vt6=1.8,vt7=0 \
+    --out "$PWD/oscillator-timing/_klt/code125"
+# run the printed `klt sim` command, then:
+python3 -m harness.cli osc-record oscillator-timing \
+    oscillator-timing/_klt/code125/report.json --timing --backend local
+```
+
 ## Hermetic tests (`tests/`)
 
 `sim/tests/` runs without ngspice, a PDK or the network:
