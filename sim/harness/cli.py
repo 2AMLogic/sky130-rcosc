@@ -608,8 +608,9 @@ def _supply_axis(text: str) -> dict[str, list[float]]:
     return out
 
 
-def cmd_klt_request(args: argparse.Namespace) -> int:
-    """Stage a ``klt sim`` request for a testbench's grid; run nothing."""
+def _klt_grid(args: argparse.Namespace):
+    """``(testbench, corners, supply axis)`` of a ``klt sim`` staging command,
+    or the exit status after printing why there is none."""
     try:
         tb = load(args.experiment)
     except (FileNotFoundError, ValueError) as exc:
@@ -628,6 +629,15 @@ def cmd_klt_request(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"error: --supply {args.supply!r}: {exc}", file=sys.stderr)
         return 2
+    return tb, corners, supply
+
+
+def cmd_klt_request(args: argparse.Namespace) -> int:
+    """Stage a ``klt sim`` request for a testbench's grid; run nothing."""
+    grid = _klt_grid(args)
+    if isinstance(grid, int):
+        return grid
+    tb, corners, supply = grid
     pdk = _resolve_pdk()
     if pdk is None:
         return 1
@@ -662,28 +672,10 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
     its ``-o`` is that corner's name and ``osc-record`` finds the report at
     ``<out>/out/<corner>/report.json``.
     """
-    try:
-        tb = load(args.experiment)
-    except (FileNotFoundError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-    if tb.supply_tolerance and not args.supply:
-        print(f"error: {tb.experiment} sweeps supply (supply_tolerance "
-              f"{tb.supply_tolerance}); a klt sim request names the swept source: "
-              "pass --supply <source>=v1,v2[,v3]", file=sys.stderr)
-        return 2
-    try:
-        supply = _supply_axis(args.supply) if args.supply else None
-    except ValueError as exc:
-        print(f"error: --supply {args.supply!r}: {exc}", file=sys.stderr)
-        return 2
-    cli_names = parse_corner_list(args.corners) if args.corners is not None else None
-    try:
-        names = select_corner_names(cli_names, tb.corners)
-        corners = resolve_corners(names)
-    except CornerSelectionError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+    grid = _klt_grid(args)
+    if isinstance(grid, int):
+        return grid
+    tb, corners, supply = grid
     pdk = _resolve_pdk()
     if pdk is None:
         return 1
@@ -694,10 +686,10 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
     staged = []
     try:
         out_root.mkdir(parents=True, exist_ok=False)
-        for name, corner in zip(names, corners):
+        for corner in corners:
             staged.append(klt_sim.prepare(
-                tb, pdk, [corner], out_root / name, pdk_revision=pins.get("pdk_version"),
-                request_name=name, supply_v=supply, timeout_s=args.timeout_s,
+                tb, pdk, [corner], out_root / corner.name, pdk_revision=pins.get("pdk_version"),
+                request_name=corner.name, supply_v=supply, timeout_s=args.timeout_s,
                 hosts=args.hosts, capacity_retries=args.capacity_retries, announce=False,
             ))
     except (OSError, ValueError) as exc:
@@ -707,8 +699,8 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
     print("  " + " ".join(klt_sim.set_command(
         [request for request, _, _ in staged], out_root / "out", out_root / "set-report.json",
         max_in_flight=args.max_in_flight)))
-    for (request, _, _), name in zip(staged, names):
-        print(f"request {name}: {request}")
+    for (request, _, _), corner in zip(staged, corners):
+        print(f"request {corner.name}: {request}")
         print(f"report will be at: {klt_sim.member_report(out_root / 'out', request)}")
     return 0
 
