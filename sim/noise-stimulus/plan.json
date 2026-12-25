@@ -1,0 +1,167 @@
+{
+ "_comment": "Declared before the graded run (issue #31; spec Section 7.4). Changing anything here, the netlist or the generator after a result is seen needs a new declaration.",
+ "point": {
+  "corner": "tt",
+  "temp_c": 25,
+  "vdd": 1.8,
+  "load_f": 2e-14,
+  "trim_code": 125
+ },
+ "dut": {
+  "path": "design/rcosc.spice",
+  "sha256": "40b3a646d1265715c923e8814cbdaef769b3da6aa6e4eda0a81effbffaaa33fd"
+ },
+ "included": {
+  "bias chain": [
+   "XM_bias_sw",
+   "XR_bias",
+   "XM_bias",
+   "XM_biasp",
+   "XM_biasm"
+  ],
+  "reference ladder and header": [
+   "XM_ref_sw",
+   "XR_ref1",
+   "XR_ref2",
+   "XR_ref3"
+  ],
+  "high comparator": [
+   "XM_cmp_h_in_l",
+   "XM_cmp_h_in_r",
+   "XM_cmp_h_tail",
+   "XM_cmp_h_mir_l",
+   "XM_cmp_h_mir_r",
+   "XM_cmp_h_i1_n",
+   "XM_cmp_h_i1_p",
+   "XM_cmp_h_i2_n",
+   "XM_cmp_h_i2_p"
+  ],
+  "low comparator": [
+   "XM_cmp_l_in_l",
+   "XM_cmp_l_in_r",
+   "XM_cmp_l_tail",
+   "XM_cmp_l_mir_l",
+   "XM_cmp_l_mir_r",
+   "XM_cmp_l_i1_n",
+   "XM_cmp_l_i1_p",
+   "XM_cmp_l_i2_n",
+   "XM_cmp_l_i2_p"
+  ],
+  "timing resistor and drive": [
+   "XR_tim",
+   "XM_drv_i1_n",
+   "XM_drv_i1_p",
+   "XM_drv_i2_n",
+   "XM_drv_i2_p"
+  ],
+  "latch": [
+   "XM_lat_sn_pa",
+   "XM_lat_sn_pb",
+   "XM_lat_sn_na",
+   "XM_lat_sn_nb",
+   "XM_lat_rn_pa",
+   "XM_lat_rn_pb",
+   "XM_lat_rn_na",
+   "XM_lat_rn_nb",
+   "XM_lat_q_pa",
+   "XM_lat_q_pb",
+   "XM_lat_q_na",
+   "XM_lat_q_nb",
+   "XM_lat_qb_pa",
+   "XM_lat_qb_pb",
+   "XM_lat_qb_pc",
+   "XM_lat_qb_na",
+   "XM_lat_qb_nb",
+   "XM_lat_qb_nc"
+  ],
+  "divider": [
+   "XM_ff_m1_n",
+   "XM_ff_m1_p",
+   "XM_ff_mn_pa",
+   "XM_ff_mn_pb",
+   "XM_ff_mn_na",
+   "XM_ff_mn_nb",
+   "XM_ff_m2i_n",
+   "XM_ff_m2i_p",
+   "XM_ff_m2_n",
+   "XM_ff_m2_p",
+   "XM_ff_s1_n",
+   "XM_ff_s1_p",
+   "XM_ff_sn_pa",
+   "XM_ff_sn_pb",
+   "XM_ff_sn_na",
+   "XM_ff_sn_nb",
+   "XM_ff_si_n",
+   "XM_ff_si_p",
+   "XM_ff_s2_n",
+   "XM_ff_s2_p"
+  ],
+  "output buffer": [
+   "XM_out_i1_n",
+   "XM_out_i1_p",
+   "XM_out_i2_n",
+   "XM_out_i2_p"
+  ],
+  "conducting trim gates at code 125": [
+   "XM_tg_f0_n",
+   "XM_tg_f0_p",
+   "XM_tg_f2_n",
+   "XM_tg_f2_p",
+   "XM_tg_f3_n",
+   "XM_tg_f3_p",
+   "XM_tg_f4_n",
+   "XM_tg_f4_p",
+   "XM_tg_f5_n",
+   "XM_tg_f5_p",
+   "XM_tg_f6_n",
+   "XM_tg_f6_p"
+  ]
+ },
+ "band_hz": [
+  390.625,
+  250000000.0
+ ],
+ "analysis_frequencies_per_octave": 4,
+ "generator": {
+  "interval_s": 2.5e-10,
+  "ratio": 2,
+  "stages": 24,
+  "seed": 3100001
+ },
+ "bias": {
+  "tran_step_s": 5e-11,
+  "settle_s": 4e-07,
+  "output_periods": 2,
+  "grid_v": 0.01,
+  "refine_grid_v": 0.005
+ },
+ "estimator": {
+  "records": 8192,
+  "segment": 128
+ },
+ "sampling": {
+  "plan": "fixed, evaluated once",
+  "alpha_total": 0.05,
+  "split": "Bonferroni, equal share to every auto and pair interval at every analysis frequency, controls included"
+ },
+ "limits": {
+  "density": 0.2,
+  "coherency": 0.2
+ },
+ "controls": {
+  "duplicate_pair": [
+   "XM_cmp_h_in_l",
+   "XM_cmp_h_in_r"
+  ],
+  "gain_source": "XM_cmp_h_in_l",
+  "gain": 1.3
+ },
+ "injection_check": {
+  "window_starts": [
+   0,
+   4194304
+  ],
+  "samples": 1200,
+  "relative_tolerance": 1e-06
+ }
+}

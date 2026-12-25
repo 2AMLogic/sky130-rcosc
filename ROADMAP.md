@@ -113,8 +113,11 @@ Beside that chain, two spec checks are outstanding:
   run).** PR #35 (merged) added the extractor and benches but no record. #30 was
   closed automatically on that merge. The record still has to be run and
   committed, which needs #30 reopened or a follow-up issue.
-- **Transient-noise stimulus for the R11 jitter row (#31, open, ready).** No
-  stimulus is qualified, so no jitter result can count.
+- **Transient-noise stimulus for the R11 jitter row (#31).** A stimulus is
+  qualified at the nominal point, code 125
+  ([record](sim/noise-stimulus/records/20261225-174640-ae13942.md)). R11 is not
+  graded: the noise-on oscillator run, crossing-error enclosures and band
+  extension have no issue yet.
 
 ## Later
 
