@@ -9,6 +9,7 @@ Testbenches and PVT corner results (ngspice). harness/ carries the generic sim-h
 | `waveform.py` | Complete periods between like-direction CLK_OUT crossings at half the point's VDD, mean frequency, duty cycle, startup time from the EN rising edge, and RMS period / cycle-to-cycle jitter (`measure_waveform`), judged against a `WaveformLimits` (`evaluate_waveform`). |
 | `trim.py` | The 1-point digital trim calibration at 25 °C / 1.80 V: every adjacent code pair is checked for strict monotonicity (`check_monotonicity`) before the bracketed binary search (`calibrate`), and an end code is flagged as a trim clip. |
 | `vtsweep.py` | The voltage/temperature sweep at that one nominal trim code: signed percent error per point and the worst absolute error (`evaluate_vt_sweep`); a point measured at any other code is refused. |
+| `phasetime.py` | Core phase times (spec Section 6.3 step 3): per phase the ramp start voltage, trip crossing, comparator decision, latch and drive-switch events, the delay share `d` of Section 5, and the ramp-law sum against the measured core period. |
 | `oscmodel.py` | The synthetic behavioural RC oscillator the hermetic tests run against, with planted faults (startup transient, deterministic period jitter, asymmetric duty cycle, stalled output). |
 | `targets.py` | The draft target numbers the extractors default to; every extractor takes them as keyword overrides. |
 | `joint_corners.py` | The 45 joint `(MOS, R, C)` process corners of spec Section 6.1 as the `joint` corner set: 24 named by the PDK library, 21 composed at run time into a bench-local library with exactly the Section 6.1 substitutions; the include comparison against the pinned MOS template, the deck A probe comparisons within 0.1 %, and the NC-21 control. |
@@ -95,6 +96,23 @@ when the target falls between adjacent codes (`code_opt`), locates in a gap
 (`code_opt_range`) when it does not, calls a clip when the target lies
 beyond a measured end code, and leaves ungraded (`None`, so the record
 fails) when the subset cannot tell.
+
+## Experiments: `comparator-delay/` and `comparator-delay-rc/`
+
+The core phase-time check at the nominal point (tt, 25 C, 1.80 V, TRIM code
+125). `comparator-delay/` is the internal-node transient, run at two solver
+settings; `comparator-delay-rc/` forces the drive low and high and ramps `CAP`
+from a source, which gives the ramp law its `R`, `V_inf` and `C` without the
+oscillation period. Three single-unit runs, run from `sim/`:
+
+```sh
+python3 -m harness.cli phase-request --out "$PWD/comparator-delay/_klt/nominal"
+# run the three printed `klt sim` commands (local; tens of minutes), then:
+python3 -m harness.cli phase-record comparator-delay/_klt/nominal
+```
+
+`phase-record` exits 1 and records `fail` when a check fails. The waveforms
+are too large to commit; the record names them by sha256.
 
 ## Hermetic tests (`tests/`)
 

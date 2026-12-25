@@ -166,6 +166,7 @@ def build_request(
     timeout_s: float | None = None,
     hosts: int | None = None,
     capacity_retries: int | None = None,
+    capture: Sequence[str] | None = None,
 ) -> dict:
     """The ``klt sim`` request for ``corners`` of testbench ``tb`` on ``pdk``.
 
@@ -186,6 +187,10 @@ def build_request(
     so each job's bound is ``timeout_s`` times its own unit count; a shard
     refused for capacity is re-launched in up to ``capacity_retries`` further
     passes (``batch.capacity_retries``; ``klt sim``'s sharded default is 3).
+    ``capture`` names node vectors whose waveforms the run brings home
+    (``options.waveforms`` / ``waveform_vectors``); ``klt sim`` refuses
+    waveforms for ``analysis_steps[]``, so such a request is scalar and the
+    testbench must have exactly one analysis.
     Manifest ``params``, and a fragment that reads the harness-owned PVT
     parameters, have no request equivalent and are refused rather than
     dropped.
@@ -218,7 +223,7 @@ def build_request(
             "request does not; sweep the supply source (--supply) instead, and take the "
             "temperature from the manifest"
         )
-    if tb.measure_forms:
+    if tb.measure_forms or capture:
         if len(tb.analyses) != 1:
             raise ValueError(f"{tb.name}: 'measure_forms' need exactly one analysis")
         kind, _, args = tb.analyses[0].strip().partition(" ")
@@ -251,6 +256,8 @@ def build_request(
         "keep_artifacts": keep_artifacts,
         "portable_artifacts": keep_artifacts,
     }
+    if capture:
+        options.update(waveforms=True, waveform_vectors=list(capture), keep_artifacts=True)
     if tb.options:
         options["ngspice_options"] = _ngspice_options(tb.options)
     if pdk_revision is not None:
