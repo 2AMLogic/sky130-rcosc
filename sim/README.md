@@ -108,6 +108,7 @@ oscillation period. Three single-unit runs, run from `sim/`:
 ```sh
 python3 -m harness.cli phase-request --out "$PWD/comparator-delay/_klt/nominal"
 # run the three printed `klt sim` commands (local; tens of minutes), then:
+# (grading window [5, 8] us after EN: shorter than spec Section 7.1, no signoff)
 python3 -m harness.cli phase-record comparator-delay/_klt/nominal
 ```
 
