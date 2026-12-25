@@ -12,7 +12,8 @@ job is the canary's: each klayout-tools gap met on the way is filed against the
 tool ([CLAUDE.md](CLAUDE.md)).
 
 Status as of 2026-12-25, `main` @ `91e1165` (issue and pull request states read
-from GitHub the same day). This file orders the work. It is not evidence and not
+from GitHub the same day; the #30 and PR #35 entries were updated after that PR
+merged, `main` @ `713543c`). This file orders the work. It is not evidence and not
 the spec: the targets live in [spec/target-spec.md](spec/target-spec.md),
 results live as append-only records under `sim/`, and the README `Status` block
 is the stage of record. `WORK_PLAN.md` is a generated snapshot of the tracker,
@@ -106,11 +107,12 @@ trim range cannot clip ([CLAUDE.md](CLAUDE.md)).
 
 ## Next
 
-Beside that chain, two spec checks have their own issues:
+Beside that chain, two spec checks are outstanding:
 
-- **Comparator delay share and core phase times (#30, open, blocked).** It waits
-  on PR #35 (open), which adds the extractor and benches but no record. The
-  record still has to be run and committed after it lands.
+- **Comparator delay share and core phase times (#30, closed; record not yet
+  run).** PR #35 (merged) added the extractor and benches but no record. #30 was
+  closed automatically on that merge. The record still has to be run and
+  committed, which needs #30 reopened or a follow-up issue.
 - **Transient-noise stimulus for the R11 jitter row (#31, open, ready).** No
   stimulus is qualified, so no jitter result can count.
 
@@ -129,7 +131,6 @@ how far up the ladder this block is meant to go (see the open questions).
 ## Blocked and waiting
 
 - **#16** is blocked by #15, and **#3** by #15 and #16.
-- **#30** is blocked by PR #35.
 - **#15** needs fleet capacity for its sweeps and its `loom:operator` label
   cleared (see [Now](#now)).
 - **Ratification** of the spec waits on an operator decision on a later PR. It
@@ -157,9 +158,9 @@ Only what the repository already rules out:
    vehicle? No issue exists for layout or any later step.
 2. [spec/target-spec.md](spec/target-spec.md#11-risks-and-open-items) lists
    harness gaps against the proposed spec. Joint corner composition has landed
-   (#14), and #30 and #31 cover phase-time probes and the jitter stimulus. #16
-   leaves the remaining gaps out of scope, so its results are characterization
-   and not a row signoff. When should the rest be closed, and under which
+   (#14), the phase-time probes landed with PR #35 (their record has not run), and
+   #31 covers the jitter stimulus. #16 leaves the remaining gaps out of scope,
+   so its results are characterization and not a row signoff. When should the rest be closed, and under which
    issues?
 3. Is the Stretch column of the target table (for example 32.0 MHz, ±1.2%
    post-trim accuracy) something to pursue after the Target column is met, or a
