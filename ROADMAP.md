@@ -4,62 +4,117 @@ sky130-rcosc is an open-source canary block: a trimmed 1.8 V CMOS relaxation RC
 oscillator on the sky130 open PDK, designed and verified by AI agents with
 xschem, ngspice and klayout-tools ([README](README.md)). It is driving toward a
 self-contained 16.0 MHz on-chip clock whose digital trim word calibrates out the
-foundry RC spread at one point (25 °C, 1.8 V) and then holds the draft target
-table in the [README](README.md#target-specification-draft--engineering-to-ratify-see-issue-1)
+foundry RC spread at one point (25 °C, 1.8 V) and then holds the proposed
+target specification ([spec/target-spec.md](spec/target-spec.md))
 across 1.62–1.98 V, -40 to 125 °C and the joint MOS and passive `(R, C)`
 corners, with every claim traced to a recorded testbench result. Its second
 job is the canary's: each klayout-tools gap met on the way is filed against the
 tool ([CLAUDE.md](CLAUDE.md)).
 
-Status as of 2026-12-21, `main` @ `6c19547`. This file orders the work. It is
-not evidence and not the spec: the targets live in the [README](README.md)
-table until `spec/` is ratified, results live as append-only records under
-`sim/`, and the README `Status` block is the stage of record. `WORK_PLAN.md`
-is a generated snapshot of the tracker, not direction.
+Status as of 2026-12-25, `main` @ `91e1165` (issue and pull request states read
+from GitHub the same day; the #30 and PR #35 entries were updated after that PR
+merged, `main` @ `713543c`). This file orders the work. It is not evidence and not
+the spec: the targets live in [spec/target-spec.md](spec/target-spec.md),
+results live as append-only records under `sim/`, and the README `Status` block
+is the stage of record. `WORK_PLAN.md` is a generated snapshot of the tracker,
+not direction.
 
 ## Where it stands
 
-The README `Status` block reads `Design stage: spec` and
-`Area (measured, post-layout): not yet measured`. Nothing is designed, taped
-out or measured.
+The README `Status` block reads `Design stage: schematic-sim` and
+`Area (measured, post-layout): not yet measured`. There is a schematic and a
+first set of schematic-level records at the nominal point. There is no layout,
+nothing is taped out and nothing is measured.
+
+The specification is on `main` and still `proposed`, not ratified:
+[spec/target-spec.md](spec/target-spec.md), filed by
+[DR-0001](spec/decision-records/DR-0001-target-spec.md) (PR #7, merged; #1,
+closed). Ratifying it is an operator decision, taken on a later PR after an EE
+review and a market review ([CLAUDE.md](CLAUDE.md)). No issue or PR for that
+ratification is open. Until then, design work treats the rows as proposed
+targets and does not relax them.
 
 Done and on `main`:
 
-- The oscillator measurement harness (#2, closed): waveform, 1-point trim
-  calibration and voltage/temperature sweep extractors, and a synthetic
-  behavioural oscillator with planted faults that the hermetic tests run
-  against ([sim/README.md](sim/README.md)).
-- Headless CI: `npm run check:ci` runs the hermetic tests, the reuse-lock check
-  and the static layout toolchain pin check, with no PDK
-  ([.github/workflows/ci.yml](.github/workflows/ci.yml),
-  [layout/README.md](layout/README.md)).
+- The oscillator measurement harness (#2, closed) and headless CI
+  (`npm run check:ci`, no PDK needed) ([sim/README.md](sim/README.md),
+  [.github/workflows/ci.yml](.github/workflows/ci.yml)).
+- The 45 joint MOS and passive `(R, C)` corners (#14, closed), composed in
+  [sim/harness/joint_corners.py](sim/harness/joint_corners.py). The
+  [probe record](sim/pdk-corner-probes/records/20261224-074546-6eb7dd2.md)
+  passes at 25 °C. It checks the corner composition, not the oscillator.
+- A transistor-level design built from `sky130_fd_pr` primitives, with an
+  8-bit trim bank and divide-by-two output
+  ([design/rcosc.spice](design/rcosc.spice),
+  [design notes](design/design-notes.md); PR #27, merged).
+- The code-sweep path to the batch fleet and the grading of passive-extreme
+  spot checks (PR #28, merged).
 
-Not on `main`:
+Recorded results for the current netlist. Both are **schematic level and
+nominal only** (`tt`, 25 °C, 1.80 V), and neither signs off a spec row:
 
-- A specification. [spec/](spec/README.md) is empty; the target table is a
-  DRAFT and the harness defaults mirror it
-  ([sim/harness/targets.py](sim/harness/targets.py)).
-- Any schematic ([design/](design/README.md)), any testbench or simulation
-  record ([sim/](sim/README.md)), any layout, any measurement
-  ([measurements/](measurements/README.md)).
+- [Timing record at code 125](sim/oscillator-timing/records/20261224-100430-806fb1.md),
+  status `pass`, schematic level, nominal only: `CLK_OUT` 17.69 MHz, first
+  rising edge 159 ns after `EN`, duty 49.5-49.9 %, active current 86.8 µA,
+  standby 7.1 nA. Code 125 is not the calibrated code.
+- [One-code record at code 110](sim/oscillator/records/20261224-100459-3fbf0a.md),
+  status `fail`, schematic level, nominal only: 18.20 MHz. One code cannot show
+  the required trim span.
+
+No full code sweep has run and no calibrated code exists. The recorded
+submission of the three sweeps was refused by the batch fleet and no unit ran
+([refusal record](sim/oscillator/records/20261224-154249-08f776.md), status
+`error`).
+
+## Known limits of the design
+
+From [design/design-notes.md](design/design-notes.md). These are schematic-stage
+design arithmetic and estimates, not recorded results:
+
+- **The design does not claim R6** (held-code frequency within ±2.5 %). The
+  xhrpoly timing resistor alone drifts about -5.8 % at 125 °C and +2.8 % at
+  -40 °C.
+- Comparator delay is estimated at 14-23 % of the core period, and is the
+  dominant supply- and temperature-sensitive term.
+- Trim headroom at the fast passive extreme (`ll`) is unverified and may not
+  exist.
+- At `tt_ll`, steps near code 0 are expected to exceed the proposed 80 kHz
+  bound.
+- Bias current varies about ±17 % over the supply range, roughly ±2 % of
+  frequency.
+- The fine trim unit is close to the minimum MIM size.
 
 ## Now
 
-- **Ratify the target specification (#1, PR #7).** PR #7 adds
-  `spec/target-spec.md` and `DR-0001` at `Status: proposed`. It is the founding
-  record: every later result is judged against it. See
-  [Blocked and waiting](#blocked-and-waiting) for what holds it.
+The current chain is #15, then #16, the two open children of #3.
+
+- **Nominal sweep and trim-range checks (#15, open).** The design has landed;
+  what remains is the full `tt` code sweep with readings at the calibrated code,
+  and checks at the `ll` and `hh` passive extremes. It waits on those runs
+  getting through the batch fleet (commands in
+  [sim/README.md](sim/README.md)); the admission fault that held them
+  (2AMLogic/2am#10101) is closed, but no sweep record has followed. It also carries `loom:operator` and
+  `loom:triage`, after the fleet's curation step refused this repository, so no
+  builder takes it until that is cleared. If an extreme clips, the design
+  changes and the records are retaken.
+- **45-corner campaign (#16, open, blocked).** One-point trim on every corner,
+  then the held-code temperature and supply sweep. It waits on #15 for the
+  netlist to characterize.
+
+#3 stays open and blocked until both are done. The sweeps must cross the passive
+`(R, C)` extremes with the MOS corners and account for comparator delay, so the
+trim range cannot clip ([CLAUDE.md](CLAUDE.md)).
 
 ## Next
 
-- **Transistor-level design and corner characterization (#3).** A
-  `sky130_fd_pr` schematic under `design/` with no ideal behavioural
-  comparators or switches in the DUT, then 1-point trim calibration and
-  voltage/temperature sweeps across the joint MOS and passive corners, committed
-  as append-only records under `sim/`. This is the step that moves the README
-  stage from `spec` to `schematic-sim`. The sweep must cross the passive
-  `(R, C)` extremes with the MOS corners and account for comparator delay, so
-  the trim range cannot clip ([CLAUDE.md](CLAUDE.md)).
+Beside that chain, two spec checks are outstanding:
+
+- **Comparator delay share and core phase times (#30, closed; record not yet
+  run).** PR #35 (merged) added the extractor and benches but no record. #30 was
+  closed automatically on that merge. The record still has to be run and
+  committed, which needs #30 reopened or a follow-up issue.
+- **Transient-noise stimulus for the R11 jitter row (#31, open, ready).** No
+  stimulus is qualified, so no jitter result can count.
 
 ## Later
 
@@ -75,13 +130,11 @@ how far up the ladder this block is meant to go (see the open questions).
 
 ## Blocked and waiting
 
-- **PR #7 (closes #1)** waits on ratification. A spec row needs an EE review and
-  a market review from distinct reviewers, neither the author, then the operator
-  ratifies and the `2am/ratification` status turns green; a new push starts the
-  reviews over ([CLAUDE.md](CLAUDE.md), [README](README.md)). The hold is
-  tracked in #5, which is an auto-maintained digest and not a work item.
-- **#3** is blocked by #1: the design is sized and verified against the
-  ratified rows, and agents do not relax them to pass.
+- **#16** is blocked by #15, and **#3** by #15 and #16.
+- **#15** needs fleet capacity for its sweeps and its `loom:operator` label
+  cleared (see [Now](#now)).
+- **Ratification** of the spec waits on an operator decision on a later PR. It
+  does not block design or simulation.
 
 ## Not planned
 
@@ -102,11 +155,13 @@ Only what the repository already rules out:
 
 1. How far up the README stage ladder is this block meant to go: does it stop
    at `extracted-verified`, or is a tape-out intended, and if so on what
-   vehicle? No issue exists past the schematic-sim step (#3).
-2. PR #7 lists harness gaps against the proposed spec (no adjacent-code step
-   check, no composition of passive corners, no comparator-delay probe, no
-   solver-convergence check, no jitter controls, no `sim/pdk.json` on `main`)
-   and none has an issue. Should they be closed before #3 starts, or inside it?
+   vehicle? No issue exists for layout or any later step.
+2. [spec/target-spec.md](spec/target-spec.md#11-risks-and-open-items) lists
+   harness gaps against the proposed spec. Joint corner composition has landed
+   (#14), the phase-time probes landed with PR #35 (their record has not run), and
+   #31 covers the jitter stimulus. #16 leaves the remaining gaps out of scope,
+   so its results are characterization and not a row signoff. When should the rest be closed, and under which
+   issues?
 3. Is the Stretch column of the target table (for example 32.0 MHz, ±1.2%
    post-trim accuracy) something to pursue after the Target column is met, or a
    reference only?

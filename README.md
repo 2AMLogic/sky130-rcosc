@@ -11,27 +11,33 @@ It generates a self-contained on-chip CMOS clock from matched SKY130 precision p
 
 ```
 Area (measured, post-layout): not yet measured
-Design stage: spec
+Design stage: schematic-sim
 ```
 
-<!-- The two fields above are correct as they stand for a repo where nothing is
-     built yet, so there is nothing to fill in here — only to keep current. They
+<!-- Keep the two fields above current. Design stage rests on the transistor-level
+     netlist design/rcosc.spice and its simulation record
+     sim/oscillator-timing/records/20261224-100430-806fb1.md. They
      are a fixed-location summary a chip-level integrator reads without parsing
      the prose below, so the keys, their spelling, and their order do not change.
 
      Area (measured, post-layout): the as-built area of a DRC-clean,
      LVS-matched layout, as a number with units (e.g. 1.059 mm²), taken from
      this repo's own committed measurement. Never a target, a plan, or an
-     estimate — the ratified bound is the AREA row of the target-specification
-     table below. Until a layout exists, the literal "not yet measured".
+     estimate — the bound is the Area row of the target-specification table
+     below, proposed until ratified. Until a layout exists, the literal "not yet measured".
 
      Design stage: exactly one token, from this ladder, in order —
      spec | schematic-sim | layout-DRC-LVS-clean | extracted-verified | silicon
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Just opened, specification phase.** Nothing is designed yet, nothing has been
-taped out, and nothing has been measured.
+**Schematic stage.** A transistor-level design
+([design/](design/README.md)) has first simulation records, at schematic level
+and the nominal point only (`tt`, 25 °C, 1.80 V; for example the
+[timing record](sim/oscillator-timing/records/20261224-100430-806fb1.md)). No
+trim code is calibrated, no spec row is signed off, there is no layout, nothing
+has been taped out, and nothing has been measured. [ROADMAP.md](ROADMAP.md)
+says what is next.
 
 **Not being built yet:**
 - **Non-volatile OTP/eFuse trim storage or closed-loop crystal FLL calibration.** The digital trim word (`TRIM[N-1:0]`) is presented on input pins and verified across process corners.
@@ -40,7 +46,7 @@ taped out, and nothing has been measured.
 ## Built agent-native
 
 Every specification, decision record, testbench, and line of documentation in
-this repo is produced by AI agents working from a ratified spec and an
+this repo is produced by AI agents working from a written spec and an
 append-only evidence trail — not human-authored work that agents merely
 assisted with. Verification is the product: every claim traces to a recorded
 result. Where the agents hit friction with the open-source tooling — most often
@@ -48,7 +54,7 @@ result. Where the agents hit friction with the open-source tooling — most ofte
 filed as a public issue against the tool itself, so the fix benefits everyone
 using sky130, not just this repo.
 
-## Target specification (DRAFT — engineering to ratify, see issue #1)
+## Target specification (proposed, not ratified)
 
 | Parameter | Target | Stretch |
 |---|---|---|
@@ -61,12 +67,15 @@ using sky130, not just this repo.
 | Active / standby supply current (`tt`, `25 °C`, `1.8 V`) | Active ≤ 120 µA; standby (`EN = 0`) ≤ 200 nA | Active ≤ 60 µA; standby ≤ 50 nA |
 | Area | ≤ 0.025 mm² | ≤ 0.015 mm² |
 
-Issue #1 takes this target spec through review. A separate EE reviewer and a
-separate market reviewer, neither the author of the PR or of the design, read centrally pinned
-instructions and record their reviews against the PR's current head; the
-operator then ratifies, and the `2am/ratification` status turns green. The
-review instructions are not stored in this repo, and a new push to the PR
-starts the reviews over.
+This table is a summary. The full specification is
+[spec/target-spec.md](spec/target-spec.md), filed by
+[DR-0001](spec/decision-records/DR-0001-target-spec.md); both are `proposed`.
+A later PR ratifies them: it marks the rows `RATIFIED`, then a separate EE
+reviewer and a separate market reviewer, neither the author of that PR or of the
+design, read centrally pinned instructions and record their reviews against its
+current head. The operator then ratifies, and the `2am/ratification` status
+turns green. The review instructions are not stored in this repo, and a new
+push to the PR starts the reviews over.
 
 ## Repo layout
 
@@ -75,7 +84,7 @@ design/        schematics (xschem)
 layout/        physical verification (DRC/LVS) + its tooling; artifact locations set by the adopted flow
 measurements/  silicon characterization (empty until tape-out)
 sim/           analog testbenches + PVT corner results
-spec/          ratified spec + decision records
+spec/          target spec (proposed) + decision records
 WORK_LOG.md    chronological record of completed work
 WORK_PLAN.md   backlog snapshot from GitHub labels
 ```
