@@ -66,6 +66,7 @@ block-specific descendant.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime as _dt
 import difflib
 import sys
@@ -770,6 +771,55 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
     return 0 if rec["status"] == "pass" else 1
 
 
+def cmd_phase_request(args: argparse.Namespace) -> int:
+    """Stage the three ``klt sim`` requests of the core phase-time check (both
+    solver settings and the timing-node ramp probe); run nothing."""
+    from . import phasetime
+
+    pdk = _resolve_pdk()
+    if pdk is None:
+        return 1
+    pins = _pdk_pin_preflight(pdk, args.allow_toolchain_drift)
+    if isinstance(pins, int):
+        return pins
+    out = absolute_path(args.out)
+    try:
+        tb = load(SIM_DIR / "comparator-delay")
+        probe = load(SIM_DIR / "comparator-delay-rc")
+        phasetime.check_manifest(tb)
+        vdd = tb.nominal_supply_v
+        runs = [(label, dataclasses.replace(tb, analyses=(analysis,), options=(f"reltol={reltol:g}",)),
+                 phasetime.CAPTURE, phasetime.bench_supply(vdd)) for label, (analysis, reltol) in phasetime.SETTINGS.items()]
+        runs.append(("rc", probe, phasetime.PROBE_CAPTURE, phasetime.bench_supply(vdd, [0.0, vdd])))
+        for label, bench, capture, supply in runs:
+            klt_sim.prepare(bench, pdk, resolve_corners(bench.corners), out / label,
+                            pdk_revision=pins.get("pdk_version"), backend=args.backend,
+                            capture=capture, supply_v=supply, timeout_s=args.timeout_s)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_phase_record(args: argparse.Namespace) -> int:
+    """Judge the reports of a ``phase-request`` run and write its record."""
+    from . import phasetime
+    from .corners import PvtPoint
+
+    try:
+        tb = load(SIM_DIR / "comparator-delay")
+        point = PvtPoint(resolve_corners(tb.corners)[0], tb.temperatures_c[0], tb.nominal_supply_v)
+        path, rec = phasetime.record(
+            absolute_path(args.run_dir), tb.experiment_dir, point=point, claim=tb.claim,
+            extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256},
+            judged_by={"harness_version": HARNESS_VERSION, **git_provenance(SIM_DIR.parent)})
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"record: {path} ({rec['status']})")
+    return 0 if rec["status"] == "pass" else 1
+
+
 def _int_at_least(minimum: int):
     """argparse type: an integer >= minimum, else a usage error (exit 2)."""
     def parse(text: str) -> int:
@@ -897,6 +947,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_osc.add_argument("--set-report", default=None,
                        help="the klt sim --batch-set envelope the report's request ran under; kept "
                             "beside the report and summarised under fleet.set")
+    p_phase = sub.add_parser("phase-request",
+                             help="stage the core phase-time runs (issue #30); run nothing")
+    p_phase.add_argument("--out", required=True)
+    p_phase.add_argument("--backend", default="local")
+    p_phase.add_argument("--timeout-s", type=float, default=5400)
+    p_phase.add_argument("--allow-toolchain-drift", action="store_true")
+    p_phase.set_defaults(func=cmd_phase_request)
+
+    p_phrec = sub.add_parser("phase-record", help="judge a phase-request run and write its record")
+    p_phrec.add_argument("run_dir")
+    p_phrec.set_defaults(func=cmd_phase_record)
+
     p_probe = sub.add_parser("probe-check",
                              help="judge a corner-probe klt sim report and write its record")
     p_probe.add_argument("experiment")
