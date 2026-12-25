@@ -1,0 +1,2 @@
+# noise-stimulus generator and estimator (sim/harness/noisestim.py, issue #31)
+numpy==2.3.5
