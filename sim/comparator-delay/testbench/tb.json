@@ -17,7 +17,7 @@
     "tt"
   ],
   "analyses": [
-    "tran 0.05n 8.02u 0 0.1n"
+    "tran 0.05n 3.02u 0 0.1n"
   ],
   "options": [
     "reltol=1e-3"

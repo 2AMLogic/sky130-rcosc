@@ -107,10 +107,14 @@ oscillation period. Three single-unit runs, run from `sim/`:
 
 ```sh
 python3 -m harness.cli phase-request --out "$PWD/comparator-delay/_klt/nominal"
-# run the three printed `klt sim` commands (local; tens of minutes), then:
-# (grading window [5, 8] us after EN: shorter than spec Section 7.1, no signoff)
+# run the three printed `klt sim` commands (the two transients are slow), then:
+# (grading window [1, 3] us after EN: shorter than spec Section 7.1, no signoff)
 python3 -m harness.cli phase-record comparator-delay/_klt/nominal
 ```
+
+No record is committed yet (issue #30): these runs have not completed end to
+end. `REFP` settles with a time constant of roughly 0.2 us, so it is still
+about 1 % from final at the 1 us window start.
 
 `phase-record` exits 1 and records `fail` when a check fails. The waveforms
 are too large to commit; the record names them by sha256.

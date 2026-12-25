@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import math
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from harness import phasetime as pt
 
@@ -151,6 +155,52 @@ class ProbeTests(unittest.TestCase):
         self.assertAlmostEqual(law["r_ohm"], R, delta=1.0)
         self.assertAlmostEqual(law["c_f"], C, delta=1e-16)
         self.assertAlmostEqual(law["v_inf"], VDD, delta=1e-3)
+
+
+class RecordTests(unittest.TestCase):
+    """``record`` over fabricated klt reports and waveform files."""
+
+    def test_record_is_written_and_a_wrong_ramp_law_fails_it(self):
+        time, waves = synthetic()
+        waves["v(en)"] = [VDD if t >= 0.015e-6 else 0.0 for t in time]
+        waves["v(clk_out)"] = [VDD if (t % 56e-9) < 28e-9 else 0.0 for t in time]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def stage(label, units):
+                directory = root / "run" / label
+                directory.mkdir(parents=True)
+                corners = []
+                for i, (corner_id, t, vectors) in enumerate(units):
+                    names = ["time", *vectors]
+                    doc = {"variables": [{"name": n} for n in names],
+                           "points": list(zip(t, *vectors.values()))}
+                    (directory / f"w{i}.json").write_text(json.dumps(doc))
+                    corners.append({"corner_id": corner_id, "status": "pass",
+                                    "artifacts": {"waveform": f"w{i}.json"}})
+                (directory / "report.json").write_text(json.dumps({"corners": corners}))
+                (directory / f"{label}.request.json").write_text("{}")
+
+            for label in pt.SETTINGS:
+                stage(label, [("tt/novdd/25C", time, waves)])
+            # probe units are only named here; their reduction is patched below
+            stage("rc", [(f"tt/{v:.3f}V/25C", [0.0, 1.0], {"v(cap)": [0, 0], "i(vcap)": [v, v]})
+                         for v in (0.0, VDD)])
+            point = mock.Mock(vdd=VDD, corner_id="tt_25c_1.80v")
+            with mock.patch.object(pt, "WINDOW_S", (0.1e-6, 1.0e-6)), \
+                    mock.patch.object(pt, "probe_from_waves",
+                                      lambda t, cap, i: PROBES["H" if i[0] else "L"]), \
+                    mock.patch.object(pt.oscrecord, "provenance_of",
+                                      lambda *a: {"backend": "local"}):
+                path, rec = pt.record(root / "run", root / "exp", point=point, claim="c", code=125,
+                                      extra={"dut": {"sha256": "0" * 64}}, judged_by={})
+            saved = json.loads(path.read_text())
+            self.assertTrue(saved["checks"]["timing_within_0.05pct"])
+            self.assertEqual(saved["status"], "fail")  # too few periods in a 0.9 us window
+            self.assertFalse(saved["checks"]["at_least_64_core_periods"])
+            text = path.with_suffix(".md").read_text()
+            self.assertIn("claims no spec-row signoff", text)
+            self.assertTrue((root / "exp" / "runs" / rec["record_id"] / "tight-report.json").is_file())
 
 
 class VerdictTests(unittest.TestCase):

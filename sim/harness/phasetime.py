@@ -40,11 +40,11 @@ from .waveform import Trace, crossings
 #: less than this between the two solver settings.
 TIMING_LIMIT = 0.0005
 CONVERGENCE_LIMIT = 0.0005
-#: Grading window after the EN 50 % crossing. Spec Section 7.1 asks for
-#: [5 us, H] with H >= 21 us; this characterization stops at H = 8 us (the
-#: internal-node transient is too slow locally), so it claims no spec row. The
+#: Grading window after the EN 50 % crossing: the [1, 3] us of the existing
+#: benches, not the [5 us, H >= 21 us] of spec Section 7.1 (the internal-node
+#: transient is too slow on the worker), so no spec row is claimed. The
 #: 64-period minimum and the per-cycle frequency band are Section 7.1's.
-WINDOW_S = (5e-6, 8e-6)
+WINDOW_S = (1e-6, 3e-6)
 SPEC_WINDOW_END_S = 21e-6
 MIN_CYCLES = 64
 BAND = 0.05
@@ -53,8 +53,8 @@ ESTIMATE_D = (0.14, 0.23)
 
 #: The two solver settings: ``label -> (analysis, reltol)``.
 SETTINGS = {
-    "base": ("tran 0.05n 8.02u 0 0.1n", 1e-3),
-    "tight": ("tran 0.05n 8.02u 0 0.05n", 1e-4),
+    "base": ("tran 0.05n 3.02u 0 0.1n", 1e-3),
+    "tight": ("tran 0.05n 3.02u 0 0.05n", 1e-4),
 }
 MAX_STEP_S = {"base": 0.1e-9, "tight": 0.05e-9}
 CAPTURE = ("v(cap)", "v(refp)", "v(refn)", "v(cmph)", "v(cmpl)", "v(rn)", "v(sn)",
@@ -371,8 +371,8 @@ def render(rec: Mapping) -> str:
         f"- Netlist: `design/rcosc.spice` sha256 `{rec['extra']['dut']['sha256']}`\n"
         f"- Window: [{settings[labels[0]]['window_s'][0] * 1e6:.3f}, "
         f"{settings[labels[0]]['window_s'][1] * 1e6:.3f}] us of simulated time ({WINDOW_S[0] * 1e6:g} to "
-        f"{WINDOW_S[1] * 1e6:g} us after EN). Spec Section 7.1 asks for H >= {SPEC_WINDOW_END_S * 1e6:g} us; "
-        "this window is shorter, so the record claims no spec-row signoff.\n\n"
+        f"{WINDOW_S[1] * 1e6:g} us after EN). Spec Section 7.1 asks for [5 us, H >= {SPEC_WINDOW_END_S * 1e6:g} us]; "
+        "this window is earlier and shorter, so the record claims no spec-row signoff.\n\n"
         "| Quantity | " + " | ".join(labels) + " |\n|---|" + "---|" * len(labels) + "\n"
     )
     text += row("reltol", lambda s: f"{s['reltol']:g}")

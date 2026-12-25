@@ -257,7 +257,9 @@ def build_request(
         "portable_artifacts": keep_artifacts,
     }
     if capture:
-        options.update(waveforms=True, waveform_vectors=list(capture), keep_artifacts=True)
+        # save_vectors replaces "save all": only the captured nodes stay resident
+        options.update(waveforms=True, waveform_vectors=list(capture), save_vectors=list(capture),
+                       keep_artifacts=True)
     if tb.options:
         options["ngspice_options"] = _ngspice_options(tb.options)
     if pdk_revision is not None:
