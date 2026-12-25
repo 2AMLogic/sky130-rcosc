@@ -928,6 +928,52 @@ class CliTests(PdkTestCase):
         self.assertEqual(rc, 1)
         self.assertIn("timeout_s", stderr)
 
+    def staged_members(self, out: Path, *selection: str) -> dict:
+        """``{member directory: corner names its request holds}`` of one
+        ``klt-set-request``, each request file named for its directory."""
+        rc, stdout, stderr = self.run_cli(
+            "klt-set-request", str(self.experiment), *selection, "--out", str(out)
+        )
+        self.assertEqual((rc, stderr), (0, ""))
+        members = {}
+        for directory in out.iterdir():
+            request_path = directory / f"{directory.name}.request.json"
+            self.assertIn(str(request_path), stdout)
+            request = json.loads(request_path.read_text())
+            members[directory.name] = klt_sim.request_corner_names(request)
+        return members
+
+    def assert_one_member_per_corner(self, members: dict, *selection: str) -> None:
+        self.assertEqual(members, {c.name: [c.name] for c in resolve_corners(list(selection))})
+
+    def test_klt_set_request_stages_every_corner_of_a_set_name(self):
+        members = self.staged_members(self.out, "--corners", "joint")
+        self.assertEqual(len(members), 45)
+        self.assert_one_member_per_corner(members, "joint")
+
+    def test_klt_set_request_expands_the_manifest_s_set_name(self):
+        self.assert_one_member_per_corner(self.staged_members(self.out), "joint")
+
+    def test_klt_set_request_stages_overlapping_selections_once(self):
+        members = self.staged_members(self.out, "--corners", "tt,mos")
+        self.assertEqual(len(members), 5)
+        self.assert_one_member_per_corner(members, "mos")
+
+    def test_klt_set_request_takes_an_explicit_corner_list(self):
+        members = self.staged_members(self.out, "--corners", "tt,ll,hh")
+        self.assertEqual(members, {name: [name] for name in ("tt", "ll", "hh")})
+
+    def test_klt_set_request_refuses_a_bad_selection(self):
+        for selection in ("nope", "tt,,ll"):
+            with self.subTest(selection=selection):
+                rc, _, stderr = self.run_cli(
+                    "klt-set-request", str(self.experiment),
+                    "--corners", selection, "--out", str(self.out),
+                )
+                self.assertEqual(rc, 2)
+                self.assertIn("error:", stderr)
+                self.assertFalse(self.out.exists())
+
     def test_probe_check_takes_a_selection_through_the_cli(self):
         names = ["sf_min_max", "sf_ll", "sf_hh", "sf", "lh"]
         p = self.variant_pdk()
