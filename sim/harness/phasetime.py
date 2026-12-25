@@ -28,11 +28,13 @@ import bisect
 import hashlib
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import oscrecord
+from .testbench import Testbench
 from .waveform import Trace, crossings
 
 #: Spec Section 6.3 step 3: the predicted total agrees with the measured mean
@@ -51,7 +53,11 @@ BAND = 0.05
 #: design/design-notes.md: estimated comparator delay share.
 ESTIMATE_D = (0.14, 0.23)
 
-#: The two solver settings: ``label -> (analysis, reltol)``.
+#: The TRIM code of this check.
+CODE = 125
+#: The two solver settings: ``label -> (analysis, reltol)``. ``base`` is the
+#: ``comparator-delay`` manifest's (:func:`check_manifest`). The stop time leaves
+#: about 5 ns beyond the window end; move it along with ``WINDOW_S``.
 SETTINGS = {
     "base": ("tran 0.05n 3.02u 0 0.1n", 1e-3),
     "tight": ("tran 0.05n 3.02u 0 0.05n", 1e-4),
@@ -65,6 +71,12 @@ PROBE_CAPTURE = ("v(cap)", "v(drv)", "i(vcap)")
 PROBE_UP = (2e-6, 2.035e-6, 0.2, 1.6)
 PROBE_DOWN = (2.04e-6, 2.075e-6, 1.6, 0.2)
 PROBE_GRID = tuple(round(0.25 + 0.05 * i, 2) for i in range(27))  # 0.25 .. 1.55 V
+#: How far the forced ``DRV`` may sit from its rail during the probe ramps, as a
+#: fraction of VDD. The driver's own drop under the ramp current is part of the
+#: network: a DC sweep of the probe deck (tt, 25 C, 1.80 V) gives up to 0.194 V
+#: (high state, CAP at 0.2 V) and 0.096 V (low state, CAP at 1.6 V). The wrong
+#: state is at least 1.6 V off.
+DRIVE_TOLERANCE = 0.2
 
 #: The nodes each phase reads; the decision node is the comparator output.
 PHASES = {
@@ -75,6 +87,28 @@ PHASES = {
 
 class PhaseError(ValueError):
     """Waveforms whose events do not form the oscillator's phase sequence."""
+
+
+def check_manifest(tb: Testbench) -> None:
+    """Raise unless the manifest states the ``base`` solver setting."""
+    analysis, reltol = SETTINGS["base"]
+    options = dict(option.split("=", 1) for option in tb.options)
+    if (tuple(tb.analyses) != (analysis,) or set(options) != {"reltol"}
+            or float(options["reltol"]) != reltol):
+        raise ValueError(f"{tb.name}: manifest analyses {list(tb.analyses)} / options {list(tb.options)} "
+                         f"differ from the base setting {analysis!r}, reltol={reltol:g}")
+
+
+def bench_supply(vdd: float, drive: Sequence[float] | None = None) -> dict[str, list[float]]:
+    """The sources a phase-time request sets, so that every unit's corner id
+    states its supply and TRIM code (and, for the probe, the forced drive
+    ``vchg``, one unit per value)."""
+    units = 1 if drive is None else len(drive)
+    out = {"vvdd": [vdd] * units}
+    out.update({f"vt{i}": [vdd if CODE >> i & 1 else 0.0] * units for i in range(8)})
+    if drive is not None:
+        out["vchg"] = list(drive)
+    return out
 
 
 def interpolate(x: Sequence[float], y: Sequence[float], at: float) -> float:
@@ -178,10 +212,21 @@ class RampProbe:
 
 
 def probe_from_waves(time: Sequence[float], cap: Sequence[float], source_current: Sequence[float],
+                     drive: Sequence[float], rail: float, vdd: float,
                      grid: Sequence[float] = PROBE_GRID) -> RampProbe:
     """A :class:`RampProbe` from the up and down ramps of the probe bench. The
-    source takes ``I(V) - C(V) dV/dt``, so the two sweeps give both."""
-    slope = (PROBE_UP[3] - PROBE_UP[2]) / (PROBE_UP[1] - PROBE_UP[0])
+    source takes ``I(V) - C(V) dV/dt``, so the two sweeps give both.
+    ``drive`` is ``v(drv)``, which must stay at ``rail`` (0 or ``vdd``)
+    throughout the ramps."""
+    start, stop = PROBE_UP[0], PROBE_DOWN[1]
+    during = [interpolate(time, drive, start), interpolate(time, drive, stop),
+              *(v for t, v in zip(time, drive) if start < t < stop)]
+    worst = max(during, key=lambda v: abs(v - rail))
+    if abs(worst - rail) > DRIVE_TOLERANCE * vdd:
+        raise PhaseError(f"v(drv) reaches {worst:.3f} V during the probe ramps; the forced state "
+                         f"is {rail:.3f} V")
+    up_slope, down_slope = ((v1 - v0) / (t1 - t0) for t0, t1, v0, v1 in (PROBE_UP, PROBE_DOWN))
+    span = up_slope - down_slope
     current, capacitance = [], []
     for volts in grid:
         sample = []
@@ -191,8 +236,8 @@ def probe_from_waves(time: Sequence[float], cap: Sequence[float], source_current
                 raise PhaseError(f"v(cap) does not follow the probe ramp at {volts} V")
             sample.append(interpolate(time, source_current, t))
         up, down = sample
-        current.append((up + down) / 2.0)
-        capacitance.append((down - up) / (2.0 * slope))
+        current.append((down * up_slope - up * down_slope) / span)
+        capacitance.append((down - up) / span)
     return RampProbe(tuple(grid), tuple(current), tuple(capacitance))
 
 
@@ -282,11 +327,15 @@ def verdict(settings: Mapping[str, dict]) -> dict:
             "delay_share_vs_estimate": "below" if d < low else "above" if d > high else "within"}
 
 
-def load_waves(report: Mapping, report_path: Path, supply: float | None = None) -> tuple[list, dict, dict]:
+def load_waves(report: Mapping, report_path: Path, drive: float | None = None) -> tuple[list, dict, dict]:
     """``(time, {vector: samples}, file identity)`` of the one unit of
-    ``report`` (the unit whose corner id names ``supply`` volts, when given)."""
-    units = [u for u in report["corners"]
-             if supply is None or f"/{supply:.3f}V/" in u["corner_id"]]
+    ``report`` (the unit whose corner id names ``vchg`` at ``drive`` volts, when
+    given)."""
+    def forced(corner_id: str) -> bool:
+        found = re.search(r"[/_]vchg=([\d.]+)", corner_id)
+        return bool(found) and abs(float(found.group(1)) - drive) < 1e-6
+
+    units = [u for u in report["corners"] if drive is None or forced(u["corner_id"])]
     if len(units) != 1 or units[0].get("status") != "pass":
         raise ValueError(f"{report_path}: expected one passing unit, got "
                          f"{[(u['corner_id'], u.get('status')) for u in units]}")
@@ -301,26 +350,32 @@ def load_waves(report: Mapping, report_path: Path, supply: float | None = None) 
     return list(columns[0]), waves, {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
 
 
-def record(run_dir: Path, experiment_dir: Path, *, point, claim: str, code: int,
+def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
            extra: dict, judged_by: dict) -> tuple[Path, dict]:
     """Judge the three reports under ``run_dir/{base,tight,rc}`` and write the
     append-only record; the waveforms themselves are too large to keep and are
-    named by hash."""
+    named by hash. The corner and the TRIM code are read from the unit ids of
+    all three reports."""
     run_dir = Path(run_dir)
     paths = {label: run_dir / label / "report.json" for label in (*SETTINGS, "rc")}
     reports = {label: json.loads(p.read_text()) for label, p in paths.items()}
+    sources = {label: oscrecord.provenance_of(report, point, None) for label, report in reports.items()}
+    codes = {oscrecord.code_of(str(u.get("corner_id")))
+             for report in reports.values() for u in report["corners"]}
+    if codes != {CODE}:
+        raise ValueError(f"expected every unit at TRIM code {CODE}, the reports hold {sorted(codes)}")
     waveforms: dict = {}
     probes = {}
-    for name, supply in (("H", point.vdd), ("L", 0.0)):
-        time, waves, waveforms[f"probe_{name}"] = load_waves(reports["rc"], paths["rc"], supply)
-        probes[name] = probe_from_waves(time, waves["v(cap)"], waves["i(vcap)"])
+    for name, rail in (("H", point.vdd), ("L", 0.0)):
+        time, waves, waveforms[f"probe_{name}"] = load_waves(reports["rc"], paths["rc"], rail)
+        probes[name] = probe_from_waves(time, waves["v(cap)"], waves["i(vcap)"], waves["v(drv)"],
+                                        rail, point.vdd)
     settings = {}
     for label, (analysis, reltol) in SETTINGS.items():
         time, waves, waveforms[label] = load_waves(reports[label], paths[label])
         settings[label] = {"analysis": analysis, "reltol": reltol, "max_timestep_s": MAX_STEP_S[label],
                            **analyse(time, waves, point.vdd, probes)}
     judged = verdict(settings)
-    source = oscrecord.provenance_of(reports["base"], point, None)
     stem = oscrecord._stem(paths["base"])
     rec = {
         "record_id": stem,
@@ -328,9 +383,9 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str, code: int,
         "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
         "claim": claim,
         **judged,
-        **source,
+        **sources["base"],
         "corner": point.corner_id,
-        "code": code,
+        "code": codes.pop(),
         "limits": {"timing_fraction": TIMING_LIMIT, "period_change_fraction": CONVERGENCE_LIMIT},
         "settings": settings,
         "ramp_law": {
@@ -347,7 +402,9 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str, code: int,
     }
     companions = {f"{label}-report.json": paths[label] for label in ("tight", "rc")}
     for label in paths:
-        request = next((run_dir / label).glob("*.request.json"))
+        request = next((run_dir / label).glob("*.request.json"), None)
+        if request is None:
+            raise ValueError(f"{run_dir / label}: no *.request.json")
         companions[f"{label}-request.json"] = request
     records = oscrecord._store(paths["base"], Path(experiment_dir), rec, companions)
     (records / f"{stem}.md").write_text(render(rec))

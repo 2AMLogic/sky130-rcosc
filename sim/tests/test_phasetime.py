@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 import tempfile
@@ -10,7 +11,10 @@ from pathlib import Path
 from unittest import mock
 
 from harness import phasetime as pt
+from harness.corners import PvtPoint, resolve_corners
+from harness.testbench import load
 
+SIM_DIR = Path(__file__).resolve().parents[1]
 VDD, R, C = 1.8, 8000.0, 1.7e-12
 REFP, REFN = 1.2, 0.6
 TAU = R * C
@@ -137,70 +141,145 @@ class ExtractorTests(unittest.TestCase):
             pt.extract(time, waves, VDD, (0.1e-6, 2e-6))
 
 
+def probe_waves(v_inf, down=pt.PROBE_DOWN):
+    """The probe bench on an ideal RC node pulled to ``v_inf``."""
+    time = [i * 0.05e-9 for i in range(int(2.1e-6 / 0.05e-9) + 1)]
+
+    def source(t):
+        for t0, t1, v0, v1 in (pt.PROBE_UP, down):
+            if t0 <= t <= t1:
+                k = (v1 - v0) / (t1 - t0)
+                v = v0 + k * (t - t0)
+                return v, (v_inf - v) / R - C * k
+        return (0.2, 0.0) if t < pt.PROBE_UP[0] else (1.6, 0.0)
+
+    cap, current = zip(*(source(t) for t in time))
+    return time, {"v(cap)": cap, "i(vcap)": current, "v(drv)": [v_inf] * len(time)}
+
+
+def reduce(time, waves, rail):
+    return pt.probe_from_waves(time, waves["v(cap)"], waves["i(vcap)"], waves["v(drv)"], rail, VDD)
+
+
 class ProbeTests(unittest.TestCase):
-    def test_up_and_down_ramps_separate_current_and_capacitance(self):
-        time = [i * 0.05e-9 for i in range(int(2.08e-6 / 0.05e-9) + 1)]
-
-        def source(t):
-            for t0, t1, v0, v1 in (pt.PROBE_UP, pt.PROBE_DOWN):
-                if t0 <= t <= t1:
-                    k = (v1 - v0) / (t1 - t0)
-                    v = v0 + k * (t - t0)
-                    return v, (VDD - v) / R - C * k
-            return (0.2, 0.0) if t < pt.PROBE_UP[0] else (1.6, 0.0)
-
-        cap, current = zip(*(source(t) for t in time))
-        probe = pt.probe_from_waves(time, cap, current)
+    def check_law(self, probe):
         law = probe.law(0.5, 1.2)
         self.assertAlmostEqual(law["r_ohm"], R, delta=1.0)
         self.assertAlmostEqual(law["c_f"], C, delta=1e-16)
         self.assertAlmostEqual(law["v_inf"], VDD, delta=1e-3)
 
+    def test_up_and_down_ramps_separate_current_and_capacitance(self):
+        self.check_law(reduce(*probe_waves(VDD), VDD))
+
+    def test_each_ramp_uses_its_own_slope(self):
+        down = (2.04e-6, 2.095e-6, 1.6, 0.2)
+        with mock.patch.object(pt, "PROBE_DOWN", down):
+            self.check_law(reduce(*probe_waves(VDD, down), VDD))
+
+    def test_driver_drop_under_load_is_accepted(self):
+        # the extremes of the DC sweep of the real probe deck
+        time, waves = probe_waves(VDD)
+        for rail, level in ((VDD, 1.606), (0.0, 0.096)):
+            reduce(time, {**waves, "v(drv)": [level] * len(time)}, rail)
+
+    def test_wrong_or_unsettled_drive_is_refused(self):
+        time, waves = probe_waves(VDD)
+        with self.assertRaisesRegex(pt.PhaseError, "forced state"):
+            reduce(time, waves, 0.0)
+        glitch = list(waves["v(drv)"])
+        glitch[time.index(next(t for t in time if t > 2.05e-6))] = 0.9
+        with self.assertRaisesRegex(pt.PhaseError, "forced state"):
+            reduce(time, {**waves, "v(drv)": glitch}, VDD)
+
+
+class SetupTests(unittest.TestCase):
+    def test_manifest_states_the_base_setting(self):
+        tb = load(SIM_DIR / "comparator-delay")
+        pt.check_manifest(tb)
+        for changed in ({"options": ("reltol=1e-4",)}, {"analyses": ("tran 0.05n 3u 0 0.1n",)}):
+            with self.subTest(**changed), self.assertRaisesRegex(ValueError, "base setting"):
+                pt.check_manifest(dataclasses.replace(tb, **changed))
+
+    def test_request_sources_encode_the_code_and_exist_in_both_benches(self):
+        rails = pt.bench_supply(VDD, [0.0, VDD])
+        self.assertEqual(sum(1 << i for i in range(8) if rails[f"vt{i}"][0]), pt.CODE)
+        self.assertEqual({len(v) for v in rails.values()}, {2})
+        for bench, drive in (("comparator-delay", None), ("comparator-delay-rc", [0.0])):
+            text = load(SIM_DIR / bench).captured_netlist().decode()
+            declared = {line.split()[0].lower() for line in text.splitlines() if line.startswith("V")}
+            self.assertLessEqual(set(pt.bench_supply(VDD, drive)), declared)
+
+
+def unit_id(rails, i):
+    """klt's corner id for a unit with several swept rails."""
+    joined = "_".join(f"{k}={v[i]:.3f}" for k, v in sorted(rails.items()))
+    return f"tt/{joined}V/25C"
+
 
 class RecordTests(unittest.TestCase):
     """``record`` over fabricated klt reports and waveform files."""
 
-    def test_record_is_written_and_a_wrong_ramp_law_fails_it(self):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
         time, waves = synthetic()
         waves["v(en)"] = [VDD if t >= 0.015e-6 else 0.0 for t in time]
         waves["v(clk_out)"] = [VDD if (t % 56e-9) < 28e-9 else 0.0 for t in time]
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+        for label in pt.SETTINGS:
+            self.stage(label, [(unit_id(pt.bench_supply(VDD), 0), time, waves)])
+        rails = pt.bench_supply(VDD, [0.0, VDD])
+        self.stage("rc", [(unit_id(rails, i), *probe_waves(v)) for i, v in enumerate((0.0, VDD))])
 
-            def stage(label, units):
-                directory = root / "run" / label
-                directory.mkdir(parents=True)
-                corners = []
-                for i, (corner_id, t, vectors) in enumerate(units):
-                    names = ["time", *vectors]
-                    doc = {"variables": [{"name": n} for n in names],
-                           "points": list(zip(t, *vectors.values()))}
-                    (directory / f"w{i}.json").write_text(json.dumps(doc))
-                    corners.append({"corner_id": corner_id, "status": "pass",
-                                    "artifacts": {"waveform": f"w{i}.json"}})
-                (directory / "report.json").write_text(json.dumps({"corners": corners}))
-                (directory / f"{label}.request.json").write_text("{}")
+    def stage(self, label, units):
+        directory = self.root / "run" / label
+        directory.mkdir(parents=True)
+        corners = []
+        for i, (corner_id, t, vectors) in enumerate(units):
+            names = ["time", *vectors]
+            doc = {"variables": [{"name": n} for n in names],
+                   "points": list(zip(t, *vectors.values()))}
+            (directory / f"w{i}.json").write_text(json.dumps(doc))
+            corners.append({"corner_id": corner_id, "status": "pass",
+                            "artifacts": {"waveform": f"w{i}.json"}})
+        report = {"environment": {"backend": {"resolved": "local"}}, "corners": corners}
+        (directory / "report.json").write_text(json.dumps(report))
+        (directory / f"{label}.request.json").write_text("{}")
 
-            for label in pt.SETTINGS:
-                stage(label, [("tt/novdd/25C", time, waves)])
-            # probe units are only named here; their reduction is patched below
-            stage("rc", [(f"tt/{v:.3f}V/25C", [0.0, 1.0], {"v(cap)": [0, 0], "i(vcap)": [v, v]})
-                         for v in (0.0, VDD)])
-            point = mock.Mock(vdd=VDD, corner_id="tt_25c_1.80v")
-            with mock.patch.object(pt, "WINDOW_S", (0.1e-6, 1.0e-6)), \
-                    mock.patch.object(pt, "probe_from_waves",
-                                      lambda t, cap, i: PROBES["H" if i[0] else "L"]), \
-                    mock.patch.object(pt.oscrecord, "provenance_of",
-                                      lambda *a: {"backend": "local"}):
-                path, rec = pt.record(root / "run", root / "exp", point=point, claim="c", code=125,
-                                      extra={"dut": {"sha256": "0" * 64}}, judged_by={})
-            saved = json.loads(path.read_text())
-            self.assertTrue(saved["checks"]["timing_within_0.05pct"])
-            self.assertEqual(saved["status"], "fail")  # too few periods in a 0.9 us window
-            self.assertFalse(saved["checks"]["at_least_64_core_periods"])
-            text = path.with_suffix(".md").read_text()
-            self.assertIn("claims no spec-row signoff", text)
-            self.assertTrue((root / "exp" / "runs" / rec["record_id"] / "tight-report.json").is_file())
+    def record(self):
+        point = PvtPoint(resolve_corners(["tt"])[0], 25, VDD)
+        with mock.patch.object(pt, "WINDOW_S", (0.1e-6, 1.0e-6)):
+            return pt.record(self.root / "run", self.root / "exp", point=point, claim="c",
+                             extra={"dut": {"sha256": "0" * 64}}, judged_by={})
+
+    def relabel(self, label, old, new):
+        path = self.root / "run" / label / "report.json"
+        path.write_text(path.read_text().replace(old, new))
+
+    def test_record_is_written_from_the_reports(self):
+        path, rec = self.record()
+        saved = json.loads(path.read_text())
+        self.assertEqual((saved["code"], saved["backend"]), (pt.CODE, "local"))
+        self.assertTrue(saved["checks"]["timing_within_0.05pct"])
+        self.assertEqual(saved["status"], "fail")  # too few periods in a 0.9 us window
+        self.assertFalse(saved["checks"]["at_least_64_core_periods"])
+        self.assertIn("claims no spec-row signoff", path.with_suffix(".md").read_text())
+        self.assertTrue((self.root / "exp" / "runs" / rec["record_id"] / "tight-report.json").is_file())
+
+    def test_another_code_is_refused(self):
+        self.relabel("tight", "vt1=0.000", "vt1=1.800")
+        with self.assertRaisesRegex(ValueError, "TRIM code"):
+            self.record()
+
+    def test_another_supply_is_refused(self):
+        self.relabel("rc", "vvdd=1.800", "vvdd=1.620")
+        with self.assertRaisesRegex(ValueError, "not at the selected corner"):
+            self.record()
+
+    def test_missing_request_is_an_error_not_a_stop_iteration(self):
+        (self.root / "run" / "rc" / "rc.request.json").unlink()
+        with self.assertRaisesRegex(ValueError, "request.json"):
+            self.record()
 
 
 class VerdictTests(unittest.TestCase):

@@ -794,9 +794,11 @@ def cmd_phase_request(args: argparse.Namespace) -> int:
     try:
         tb = load(SIM_DIR / "comparator-delay")
         probe = load(SIM_DIR / "comparator-delay-rc")
+        phasetime.check_manifest(tb)
+        vdd = tb.nominal_supply_v
         runs = [(label, dataclasses.replace(tb, analyses=(analysis,), options=(f"reltol={reltol:g}",)),
-                 phasetime.CAPTURE, None) for label, (analysis, reltol) in phasetime.SETTINGS.items()]
-        runs.append(("rc", probe, phasetime.PROBE_CAPTURE, {"vchg": [0.0, tb.nominal_supply_v]}))
+                 phasetime.CAPTURE, phasetime.bench_supply(vdd)) for label, (analysis, reltol) in phasetime.SETTINGS.items()]
+        runs.append(("rc", probe, phasetime.PROBE_CAPTURE, phasetime.bench_supply(vdd, [0.0, vdd])))
         for label, bench, capture, supply in runs:
             klt_sim.prepare(bench, pdk, resolve_corners(bench.corners), out / label,
                             pdk_revision=pins.get("pdk_version"), backend=args.backend,
@@ -816,7 +818,7 @@ def cmd_phase_record(args: argparse.Namespace) -> int:
         tb = load(SIM_DIR / "comparator-delay")
         point = PvtPoint(resolve_corners(tb.corners)[0], tb.temperatures_c[0], tb.nominal_supply_v)
         path, rec = phasetime.record(
-            absolute_path(args.run_dir), tb.experiment_dir, point=point, claim=tb.claim, code=125,
+            absolute_path(args.run_dir), tb.experiment_dir, point=point, claim=tb.claim,
             extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256},
             judged_by={"harness_version": HARNESS_VERSION, **git_provenance(SIM_DIR.parent)})
     except (OSError, ValueError, KeyError) as exc:

@@ -3,6 +3,7 @@
 * up and then down at 40 mV/ns, about the rate of the running oscillator.  At
 * each voltage the mean of the two currents is the static current the network
 * drives into CAP and half their difference over the slope is the capacitance.
+* phase-request sets Vvdd and Vt0..Vt7 again, so the unit ids state them.
 Vvdd VDD 0 1.8
 Vvss VSS 0 0
 Ven EN 0 PULSE(0 1.8 10n 10n 10n 100u 200u)
