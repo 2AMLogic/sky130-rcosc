@@ -1,10 +1,12 @@
 """Oscillator record writer, DUT embedding and measure-form requests."""
 
+import copy
 import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from harness import klt_sim, oscrecord, targets, testbench
 from harness.corners import Corner, PvtPoint
@@ -403,22 +405,25 @@ class ConvergenceTest(unittest.TestCase):
     def test_a_converged_pair_passes_at_both_settings(self):
         default = {1: 27.6884e6, 2: 27.6290e6}
         refined = {1: 27.6922e6, 2: 27.6300e6}
-        check = oscrecord.convergence(default, refined)
+        check = oscrecord.convergence(default, refined, default_counts={1: 443, 2: 442},
+                                     refined_counts={1: 443, 2: 442})
         pair, = check["pairs"]
         self.assertEqual(pair["codes"], [1, 2])
         self.assertAlmostEqual(pair["step_default_hz"] / 1e3, 59.4, places=2)
         self.assertAlmostEqual(pair["step_refined_hz"] / 1e3, 62.2, places=2)
-        self.assertAlmostEqual(pair["u_hz"] / 1e3, 4.8, places=2)
-        self.assertEqual(pair["verdict"], "pass")
-        self.assertTrue(check["comparisons"]["R3_pairs_pass"])
+        self.assertAlmostEqual(pair["solver_delta_hz"] / 1e3, 4.8, places=2)
+        self.assertEqual(pair["solver_verdict"], "pass")
+        self.assertEqual(pair["verdict"], "unresolved")
+        self.assertIsNone(pair["u_hz"])
+        self.assertIsNone(check["comparisons"]["R3_pairs_pass"])
         self.assertTrue(check["comparisons"]["solver_converged_le_0.05pct"])
-        self.assertEqual(check["pair_verdicts"], ["pass"])
+        self.assertEqual(check["pair_verdicts"], ["unresolved"])
 
     def test_the_margin_leaves_an_unconverged_pair_unresolved(self):
         check = oscrecord.convergence(self.default_sweep(), self.refined_sweep())
         first, second = check["pairs"]
         self.assertEqual(first["verdict"], "unresolved")
-        self.assertEqual(second["verdict"], "pass")
+        self.assertEqual(second["solver_verdict"], "unresolved")
         self.assertFalse(check["comparisons"]["solver_converged_le_0.05pct"])
         self.assertFalse(check["comparisons"]["R3_pairs_pass"])
         self.assertTrue(check["comparisons"]["R3_direction_refined"])
@@ -433,10 +438,10 @@ class ConvergenceTest(unittest.TestCase):
         self.assertTrue(check["comparisons"]["R3_direction_refined"])
         self.assertFalse(check["comparisons"]["R3_step_le_80k_default"])
 
-    def test_a_reversal_at_the_refined_setting_fails_the_pair(self):
+    def test_a_reversal_only_at_the_refined_setting_is_unresolved(self):
         refined = {48: 20.57e6, 49: 20.58e6, 50: 20.48e6}
         check = oscrecord.convergence(self.default_sweep(), refined)
-        self.assertEqual(check["pairs"][0]["verdict"], "fail")
+        self.assertEqual(check["pairs"][0]["solver_verdict"], "unresolved")
         self.assertFalse(check["comparisons"]["R3_direction_refined"])
 
     def test_codes_missing_from_one_setting_are_named_and_grade_nothing(self):
@@ -454,9 +459,34 @@ class ConvergenceTest(unittest.TestCase):
         self.assertEqual(oscrecord.pair_verdict(0, 0), "fail")
         self.assertEqual(oscrecord.pair_verdict(1, 1), "unresolved")
 
-    def staged(self, tmp, solver, **request_options):
+    def test_solver_verdict_requires_stable_points_converged_periods_and_the_entire_interval(self):
+        examples = [
+            ({0: 16e6, 1: 15.9205e6}, {0: 16e6, 1: 15.9195e6}, "unresolved"),
+            ({0: 16e6, 1: 15.96e6}, {0: 16.01e6, 1: 15.97e6}, "unresolved"),
+            ({0: 16e6, 1: 15.91e6}, {0: 16e6, 1: 15.91e6}, "fail"),
+            ({0: 16e6, 1: 16.01e6}, {0: 16e6, 1: 16.01e6}, "fail"),
+        ]
+        for default, refined, expected in examples:
+            with self.subTest(default=default, refined=refined):
+                pair, = oscrecord.convergence(default, refined, default_counts={0: 256, 1: 255},
+                                              refined_counts={0: 256, 1: 255})["pairs"]
+                self.assertEqual(pair["solver_verdict"], expected)
+                self.assertEqual(pair["verdict"], "unresolved")
+
+    def test_a_changed_or_missing_edge_count_withholds_the_solver_verdict(self):
+        values = {0: 16e6, 1: 15.96e6}
+        for counts in (None, {0: 257, 1: 255}):
+            pair, = oscrecord.convergence(values, values, default_counts={0: 256, 1: 255},
+                                          refined_counts=counts)["pairs"]
+            self.assertEqual(pair["solver_verdict"], "unresolved")
+
+    def test_period_change_exactly_at_the_limit_is_unconverged(self):
+        code, = oscrecord.convergence({0: 20.01e6}, {0: 20e6})["codes"]
+        self.assertFalse(code["converged"])
+
+    def staged(self, tmp, solver, experiment="oscillator-convergence", **request_options):
         sim = Path(__file__).resolve().parents[1]
-        tb = testbench.load(sim / "oscillator-convergence")
+        tb = testbench.load(sim / experiment)
         pdk = type("P", (), {"model_lib_rel": "lib", "variant": "sky130A",
                              "design_include_rel": None})()
         request = klt_sim.build_request(tb, pdk, [Corner("tt", ("tt",))], netlist=Path("n.spice"),
@@ -497,6 +527,14 @@ class ConvergenceTest(unittest.TestCase):
                                       type("P", (), {"model_lib_rel": "lib", "variant": "sky130A",
                                                      "design_include_rel": None})(),
                                       [Corner("tt", ("tt",))], netlist=Path("n.spice"), solver="loose")
+
+    def test_refinement_uses_the_comparator_manifest_tolerance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            requests = [json.loads(self.staged(tmp, solver, experiment="comparator-delay-rc").read_text())
+                        for solver in ("default", "refined")]
+        self.assertEqual([r["options"]["ngspice_options"]["reltol"] for r in requests], [1e-4, 1e-5])
+        times = [klt_sim.parse_tran(r["analysis_steps"][0]["analysis"]["args"]).tmax for r in requests]
+        self.assertEqual(times[1], times[0] / 2)
 
     def test_a_transient_without_a_maximum_step_gets_half_its_step(self):
         self.assertEqual(klt_sim.refined_analysis("tran", "0.05n 3u 0"), {"kind": "tran", "args": "0.05n 3u 0 0.025n"})
@@ -540,17 +578,95 @@ class ConvergenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 klt_sim.spice_number(bad)
 
+    def write_run(self, out, solver, body):
+        """Synthetic execution with a complete sequence of rising edges in the declared window."""
+        out.mkdir()
+        request = json.loads(self.staged(out, solver).read_text())
+        body = copy.deepcopy(body)
+        body["environment"].update(engine="ngspice", ngspice_options=request["options"].get("ngspice_options", {}),
+                                   ngspice_init={"source": "request", "lines": request["options"]["ngspice_init"]})
+        for u in body["corners"]:
+            u["analysis_args"] = request["analysis"]["args"]
+            hz = oscrecord.reading(u, "f_clk")
+            count = int(16e-6 * hz + 0.5)
+            times = [5.015e-6 + (i + 0.5) / hz for i in range(count)]
+            series = {"truncated": False, "times": times, "edges": ["rise"] * count}
+            f = next(m for m in u["measurements"] if m["name"] == "f_clk")
+            f.update(status="pass", crossings={**series, "reductions": {"period": {"n": count - 1}}})
+            u["measurements"].append({"name": "n_rise", "value": count, "status": "pass", "crossings": series})
+        path = out / "report.json"
+        path.write_text(json.dumps(body))
+        return path
+
     def convergence_record(self, tmp, default_body, refined_body, **kwargs):
         scratch = Path(tempfile.mkdtemp(dir=tmp))
-        home = Path(tmp)
-        for solver, body in (("default", default_body), ("refined", refined_body)):
-            out = scratch / solver
-            (out / "out").mkdir(parents=True)
-            (out / "report.json").write_text(json.dumps(body))
-            self.staged(home, solver).rename(out / "oscillator-convergence.request.json")
-        return oscrecord.record_convergence(
-            scratch / "default" / "report.json", scratch / "refined" / "report.json", home / "experiment",
-            full=False, point=POINT, claim="c", **kwargs)
+        paths = [self.write_run(scratch / solver, solver, body)
+                 for solver, body in (("default", default_body), ("refined", refined_body))]
+        return oscrecord.record_convergence(*paths, Path(tmp) / "experiment",
+                                            full=False, point=POINT, claim="c", **kwargs)
+
+    def test_rejects_an_entire_default_report_beside_the_refined_request(self):
+        inputs = report(unit(48, f_clk=20.55e6, voh=1.9, vol=-0.1), unit(49, f_clk=20.50e6, voh=1.9, vol=-0.1))
+        inputs["environment"]["netlist_sha256"] = "abc"
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            default = self.write_run(home / "default", "default", inputs)
+            refined = self.write_run(home / "refined", "refined", inputs)
+            real = json.loads(refined.read_text())
+
+            def refused(expected):
+                with self.assertRaisesRegex(ValueError, expected):
+                    oscrecord.record_convergence(default, refined, home / "exp", full=False, point=POINT, claim="c")
+                self.assertFalse((home / "exp" / "records").exists())
+
+            refined.write_bytes(default.read_bytes())
+            refused("ngspice options")
+            for args in (None, "0.05n 21.015u 0 0.2n"):
+                wrong = copy.deepcopy(real)
+                wrong["corners"][1]["analysis_args"] = args
+                refined.write_text(json.dumps(wrong))
+                refused("executed transient")
+            wrong = copy.deepcopy(real)
+            wrong["environment"]["ngspice_init"]["lines"] = ["set numdgt=10"]
+            refined.write_text(json.dumps(wrong))
+            refused("measurement definitions")
+            refined.write_text(json.dumps(real))
+            request_path = refined.parent / "refined.request.json"
+            request = json.loads(request_path.read_text())
+            request["measurements"][0]["crossings"]["from"] = "6u"
+            request_path.write_text(json.dumps(request))
+            refused("grading window")
+
+    def test_batch_measurement_evidence_must_come_from_every_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "refined"
+            path = self.write_run(out, "refined", report(unit(1, f_clk=16e6)))
+            body = json.loads(path.read_text())
+            req = json.loads((out / "refined.request.json").read_text())
+        env = body["environment"]
+        env["backend"]["resolved"] = "batch"
+        init = env.pop("ngspice_init")
+        workers = [{"worker_environment": {"ngspice_init": init}} for _ in range(2)]
+        env["remote"] = {"fleet": workers}
+        oscrecord.verify_execution(body, req)
+        workers[1]["worker_environment"].clear()
+        with self.assertRaisesRegex(ValueError, "cannot be verified"):
+            oscrecord.verify_execution(body, req)
+
+    def test_committed_truncated_fast_passive_report_does_not_supply_pair_frequencies(self):
+        bundle = Path(__file__).resolve().parents[1] / "oscillator-convergence/runs/20261226-204950-22ae8a"
+        for prefix, reportfile in (("default", "klt-report.json"), ("refined", "refined-klt-report.json")):
+            body = json.loads((bundle / reportfile).read_text())
+            request = json.loads((bundle / (prefix + "-request.json")).read_text())
+            for truncated in (True, False):
+                # Even a false truncation flag cannot hide the 399-period reduction.
+                for u in body["corners"]:
+                    for m in u["measurements"][:2]:
+                        m["crossings"]["truncated"] = truncated
+                frequencies, _, problems = oscrecord.window_readings(body, request)
+                self.assertEqual(frequencies, {})
+                self.assertEqual(len(problems), 2)
+                self.assertTrue(all("399 reduced periods" in p for p in problems))
 
     def test_the_convergence_record_keeps_both_runs_and_fails_closed(self):
         default = report(unit(48, f_clk=20.55e6, voh=1.9, vol=-0.1), unit(49, f_clk=20.50e6, voh=1.9, vol=-0.1))
@@ -567,16 +683,26 @@ class ConvergenceTest(unittest.TestCase):
             self.assertEqual(kept, ["default-request.json", "klt-report.json", "refined-klt-report.json",
                                     "refined-request.json"])
             markdown = path.with_suffix(".md").read_text()
-            self.assertIn("| 48 to 49 | 50.0 kHz | 43.1 kHz | 46.9 kHz | unresolved |", markdown)
+            self.assertIn("| 48 to 49 | 50.0 kHz | 43.1 kHz | 46.9 kHz | unresolved | unresolved |", markdown)
             self.assertIn("maximum timestep 0.1 ns", markdown)
+            bundle = path.parent.parent / "runs" / rec["record_id"]
+            reason = "Repeat the check from the retained evidence."
+            with patch.object(oscrecord, "_stem", return_value="20270101-000000-abcdef"):
+                _, replay = oscrecord.record_convergence(
+                    bundle / "klt-report.json", bundle / "refined-klt-report.json", path.parent.parent,
+                    full=False, point=POINT, claim="c", supersedes=(rec["record_id"], reason))
+            self.assertEqual(replay["convergence"], rec["convergence"])
+            self.assertEqual(replay["supersedes_reason"], reason)
         passing_default = report(unit(1, f_clk=27.6884e6, voh=1.9, vol=-0.1), unit(2, f_clk=27.6290e6, voh=1.9, vol=-0.1))
         passing_refined = report(unit(1, f_clk=27.6922e6, voh=1.9, vol=-0.1), unit(2, f_clk=27.6300e6, voh=1.9, vol=-0.1))
         for body in (passing_default, passing_refined):
             body["environment"]["netlist_sha256"] = "abc"
         with tempfile.TemporaryDirectory() as tmp:
             _, rec = self.convergence_record(tmp, passing_default, passing_refined)
-            self.assertTrue(rec["judge"]["comparisons"]["R3_pairs_pass"])
-            self.assertEqual(rec["convergence"]["pair_verdicts"], ["pass"])
+            self.assertIsNone(rec["judge"]["comparisons"]["R3_pairs_pass"])
+            self.assertEqual(rec["convergence"]["pairs"][0]["solver_verdict"], "pass")
+            self.assertEqual(rec["convergence"]["pair_verdicts"], ["unresolved"])
+            self.assertEqual([c["n_rise_default"] for c in rec["convergence"]["codes"]], [443, 442])
 
     def test_a_run_that_is_not_the_refinement_is_refused(self):
         default = report(unit(48, f_clk=20.55e6, voh=1.9, vol=-0.1), unit(49, f_clk=20.50e6, voh=1.9, vol=-0.1))

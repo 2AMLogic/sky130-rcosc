@@ -117,25 +117,30 @@ fails) when the subset cannot tell.
 
 ## Experiments: `oscillator-convergence/`
 
-The code-sweep bench on the grading window of spec Section 7.1 ([5, 21] us
-after the `EN` 50 % crossing; `H` is declared as 21 us, so the transient
-stops at 21.015 us), staged twice per corner: at the testbench's own solver
-settings and at the Section 7.1 refinement (`--solver refined`: `reltol`
-tenfold tighter, the maximum timestep halved, `vntol` and `chgtol`
-tightened with it; `abstol` stays at ngspice's default). `osc-record --refined-report` reads both reports and
-their staged requests, refuses a second run that is not that refinement,
-and writes one convergence record: per code the frequency at both settings
-and the change of its mean period under refinement (bound 0.05 %); per
-adjacent pair the signed step at both settings, `u` (the two codes'
-absolute frequency changes summed; the enclosure half-widths of Section
-7.1 are not derived here), and a verdict. A pair `pass`es when its refined
-step and the whole `[step - u, step + u]` interval are strictly positive
-and within 80 kHz, `fail`s when the refined step itself reverses or
-exceeds the bound, and is `unresolved` otherwise. Both settings are asked:
-the record passes only when every pair passes and every code is converged
-at both. A `--subset` run (a few codes) grades only the pairs it holds and
-leaves R4's interior code ungraded, so its record is `fail` whatever the
-pairs say; read its pair table.
+The bench counts rising 0.9 V crossings from 5.015 to 21.015 µs. This is
+the §7.1 window from 5 to 21 µs after the `EN` 50 % crossing. Each report
+retains up to 1024 rising edges per code. The recorder checks the retained
+edge times against the counter and checks that the frequency uses every
+complete period in the window, with at least 64 periods. An incomplete
+reduction leaves that code and its adjacent steps ungraded.
+
+Stage the same sweep twice. `--solver default` uses the manifest settings.
+`--solver refined` divides the effective `reltol` by ten, halves the maximum
+timestep, and tightens `vntol` and `chgtol`. `abstol` keeps its baseline
+value. `osc-record --refined-report` checks the options reported by ngspice's
+runner, the transient arguments echoed for each unit, and the measurement
+definitions identified in the runner's init file. Both runs must use the
+same grading window and measurements as the selected testbench.
+
+Read the pair table for a subset. Its solver interval is the refined signed
+step plus or minus the sum of the two absolute frequency changes. A solver
+pass requires both steps and that entire interval to lie in (0, 80] kHz.
+A stable interval wholly outside that range on one side gives a solver
+failure. A straddling interval, changed edge count, or period change of
+0.05 % or more for either code leaves the comparison unresolved. Formal R3
+also requires independent frequency enclosures for each code. Until those
+exist, the formal pair verdict is `unresolved` and `R3_pairs_pass` is null.
+The record's overall status is `fail` when a required comparison is ungraded.
 
 The committed records are two pairs, each one local unit per code and
 setting, on the netlist with the low comparator's keepers:

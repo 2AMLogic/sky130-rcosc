@@ -34,6 +34,7 @@ backend and owns the capacity wait.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -56,11 +57,8 @@ KLT_DIR = "_klt"
 #: The solver settings a request can be staged with. ``default`` is the
 #: testbench's own; ``refined`` is the solver-convergence rerun of spec
 #: Section 7.1: ``reltol`` tenfold tighter and the maximum timestep halved,
-#: with ``vntol`` and ``chgtol`` tenfold tighter beside it (``abstol`` stays at
-#: ngspice's default, which it names).
+#: with tighter ``vntol`` and ``chgtol`` and the original ``abstol``.
 SOLVERS = ("default", "refined")
-REFINED_RELTOL = 1e-4
-REFINED_OPTIONS = {"reltol": REFINED_RELTOL, "abstol": 1e-12, "vntol": 1e-7, "chgtol": 1e-17}
 #: ngspice's own defaults, what a request that names no option runs with.
 NGSPICE_DEFAULTS = {"reltol": 1e-3, "abstol": 1e-12, "vntol": 1e-6, "chgtol": 1e-14}
 
@@ -86,7 +84,7 @@ def _scale_number(text: str, factor: float) -> str:
     return f"{value:.{digits + 1}f}".rstrip("0").rstrip(".") + suffix
 
 
-def spice_number(text: str) -> float:
+def spice_number(text: str | float) -> float:
     """A SPICE number with its suffix (``0.2n``) as a plain float; the SI
     letters ``f p n u m k`` and ``meg``."""
     found = _NUMBER_RE.match(str(text).strip())
@@ -111,6 +109,8 @@ class Tran:
 
 def parse_tran(args: str) -> Tran:
     """``args`` of a transient as a :class:`Tran`, or ``ValueError``."""
+    if not isinstance(args, str):
+        raise ValueError("missing transient analysis arguments")
     parts = args.split()
     uic = bool(parts) and parts[-1].lower() == "uic"
     values = [spice_number(part) for part in (parts[:-1] if uic else parts)]
@@ -119,6 +119,8 @@ def parse_tran(args: str) -> Tran:
     tstep, tstop = values[:2]
     tstart = values[2] if len(values) > 2 else 0.0
     tmax = values[3] if len(values) > 3 else 0.0
+    if not all(math.isfinite(v) for v in values) or tstep <= 0 or not 0 <= tstart < tstop or tmax < 0:
+        raise ValueError(f"invalid transient time range or timestep: {args!r}")
     return Tran(tstep, tstop, tstart, tmax or min(tstep, (tstop - tstart) / 50), uic)
 
 
@@ -232,7 +234,7 @@ def _ngspice_options(options: Sequence[str]) -> dict:
                 raise ValueError(
                     f"options {line!r}: klt sim takes solver options as name=value pairs"
                 )
-            out[key] = float(value) if re.fullmatch(r"[-+0-9.eE]+", value) else value
+            out[key.lower()] = float(value) if re.fullmatch(r"[-+0-9.eE]+", value) else value
     return out
 
 
@@ -244,6 +246,36 @@ def _library_ref(library: str | CornerLibrary | None, pdk: Pdk, library_dir: Pat
             raise ValueError(f"composed library {library.filename!r} selected; give library_dir")
         return str(Path(library_dir) / library.filename)
     return library
+
+
+def scalar_measurements(tb: Testbench) -> list[dict]:
+    """The exact measurement definitions staged for a single-analysis request."""
+    if len(tb.analyses) != 1:
+        raise ValueError(f"{tb.name}: 'measure_forms' need exactly one analysis")
+    step, = analysis_steps(tb.analyses, tb.measure)
+    qualifier = _qualifier(step.kind)
+    forms = [{key: (qualifier.sub("", value) if key == "expr" else value) for key, value in form.items()}
+             for form in tb.measure_forms]
+    forms.extend({"name": name, "expr": expr} for name, expr in step.measurements)
+    if len({form.get("name") for form in forms}) != len(forms):
+        raise ValueError(f"{tb.name}: 'measure_forms' and 'measure' names must be unique")
+    return forms
+
+
+def measurement_stamp(measurements: Sequence[Mapping]) -> str:
+    """Comment in the run's .spiceinit binding its report to the staged measurement definitions."""
+    payload = json.dumps(measurements, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return "* measurements sha256=" + hashlib.sha256(payload.encode()).hexdigest()
+
+
+def effective_tolerances(options: Mapping) -> dict[str, float]:
+    tolerances = {}
+    for key, default in NGSPICE_DEFAULTS.items():
+        value = spice_number(options.get(key, default))
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{key} must be a finite positive tolerance")
+        tolerances[key] = value
+    return tolerances
 
 
 def build_request(
@@ -262,7 +294,7 @@ def build_request(
     hosts: int | None = None,
     capacity_retries: int | None = None,
     capture: Sequence[str] | None = None,
-    solver: str = "default",
+    solver: str | None = None,
 ) -> dict:
     """The ``klt sim`` request for ``corners`` of testbench ``tb`` on ``pdk``.
 
@@ -294,7 +326,7 @@ def build_request(
     testbench must have exactly one analysis.
     ``solver`` is ``"default"`` (the testbench's own settings) or
     ``"refined"``, the solver-convergence rerun of spec Section 7.1:
-    :data:`REFINED_OPTIONS` beside the manifest's options and the maximum
+    the manifest's effective relative tolerance divided by ten and the maximum
     timestep of every transient halved (:func:`refined_analysis`).
     Manifest ``params``, and a fragment that reads the harness-owned PVT
     parameters, have no request equivalent and are refused rather than
@@ -311,7 +343,7 @@ def build_request(
     for name, value, least in (("hosts", hosts, 1), ("capacity_retries", capacity_retries, 0)):
         if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < least):
             raise ValueError(f"{name} must be an integer >= {least} or None, got {value!r}")
-    if solver not in SOLVERS:
+    if solver is not None and solver not in SOLVERS:
         raise ValueError(f"solver must be one of {', '.join(SOLVERS)}, got {solver!r}")
     if tb.params:
         raise ValueError(
@@ -332,18 +364,12 @@ def build_request(
             "temperature from the manifest"
         )
     if tb.measure_forms or capture:
-        if len(tb.analyses) != 1:
-            raise ValueError(f"{tb.name}: 'measure_forms' need exactly one analysis")
+        measurements = scalar_measurements(tb)
         kind, _, args = tb.analyses[0].strip().partition(" ")
         steps = None
         analysis = {"kind": kind, "args": args.strip()}
         if solver == "refined":
             analysis = refined_analysis(**analysis)
-        # the same one-plot rule as the step path, for the plain expressions
-        plain = analysis_steps(tb.analyses, tb.measure)[0].measurements
-        names = [form.get("name") for form in tb.measure_forms] + [name for name, _ in plain]
-        if len(set(names)) != len(names):
-            raise ValueError(f"{tb.name}: 'measure_forms' and 'measure' names must be unique")
     else:
         steps = analysis_steps(tb.analyses, tb.measure)
         analysis = None
@@ -373,7 +399,14 @@ def build_request(
     if tb.options:
         options["ngspice_options"] = _ngspice_options(tb.options)
     if solver == "refined":
-        options["ngspice_options"] = {**options.get("ngspice_options", {}), **REFINED_OPTIONS}
+        original = options.get("ngspice_options", {})
+        refined = effective_tolerances(original)
+        refined["reltol"] /= 10
+        refined["vntol"] /= 10
+        refined["chgtol"] /= 1000
+        if min(refined.values()) <= 0:
+            raise ValueError("refined solver tolerance underflowed")
+        options["ngspice_options"] = {**original, **refined}
     if pdk_revision is not None:
         options["pdk_revision"] = asserted_revision(pdk_revision)
     if timeout_s is not None:
@@ -390,13 +423,13 @@ def build_request(
     if analysis is not None:
         # scalar request: the klt measurement forms (crossings, cycle_mean,
         # energy, windowed) are refused inside analysis_steps[]
-        kind = analysis["kind"]
-        qualifier = _qualifier(kind)
         request["analysis"] = analysis
-        request["measurements"] = [
-            {key: (qualifier.sub("", value) if key == "expr" else value) for key, value in form.items()}
-            for form in tb.measure_forms
-        ] + [{"name": name, "expr": expr} for name, expr in plain]
+        request["measurements"] = measurements
+        if analysis["kind"] == "tran" and solver is not None:
+            # klt echoes the effective override per executed unit, and the init
+            # lines in its environment. Both survive portable and fleet reports.
+            request["analysis_overrides"] = [{"match": {}, "args": analysis["args"]}]
+            options["ngspice_init"].append(measurement_stamp(request["measurements"]))
     else:
         request["analysis_steps"] = [
             {

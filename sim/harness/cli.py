@@ -630,6 +630,8 @@ def _klt_grid(args: argparse.Namespace):
     except ValueError as exc:
         print(f"error: --supply {args.supply!r}: {exc}", file=sys.stderr)
         return 2
+    if tb.experiment == "oscillator-convergence" and args.solver is None:
+        args.solver = "default"
     return tb, corners, supply
 
 
@@ -760,6 +762,8 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
                        **git_provenance(SIM_DIR.parent)},
         )
         report = absolute_path(args.report)
+        if args.supersedes and not args.refined_report:
+            raise ValueError("--supersedes applies to a convergence record with --refined-report")
         if args.timing and args.refined_report:
             print("error: --timing and --refined-report are different records; give one", file=sys.stderr)
             return 2
@@ -767,7 +771,8 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
             path, rec = oscrecord.record_timing(report, tb.experiment_dir, **common)
         elif args.refined_report:
             path, rec = oscrecord.record_convergence(
-                report, absolute_path(args.refined_report), tb.experiment_dir, full=not args.subset, **common)
+                report, absolute_path(args.refined_report), tb.experiment_dir, full=not args.subset,
+                supersedes=args.supersedes, expected_measurements=klt_sim.scalar_measurements(tb), **common)
         else:
             path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset,
                                          set_report=absolute_path(args.set_report) if args.set_report else None,
@@ -915,7 +920,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_klt.add_argument("--capacity-retries", type=_int_at_least(0), default=None,
                        help="passes a shard refused for capacity is re-launched in after the "
                             "first (batch.capacity_retries; klt sim's sharded default is 3)")
-    p_klt.add_argument("--solver", choices=klt_sim.SOLVERS, default="default",
+    p_klt.add_argument("--solver", choices=klt_sim.SOLVERS,
                        help="'refined' stages the spec Section 7.1 solver-convergence rerun of the request: "
                             "reltol tenfold tighter and the maximum timestep halved")
     p_klt.add_argument("--allow-toolchain-drift", action="store_true",
@@ -947,7 +952,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_set.add_argument("--max-in-flight", type=_int_at_least(1), default=1,
                        help="how many members run at once (default: 1, so the first corner's "
                             "shards have the fleet's budget to themselves)")
-    p_set.add_argument("--solver", choices=klt_sim.SOLVERS, default="default",
+    p_set.add_argument("--solver", choices=klt_sim.SOLVERS,
                        help="as klt-request's --solver, for every member")
     p_set.add_argument("--allow-toolchain-drift", action="store_true")
     p_set.set_defaults(func=cmd_klt_set_request)
@@ -968,6 +973,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="the report of the sweep's refined rerun (klt-request --solver refined) of the "
                             "same corner: judge every adjacent pair at both settings (spec Section 7.1) "
                             "and write one convergence record")
+    p_osc.add_argument("--supersedes", nargs=2, metavar=("RECORD_ID", "REASON"),
+                       help="identify the earlier convergence record this record corrects and explain why")
     p_osc.add_argument("--set-report", default=None,
                        help="the klt sim --batch-set envelope the report's request ran under; kept "
                             "beside the report and summarised under fleet.set")

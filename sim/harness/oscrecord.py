@@ -18,13 +18,15 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import math
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from . import klt_sim
 from .cornerprobe import executed_model_digests, retain_report
 from .corners import PvtPoint
+from .report import record_exists
 from .targets import DUTY_MAX, DUTY_MIN, STARTUP_MAX_S, TARGET_FREQUENCY_HZ
 from .trim import TrimSweep, NonMonotoneTrim, calibrate, check_monotonicity
 
@@ -270,10 +272,10 @@ def solver_settings(request: Mapping) -> dict:
     when the request is not a single transient ``analysis``."""
     options = (request.get("options") or {}).get("ngspice_options") or {}
     analysis = request.get("analysis") or {}
-    if analysis.get("kind") != "tran":
+    if analysis.get("kind") != "tran" or "analysis_steps" in request:
         raise ValueError("a solver-convergence request needs a single transient 'analysis'")
     args = str(analysis.get("args") or "")
-    settings = {name: options.get(name, default) for name, default in klt_sim.NGSPICE_DEFAULTS.items()}
+    settings = klt_sim.effective_tolerances(options)
     settings["tmax_s"] = klt_sim.parse_tran(args).tmax
     settings["analysis"] = f"tran {args}".strip()
     return settings
@@ -299,66 +301,141 @@ def check_refinement(default: Mapping, refined: Mapping) -> dict:
         raise ValueError(
             f"the refined run's reltol {after['reltol']:g} is not tenfold tighter than {before['reltol']:g}"
         )
+    original_options, refined_options = default.get("options") or {}, refined.get("options") or {}
+    if any(original_options.get(k) != refined_options.get(k) for k in ("ngspice_init", "threads_per_worker")):
+        raise ValueError("the solver runs use different initialization or thread settings")
+    default_opts = original_options.get("ngspice_options", {})
+    refined_opts = refined_options.get("ngspice_options", {})
+    for key in default_opts.keys() | refined_opts.keys():
+        if key not in klt_sim.NGSPICE_DEFAULTS and default_opts.get(key) != refined_opts.get(key):
+            raise ValueError(f"refinement changed solver option {key}")
+    if any(after[k] > before[k] for k in klt_sim.NGSPICE_DEFAULTS):
+        raise ValueError("refinement loosened a solver tolerance")
     return {"default": before, "refined": after}
 
 
+def verify_execution(report: Mapping, request: Mapping) -> None:
+    """Check the runner's options, per-unit transient, and measurement definitions."""
+    env = report["environment"]
+    if env.get("engine") != "ngspice":
+        raise ValueError("convergence requires ngspice execution evidence")
+    requested = request["options"].get("ngspice_options", {})
+    if env.get("ngspice_options", {}) != requested:
+        raise ValueError("executed ngspice options differ from the staged request")
+
+    args = klt_sim.parse_tran(request["analysis"]["args"])
+    for unit in report["corners"]:
+        if unit.get("status") != "pass":
+            continue
+        if not unit.get("analysis_args") or klt_sim.parse_tran(unit["analysis_args"]) != args:
+            raise ValueError(f"executed transient differs from the request for {unit['corner_id']}")
+
+    # In a batch report the client's init is only a placeholder. Read each
+    # job's observed init, including the single-job (unsharded) form.
+    inits = [env.get("ngspice_init") or {}]
+    if env["backend"]["resolved"] == "batch":
+        remote = env.get("remote") or {}
+        inits = [(job.get("worker_environment") or {}).get("ngspice_init") or {}
+                 for job in remote.get("fleet", [remote])]
+    expected_init = request["options"].get("ngspice_init", [])
+    stamp = klt_sim.measurement_stamp(request["measurements"])
+    # klt may prepend its worker thread-count pin to the requested lines.
+    if stamp not in expected_init or not inits or not all(
+            init.get("source") == "request" and (init.get("lines") or [])[-len(expected_init):] == expected_init
+            for init in inits):
+        raise ValueError("executed measurement definitions or grading window cannot be verified")
+
+
+def window_readings(report: Mapping, request: Mapping) -> tuple[dict[int, float], dict[int, int], list[str]]:
+    """Use a frequency only when the reduction covers every complete window period."""
+    forms = {m["name"]: m for m in request["measurements"]}
+    frequency = forms["f_clk"]["crossings"]
+    count = forms["n_rise"]["crossings"]
+    if (any(frequency.get(key) != count.get(key) for key in ("signal", "level", "edge", "from", "to"))
+            or frequency.get("edge") != "rise" or frequency.get("value_from") != "frequency"
+            or count.get("value_from") is not None):
+        raise ValueError("f_clk and n_rise must measure the same rising crossings")
+    start, stop = (klt_sim.spice_number(frequency[key]) for key in ("from", "to"))
+    frequencies, counts, problems = {}, {}, []
+    seen = set()
+    for unit in report["corners"]:
+        code = code_of(unit["corner_id"])
+        if code in seen:
+            raise ValueError(f"duplicate unit for trim code {code}")
+        seen.add(code)
+        if unit.get("status") != "pass":
+            continue
+        measures = {m["name"]: m for m in unit.get("measurements", [])}
+        f = measures.get("f_clk", {})
+        n = measures.get("n_rise", {})
+        series, counted = f.get("crossings") or {}, n.get("crossings") or {}
+        times = series.get("times") or []
+        periods = (series.get("reductions") or {}).get("period") or {}
+        rises, hz = reading(unit, "n_rise"), reading(unit, "f_clk")
+        complete = (f.get("status") == n.get("status") == "pass"
+                    and series.get("truncated") is False and counted.get("truncated") is False
+                    and rises == len(times) and periods.get("n") == len(times) - 1 and len(times) >= 65)
+        same_edges = (counted.get("times") == times
+                      and series.get("edges") == counted.get("edges") == ["rise"] * len(times))
+        in_window = (all(isinstance(t, (int, float)) and start <= t <= stop for t in times)
+                     and all(a < b for a, b in zip(times, times[1:])))
+        if not (complete and same_edges and in_window and hz is not None
+                and math.isclose(hz, (len(times) - 1) / (times[-1] - times[0]), rel_tol=1e-8)):
+            problems.append(f"code {code}: incomplete or inconsistent frequency reduction "
+                            f"({rises} rising edges, {periods.get('n')} reduced periods)")
+            continue
+        frequencies[code], counts[code] = hz, len(times)
+    return frequencies, counts, problems
+
+
 def pair_verdict(step: float, u: float, max_step: float = R3_MAX_STEP_HZ) -> str:
-    """R3's verdict on one signed adjacent step ``D`` of the refined sweep
-    with its uncertainty ``u`` (spec Section 7.1): ``pass`` when the whole
-    interval ``[D - u, D + u]`` is strictly positive and within the step
-    bound, ``fail`` when the refined step itself reverses or exceeds the
-    bound, and ``unresolved`` when only the interval does."""
-    if step <= 0 or step > max_step:
+    """Classify a signed step interval. Zero is excluded and max_step is included."""
+    low, high = step - u, step + u
+    if low > 0 and high <= max_step:
+        return "pass"
+    if high <= 0 or low > max_step:
         return "fail"
-    if step - u <= 0 or step + u > max_step:
-        return "unresolved"
-    return "pass"
+    return "unresolved"
 
 
-def convergence(default: dict[int, float], refined: dict[int, float], *,
-                declared_direction: int = -1) -> dict:
-    """The pairwise solver check of spec Section 7.1 for R3, between a code
-    sweep and its refined rerun of the same corner.
-
-    Per code: the frequency at both settings and the change of its mean
-    period under refinement, which must stay below
-    :data:`MAX_PERIOD_CHANGE`. Per adjacent pair: the signed step ``D`` at
-    both settings and ``u``, the sum of the two codes' absolute frequency
-    changes under refinement -- the larger of the two bounds the section
-    names; the enclosure half-widths are not derived here. Both settings
-    are judged; a pair passes only when the whole refined interval
-    does (:func:`pair_verdict`). Codes missing from either sweep are
-    named, and grade nothing.
-    """
+def convergence(default: dict[int, float], refined: dict[int, float], *, declared_direction: int = -1,
+                default_counts: Mapping | None = None, refined_counts: Mapping | None = None) -> dict:
+    """Compare full-window readings. The solver difference is only term (ii)
+    of §7.1. Formal R3 stays unresolved until independent bounds exist."""
     common = sorted(set(default) & set(refined))
     codes = []
     for code in common:
         before, after = default[code], refined[code]
-        change = before / after - 1
+        change = (before - after) / after
         codes.append({"code": code, "f_default_hz": before, "f_refined_hz": after,
+                      "n_rise_default": (default_counts or {}).get(code),
+                      "n_rise_refined": (refined_counts or {}).get(code),
                       "period_change": change, "converged": abs(change) < MAX_PERIOD_CHANGE})
     pairs = []
-    for a, b in zip(common, common[1:]):
+    for first, second in zip(codes, codes[1:]):
+        a, b = first["code"], second["code"]
         if b != a + 1:
             continue
-        s = declared_direction
-        pairs.append({
-            "codes": [a, b],
-            "step_default_hz": s * (default[b] - default[a]),
-            "step_refined_hz": s * (refined[b] - refined[a]),
-            "u_hz": abs(refined[a] - default[a]) + abs(refined[b] - default[b]),
-        })
-        pairs[-1]["verdict"] = pair_verdict(pairs[-1]["step_refined_hz"], pairs[-1]["u_hz"])
-    def all_pairs(test):
-        return all(test(p) for p in pairs) if pairs else None
+        step = declared_direction * (default[b] - default[a])
+        refined_step = declared_direction * (refined[b] - refined[a])
+        delta = abs(refined[a] - default[a]) + abs(refined[b] - default[b])
+        diagnostic = pair_verdict(refined_step, delta)
+        if (diagnostic != pair_verdict(step, 0) or not all(
+                c["converged"] and c["n_rise_default"] is not None and c["n_rise_default"] == c["n_rise_refined"]
+                for c in (first, second))):
+            diagnostic = "unresolved"
+        pairs.append({"codes": [a, b], "step_default_hz": step, "step_refined_hz": refined_step,
+                      "solver_delta_hz": delta, "solver_verdict": diagnostic,
+                      "u_hz": None, "verdict": "unresolved"})
 
     comparisons = {
-        "same_codes_both_settings": sorted(default) == sorted(refined),
+        "same_codes_both_settings": default.keys() == refined.keys(),
         "solver_converged_le_0.05pct": all(c["converged"] for c in codes) if codes else None,
-        "R3_direction_default": all_pairs(lambda p: p["step_default_hz"] > 0),
-        "R3_direction_refined": all_pairs(lambda p: p["step_refined_hz"] > 0),
-        "R3_step_le_80k_default": all_pairs(lambda p: 0 < p["step_default_hz"] <= R3_MAX_STEP_HZ),
-        "R3_pairs_pass": all_pairs(lambda p: p["verdict"] == "pass"),
+        "R3_direction_default": all(p["step_default_hz"] > 0 for p in pairs) if pairs else None,
+        "R3_direction_refined": all(p["step_refined_hz"] > 0 for p in pairs) if pairs else None,
+        "R3_step_le_80k_default": all(0 < p["step_default_hz"] <= R3_MAX_STEP_HZ for p in pairs) if pairs else None,
+        "R3_step_le_80k_refined": all(0 < p["step_refined_hz"] <= R3_MAX_STEP_HZ for p in pairs) if pairs else None,
+        "R3_pairs_pass": None,  # no independent frequency enclosures
     }
     return {
         "codes_measured": len(common),
@@ -390,7 +467,7 @@ def _stem(report_path: Path) -> str:
 
 
 def _store(report_path: Path, experiment_dir: Path, rec: dict,
-           companions: Mapping[str, Path] | None = None) -> Path:
+           companions: Mapping[str, Path] | None = None, portable_paths: bool = False) -> Path:
     """Keep the report under ``runs/``, its home directory redacted
     (:func:`harness.cornerprobe.retain_report`), each ``companions`` file
     (name to path) beside it the same way, and ``rec`` under ``records/``;
@@ -401,9 +478,11 @@ def _store(report_path: Path, experiment_dir: Path, rec: dict,
     records.mkdir(parents=True, exist_ok=True)
     runs.mkdir(parents=True, exist_ok=True)
     (runs / stem).mkdir()
-    rec["report_redacted"] = retain_report(Path(report_path), (runs / stem) / "klt-report.json")
-    for name, path in (companions or {}).items():
-        retain_report(Path(path), (runs / stem) / name)
+    for name, path in {"klt-report.json": report_path, **(companions or {})}.items():
+        path = Path(path)
+        redacted = retain_report(path, runs / stem / name, staging_dir=path.parent if portable_paths else None)
+        if name == "klt-report.json":
+            rec["report_redacted"] = redacted
     (records / f"{stem}.json").write_text(json.dumps(rec, indent=2) + "\n")
     return records
 
@@ -692,6 +771,9 @@ def staged_request(report_path: Path) -> Path:
     for a member of a set submission, the one in the member's own request
     directory beside the ``out/`` tree. ``ValueError`` when none is there."""
     here = Path(report_path).parent
+    retained = {"klt-report.json": "default-request.json", "refined-klt-report.json": "refined-request.json"}
+    if report_path.name in retained and (here / retained[report_path.name]).is_file():
+        return here / retained[report_path.name]
     beside = sorted(here.glob("*.request.json"))
     if len(beside) == 1:
         return beside[0]
@@ -703,7 +785,8 @@ def staged_request(report_path: Path) -> Path:
 
 def record_convergence(report_path: Path, refined_report_path: Path, experiment_dir: Path, *, full: bool,
                        point: PvtPoint, backend: str | None = None, claim: str, extra: dict | None = None,
-                       judged_by: dict | None = None) -> tuple[Path, dict]:
+                       judged_by: dict | None = None, supersedes: tuple[str, str] | None = None,
+                       expected_measurements: Sequence[Mapping] | None = None) -> tuple[Path, dict]:
     """Write the append-only record of a code sweep judged with its refined
     rerun (spec Section 7.1): :func:`convergence` over both reports, and the
     sweep verdict of :func:`judge` on the refined one. The refined report's
@@ -712,6 +795,8 @@ def record_convergence(report_path: Path, refined_report_path: Path, experiment_
     and the same backend. The record keeps both reports and both requests.
     ``full`` says the default sweep claims every code.
     """
+    if supersedes and (not record_exists(experiment_dir, supersedes[0]) or not supersedes[1].strip()):
+        raise ValueError("--supersedes needs an existing record ID and the reason for replacing it")
     report = json.loads(Path(report_path).read_text())
     refined_report = json.loads(Path(refined_report_path).read_text())
     source = provenance_of(report, point, backend)
@@ -721,15 +806,39 @@ def record_convergence(report_path: Path, refined_report_path: Path, experiment_
         raise ValueError("the two reports did not run the same netlist")
     requests = {"default-request.json": staged_request(report_path),
                 "refined-request.json": staged_request(refined_report_path)}
-    settings = check_refinement(*(json.loads(path.read_text()) for path in requests.values()))
+    default_request, refined_request = (json.loads(path.read_text()) for path in requests.values())
+    if default_request["measurements"] != refined_request["measurements"]:
+        raise ValueError("the measurement definitions or grading window differ between settings")
+    settings = check_refinement(default_request, refined_request)
+    if expected_measurements is not None and default_request["measurements"] != expected_measurements:
+        raise ValueError("the measured window or measurement definitions differ from the selected testbench")
+    if extra and extra.get("netlist_sha256") and extra["netlist_sha256"] not in digests:
+        raise ValueError("the netlist digest does not match the selected convergence bench")
+    if any(report["environment"].get(k) != refined_report["environment"].get(k)
+           for k in ("engine_version", "engine_build", "threads_per_worker")):
+        raise ValueError("the two solver settings ran different simulator builds")
+    if (source["provenance"]["executed_model_digests"] != refined_source["provenance"]["executed_model_digests"]
+            or default_request.get("corners") != refined_request.get("corners")
+            or default_request.get("models") != refined_request.get("models")):
+        raise ValueError("the two solver settings did not use the same corners and models")
+    verify_execution(report, default_request)
+    verify_execution(refined_report, refined_request)
     units = report.get("corners", [])
     refined_units = refined_report.get("corners", [])
     problems = unit_problems(units) + [f"refined: {line}" for line in unit_problems(refined_units)]
-    default_codes, refined_codes = sweep_from_report(report), sweep_from_report(refined_report)
+    default_codes, default_counts, issues = window_readings(report, default_request)
+    refined_codes, refined_counts, refined_issues = window_readings(refined_report, refined_request)
+    problems.extend(issues)
+    problems.extend(f"refined: {line}" for line in refined_issues)
     reference = point.corner.name == REFERENCE_CORNER
     verdict = (judge(refined_codes, point, full=full, reference=reference) if refined_codes
                else {"comparisons": {}})
-    check = convergence(default_codes, refined_codes, declared_direction=verdict.get("declared_direction", -1))
+    check = convergence(default_codes, refined_codes, default_counts=default_counts, refined_counts=refined_counts,
+                        declared_direction=verdict.get("declared_direction", -1))
+    # The single-sweep judge labels its point estimates R3. In a two-run record
+    # label those estimates by setting and reserve R3_pairs_pass for the bound.
+    verdict["comparisons"].pop("R3_direction", None)
+    verdict["comparisons"].pop("R3_step_le_80k", None)
     verdict["comparisons"].update(check["comparisons"])
     voh, vol = worst_levels(units + refined_units)
     verdict["comparisons"]["levels_0.1VDD_to_0.9VDD"] = (
@@ -752,12 +861,13 @@ def record_convergence(report_path: Path, refined_report_path: Path, experiment_
         "judge": verdict,
         "convergence": check,
         "solver_settings": settings,
+        **({"supersedes": supersedes[0], "supersedes_reason": supersedes[1]} if supersedes else {}),
         "report_problems": problems,
         **({"extra": extra} if extra else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
     records = _store(report_path, experiment_dir, rec, companions={
-        **requests, "refined-klt-report.json": refined_report_path})
+        **requests, "refined-klt-report.json": refined_report_path}, portable_paths=True)
     change = check["max_abs_period_change"]
     head = (
         f"- Declared trim direction: s = {verdict.get('declared_direction')} (observed {verdict.get('observed_direction')} at the refined setting)\n"
@@ -769,28 +879,31 @@ def record_convergence(report_path: Path, refined_report_path: Path, experiment_
         f"- Largest mean-period change under refinement: {'n/a' if change is None else f'{change * 100:.4f} %'} "
         f"(bound {MAX_PERIOD_CHANGE * 100:.2f} %)\n"
     )
+    if supersedes:
+        head += f"- Supersedes [{supersedes[0]}]({supersedes[0]}.md). {supersedes[1]}\n"
     if full and "code_opt" in verdict:
         residual = verdict.get("residual")
         head += (f"- code_opt: {verdict['code_opt']}; residual {residual * 100:.3f} %; unused codes "
                  f"{verdict.get('unused_codes_low_end')} / {verdict.get('unused_codes_high_end')}\n")
     comparisons = "\n".join(f"| {k} | {v} |" for k, v in verdict["comparisons"].items())
     rows = "\n".join(f"| {c['code']} | {c['f_default_hz'] / 1e6:.4f} | {c['f_refined_hz'] / 1e6:.4f} | "
-                      f"{c['period_change'] * 100:+.4f} |" for c in check["codes"])
-    pairs = "\n".join(f"| {a} to {b} | {_khz(d)} | {_khz(r)} | {_khz(u)} | {v} |"
-                       for p in check["pairs"] for a, b in [p["codes"]]
-                       for d, r, u, v in [(p["step_default_hz"], p["step_refined_hz"], p["u_hz"], p["verdict"])])
+                      f"{c['n_rise_default']} | {c['n_rise_refined']} | {c['period_change'] * 100:+.4f} |" for c in check["codes"])
+    pairs = "\n".join(
+        f"| {p['codes'][0]} to {p['codes'][1]} | {_khz(p['step_default_hz'])} | {_khz(p['step_refined_hz'])} | "
+        f"{_khz(p['solver_delta_hz'])} | {p['solver_verdict']} | {p['verdict']} |" for p in check["pairs"])
+    if problems:
+        head += "\n## Report problems\n\n" + "\n".join(f"- {line}" for line in problems) + "\n"
     (records / f"{stem}.md").write_text(
         f"# Oscillator code-sweep convergence record {stem}\n\n"
         f"Schematic-stage characterization of design/rcosc.spice; it claims no spec-row signoff. "
-        f"Each adjacent pair is judged at both solver settings (spec Section 7.1); the enclosure "
-        f"half-widths of that section are not derived, so `u` is the sum of the two codes' absolute "
-        f"frequency changes under refinement.\n\n"
+        f"The solver interval uses the sum of both codes' absolute frequency changes. "
+        f"Formal R3 is unresolved because the independent frequency enclosures required by §7.1 are missing.\n\n"
         f"- Status: **{status}** ({source['backend']})\n- Corner: `{point.corner_id}`\n"
         f"- Units: {len(default_codes)} code(s) at the default setting, {len(refined_codes)} at the refined one; "
         f"{'full sweep' if full else 'subset'}\n"
         + head
         + f"\n| Comparison (proposed target) | Holds |\n|---|---|\n{comparisons}\n\n"
-        f"| Code | f default (MHz) | f refined (MHz) | period change (%) |\n|---|---|---|---|\n{rows}\n\n"
-        f"| Pair | step default | step refined | u | verdict |\n|---|---|---|---|---|\n{pairs}\n"
+        f"| Code | f default (MHz) | f refined (MHz) | rises default | rises refined | period change (%) |\n|---|---|---|---|---|---|\n{rows}\n\n"
+        f"| Pair | step default | step refined | solver delta | solver verdict | R3 verdict |\n|---|---|---|---|---|---|\n{pairs}\n"
     )
     return records / f"{stem}.json", rec
