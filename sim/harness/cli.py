@@ -654,7 +654,8 @@ def cmd_klt_request(args: argparse.Namespace) -> int:
         request_path, report_path, _ = klt_sim.prepare(
             tb, pdk, corners, out_dir, pdk_revision=pins.get("pdk_version"),
             backend=args.backend, supply_v=supply, timeout_s=args.timeout_s,
-            hosts=args.hosts, capacity_retries=args.capacity_retries,
+            job_timeout_s=args.job_timeout_s, hosts=args.hosts,
+            capacity_retries=args.capacity_retries,
         )
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -691,7 +692,8 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
             staged.append(klt_sim.prepare(
                 tb, pdk, [corner], out_root / corner.name, pdk_revision=pins.get("pdk_version"),
                 request_name=corner.name, supply_v=supply, timeout_s=args.timeout_s,
-                hosts=args.hosts, capacity_retries=args.capacity_retries, announce=False,
+                job_timeout_s=args.job_timeout_s, hosts=args.hosts,
+                capacity_retries=args.capacity_retries, announce=False,
             ))
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -896,6 +898,11 @@ def build_parser() -> argparse.ArgumentParser:
                        help="engine budget per corner in seconds (default: klt sim's 120). "
                             "klt sim sizes a batch job's serial bound as this times the "
                             "corner count, so a large grid needs a small budget or sharding")
+    p_klt.add_argument("--job-timeout-s", type=float, default=None,
+                       help="stated whole-job wall bound in seconds (batch.job_timeout_s): "
+                            "replaces the serial bound (--timeout-s times a job's unit count) "
+                            "in the ceiling check and the job's own timeout, so a grid runs as "
+                            "fewer, longer jobs while --timeout-s stays the per-unit budget")
     p_klt.add_argument("--hosts", type=_int_at_least(1), default=None,
                        help="shard the units across this many fleet jobs (remote.hosts), so "
                             "each job's bound is --timeout-s times its own unit count")
@@ -922,6 +929,8 @@ def build_parser() -> argparse.ArgumentParser:
                             "supply; several sources sweep together by index")
     p_set.add_argument("--timeout-s", type=float, default=None,
                        help="engine budget per corner in seconds (as klt-request)")
+    p_set.add_argument("--job-timeout-s", type=float, default=None,
+                       help="stated whole-job wall bound in seconds (as klt-request)")
     p_set.add_argument("--hosts", type=_int_at_least(1), default=None,
                        help="shard each member's units across this many fleet jobs")
     p_set.add_argument("--capacity-retries", type=_int_at_least(0), default=None,
