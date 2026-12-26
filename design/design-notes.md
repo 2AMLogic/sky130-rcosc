@@ -84,12 +84,15 @@ signoff.
 - **Step bound (R3).** With `TRIM7` set, each lower bit switches a coarse
   delta beside its fine unit. At `tt` the median absolute adjacent step is
   42.5 kHz within codes 0–127 and 57.4 kHz within codes 128–255 (1.35×).
-  The two code bands cover different output frequency ranges. At `tt`,
-  steps above 80 kHz start at codes 3, 35 and 49 and at scattered codes
-  within 128–176. The `hh` exceedances are within 128–154; at `ll` they
-  are at codes 5, 7 and 16 and within 128–187. Meeting the proposed bound
-  needs a design change such as a smaller coarse unit or a finer split of
-  the range. The sweeps should then be repeated on the new netlist.
+  The two code bands cover different output frequency ranges. At `tt`, 3 of
+  the 127 steps within codes 0–127 exceed 80 kHz (starting at codes 3, 35 and
+  49; up to 110.6 kHz), with more at scattered codes within 128–176. At `ll`,
+  11 of those 127 steps exceed it (starting at codes 5 to 65; up to
+  133.4 kHz), with more within 128–187. The `hh` exceedances are all within
+  128–154. At `ll` the fine band itself is therefore over the bound, so a
+  smaller coarse unit alone would not meet it there. Meeting the proposed
+  bound needs a design change such as smaller units or a finer split of the
+  range. The sweeps should then be repeated on the new netlist.
 - **Monotonicity (R3).** The `tt` sweep holds one reversed step, code 48 to
   49 (+6.4 kHz), and the `ll` sweep four (codes 1 to 2, 13 to 14, 32 to 33
   and 42 to 43; up to +20 kHz), so the harness refuses to calibrate them
