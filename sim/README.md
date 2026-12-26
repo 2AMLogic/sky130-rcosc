@@ -30,7 +30,8 @@ not through the harness's local `run_grid`.
 
 `oscillator/` is the trim code sweep of `design/rcosc.spice` (one unit per
 code). `oscillator-timing/` measures startup, duty cycle, active and standby
-current at the codes given. Run from `sim/`; the staging command prints the
+current at the codes given. `oscillator-convergence/` is the same sweep on
+spec Section 7.1's window at two solver settings (below). Run from `sim/`; the staging command prints the
 `klt sim` command to run, then `osc-record` writes the record from the report.
 A request holds one corner: `tt` (the reference sweep, tt MOS with nominal
 passives) and `ll` / `hh` (tt MOS, fast and slow passives: the passive
@@ -95,12 +96,14 @@ the set then does not submit the members behind it while those jobs hold
 fleet capacity: cancel them (`klt sim --cancel <job id>`, one per job id
 in the envelope) and submit the request again when `klt sim --list-jobs`
 shows vCPU headroom.
-Pass `--set-report` to `osc-record` for a member that ran under a set; the
-envelope is kept beside its report and summarised under `fleet.set`.
+For a single `oscillator` code-sweep member, pass `--set-report` to retain
+its batch-set envelope beside the report and its summary under `fleet.set`.
+Timing and paired convergence records reject this option.
 
-`osc-record` reads the backend and provenance from the report and refuses one
-whose units are not at the `--corners` selected; the retained report has the
-home directory redacted to `$HOME`. A report whose units never ran (a
+`osc-record` checks the report's deck digest against the selected testbench
+with its embedded DUT. It reads the backend from the report and checks each
+unit's process, supply and temperature against the selected corner. The retained
+report has the home directory redacted to `$HOME`. A report whose units never ran (a
 refused launch, a lost shard) is recorded `error` with `report_problems`
 grouped by cause and a `fleet` block holding the run's own account of what
 was left unrun. What a record is asked depends on the corner and the sweep:
@@ -113,6 +116,86 @@ when the target falls between adjacent codes (`code_opt`), locates in a gap
 (`code_opt_range`) when it does not, calls a clip when the target lies
 beyond a measured end code, and leaves ungraded (`None`, so the record
 fails) when the subset cannot tell.
+
+## Experiments: `oscillator-convergence/`
+
+The bench counts rising 0.9 V crossings from 5.015 to 21.015 µs. This is
+the §7.1 window from 5 to 21 µs after the `EN` 50 % crossing. Each report
+retains up to 1024 rising edges per code. The recorder checks the retained
+edge times against the counter and checks that the frequency uses every
+complete period in the window, with at least 64 periods. An incomplete
+reduction leaves that code and its adjacent steps ungraded.
+So does a failed §7.1 running-clock check: both window boundary gaps must be
+within `T_max = 1/(0.95·f_mean)` and every cycle's frequency within 5 % of the
+window mean. The record keeps the gaps and the deadline at each setting.
+On the batch backend, each code that supplied a reading must name the fleet
+job that ran it, and all those workers must report one simulator build and
+thread setting across both runs. Units of an unlaunched shard stay unrun and
+their pairs ungraded.
+
+Stage the same sweep twice. `--solver default` uses the manifest settings.
+`--solver refined` divides the effective `reltol` by ten, halves the maximum
+timestep, and tightens `vntol` and `chgtol`. `abstol` keeps its baseline
+value. `osc-record --refined-report` checks the options reported by ngspice's
+runner, the transient arguments echoed for each unit, and the measurement
+definitions identified in the runner's init file. Both runs must use the
+same grading window and measurements as the selected testbench. The default
+run must match the manifest's transient and options, and both transients must
+cover the entire grading window. The convergence experiment requires both reports.
+
+Read the pair table for a subset. Its solver interval is the refined signed
+step plus or minus the sum of the two absolute frequency changes. A solver
+pass requires both steps and that entire interval to lie in (0, 80] kHz.
+A stable interval wholly outside that range on one side gives a solver
+failure. A straddling interval, changed edge count, or period change of
+0.05 % or more for either code leaves the comparison unresolved. Formal R3
+also requires independent frequency enclosures for each code. Until those
+exist, the formal pair verdict is `unresolved` and `R3_pairs_pass` is null.
+The JSON record keeps each setting's nearest-code estimate under
+`judge.point_estimates`. Different winners leave the combined calibration
+unresolved. Even matching estimates need independent frequency enclosures
+before §7.1 can establish the winner, its code margins and the R2/R5 grades.
+The record's overall status is `fail` when a required comparison is ungraded.
+
+The committed records are two pairs, each one local unit per code and
+setting, on the netlist with the low comparator's keepers:
+
+```sh
+TT48_49="vvdd=1.8,1.8,vt0=0,1.8,vt1=0,0,vt2=0,0,vt3=0,0,vt4=1.8,1.8,vt5=1.8,1.8,vt6=0,0,vt7=0,0"
+python3 -m harness.cli klt-request oscillator-convergence --corners tt --backend local --timeout-s 1800 \
+    --supply "$TT48_49" --out "$PWD/oscillator-convergence/_klt/tt-48-49-default"
+python3 -m harness.cli klt-request oscillator-convergence --corners tt --backend local --solver refined \
+    --timeout-s 1800 --supply "$TT48_49" --out "$PWD/oscillator-convergence/_klt/tt-48-49-refined"
+# run the two printed `klt sim` commands, then:
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/_klt/tt-48-49-default/report.json --corners tt --subset \
+    --refined-report oscillator-convergence/_klt/tt-48-49-refined/report.json
+```
+
+The retakes use every complete period in the window. The signed step in
+the table is positive when the frequency decreases as the code increases.
+
+| Corner | Codes | Default step | Refined step | Largest period change | Solver verdict | Formal R3 | Record |
+|---|---|---:|---:|---:|---|---|---|
+| tt | 48–49 | 79.2 kHz | 45.1 kHz | 0.2453% | unresolved | unresolved | [20261226-213934-1af240](oscillator-convergence/records/20261226-213934-1af240.md) |
+| ll | 1–2 | 63.4 kHz | 62.1 kHz | 0.0078% | pass | unresolved | [20261226-214227-976c3c](oscillator-convergence/records/20261226-214227-976c3c.md) |
+
+The new `ll` record supersedes `20261226-204950-22ae8a`, whose
+400-edge cap reduced only 399 periods per code. The complete reductions
+use 442 periods for code 1 and 441 for code 2 at each setting. The new
+`tt` record supersedes `20261226-204950-361f74` with the executed
+transient and edge counts. A second refinement and independent frequency
+bounds are still outstanding.
+
+The fleet sizing estimate for the full §7.1 sweeps uses the original local
+spot checks. A 21 µs unit took about 60 s at the default setting and 310 to 395 s refined locally, where
+the 3 us sweep unit takes 10 s against its 17 to 24 s on the fleet. Scale
+that way and a 256-code default sweep is about 2 jobs and a refined one
+about 7 jobs of at most 37 units each per corner, each job under the
+3600 s ceiling (`--hosts 7 --job-timeout-s 3600`, `--timeout-s 400` for the
+default units and `1200` for the refined ones); three corners at both
+settings are 27 fleet launches. `sim/README.md`'s 3 us figures above do
+not apply to this bench.
 
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 

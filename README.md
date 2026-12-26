@@ -16,7 +16,7 @@ Design stage: schematic-sim
 
 <!-- Keep the two fields above current. Design stage rests on the transistor-level
      netlist design/rcosc.spice and its simulation record
-     sim/oscillator-timing/records/20261224-100430-806fb1.md. They
+     sim/oscillator-timing/records/20261226-201646-b84850.md. They
      are a fixed-location summary a chip-level integrator reads without parsing
      the prose below, so the keys, their spelling, and their order do not change.
 

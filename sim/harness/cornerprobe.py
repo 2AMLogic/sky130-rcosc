@@ -192,17 +192,20 @@ def redact_home(text: str) -> str:
     return text.replace(home + "/", "$HOME/").replace(json.dumps(home)[1:-1], "$HOME")
 
 
-def retain_report(report_path: Path, target: Path) -> bool:
+def retain_report(report_path: Path, target: Path, *, staging_dir: Path | None = None) -> bool:
     """Copy the report into the bundle with its home directory redacted
     (:func:`redact_home`); returns whether anything was replaced.
 
     ``klt sim --portable-paths`` keeps the client's binary path out of a
     batch report but not a local one, and a committed report must not name
-    the machine it ran on. Only the home prefix is rewritten, and the
-    record says so; the untouched original stays where ``klt sim`` wrote it.
+    the machine it ran on. A supplied staging directory is replaced by
+    ``$REQUEST_DIR`` in local artifact paths. The raw report stays in place.
     """
     text = report_path.read_text()
-    redacted = redact_home(text)
+    portable = text
+    if staging_dir is not None:
+        portable = text.replace(str(staging_dir.resolve()) + "/", "$REQUEST_DIR/")
+    redacted = redact_home(portable)
     target.write_text(redacted)
     return redacted != text
 

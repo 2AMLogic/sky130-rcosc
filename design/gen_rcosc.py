@@ -151,6 +151,11 @@ def build(sizing: dict) -> str:
             sch.fet("pfet", f"M_{n}_tail", 3.0, 1.0, src, "BIASP", "VDD", "VDD")
             sch.fet("nfet", f"M_{n}_mir_l", 2.0, 1.0, dl, dl, "VSS", "VSS")
             sch.fet("nfet", f"M_{n}_mir_r", 2.0, 1.0, out, dl, "VSS", "VSS")
+            # disabled: the NMOS mirror's gate has no pull-up once the tail
+            # is off, so both outputs would drift through the first
+            # inverter's trip region and keep it partly on (uA, R10)
+            for node in (out, dl):
+                sch.fet("nfet", f"M_{node}_keep", 0.5, 0.15, node, "ENB", "VSS", "VSS")
         sch.inv(f"{n}_i1", out, f"{n}_b1", wn=i1_wn, wp=i1_wp)
         sch.inv(f"{n}_i2", f"{n}_b1", f"CMP{n[-1].upper()}")
 
