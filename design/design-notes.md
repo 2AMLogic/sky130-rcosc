@@ -67,17 +67,18 @@ The older records `20261224-094913-87c03b` (code 99, 18.59 MHz) and
 bias clamps were added and are superseded by the two above.
 
 **Full sweeps (recorded 2026-12-26, batch fleet).** Every code at 25 C and
-1.80 V at `tt` and `hh`, and codes 128 to 255 at `ll` (its first half was
-refused by the fleet; see Fleet below); two fleet jobs per corner, 17 to
-24 s a unit on ngspice 47:
+1.80 V in two fleet jobs per corner, 17 to 24 s a unit on ngspice 47 (the
+first half of the `ll` sweep reached the fleet only on a resume; see Fleet
+below):
 
 | Corner | `CLK_OUT` at code 0 | at code 255 | Code nearest 16 MHz | Unused codes, low / high end | Largest adjacent step | Measured adjacent steps above 80 kHz | Record |
 |---|---|---|---|---|---|---|---|
 | tt | 23.121 MHz | 9.385 MHz | 142 (15.989 MHz), by inspection | 142 / 113 | 124.7 kHz | 38 of 255 | `20261226-183400-7bc71a` |
-| tt_ll (fast passives) | not run | 11.933 MHz | 182 (16.029 MHz) | 182 / 73 | 161.3 kHz | 47 of 127 | `20261226-190029-a829f5` (spot check) |
+| tt_ll (fast passives) | 27.852 MHz | 11.933 MHz | 182 (16.029 MHz), by inspection | 182 / 73 | 161.3 kHz | 58 of 255 | `20261226-192942-2639b1` |
+| tt_ll, first pass | not run | 11.933 MHz | 182 (16.029 MHz), by inspection | 182 / 73 | 161.3 kHz | 47 of 127 | `20261226-190029-a829f5` (spot check of codes 128 to 255, superseded by the row above) |
 | tt_hh (slow passives) | 19.581 MHz | 7.520 MHz | 82 (16.009 MHz) | 82 / 173 | 119.4 kHz | 20 of 255 | `20261226-182410-b4c2a1` |
 
-All three records are `fail` (under `sim/oscillator/records/`); none is a
+All four records are `fail` (under `sim/oscillator/records/`); none is a
 signoff.
 
 - **Step bound (R3).** With `TRIM7` set, each lower bit switches a coarse
@@ -85,27 +86,31 @@ signoff.
   42.5 kHz within codes 0–127 and 57.4 kHz within codes 128–255 (1.35×).
   The two code bands cover different output frequency ranges. At `tt`,
   steps above 80 kHz start at codes 3, 35 and 49 and at scattered codes
-  within 128–176. The `hh` exceedances start within 128–154 and the measured
-  `ll` exceedances within 128–187. Meeting the proposed bound needs a design
-  change such as a smaller coarse unit or a finer split of the range. The
-  sweeps should then be repeated on the new netlist.
+  within 128–176. The `hh` exceedances are within 128–154; at `ll` they
+  are at codes 5, 7 and 16 and within 128–187. Meeting the proposed bound
+  needs a design change such as a smaller coarse unit or a finer split of
+  the range. The sweeps should then be repeated on the new netlist.
 - **Monotonicity (R3).** The `tt` sweep holds one reversed step, code 48 to
-  49 (+6.4 kHz), so the harness refuses to calibrate it and the record names
-  no `code_opt`; code 142 above is the nearest code by inspection of the
-  record's table, not a calibration. Steps that should be equal (adding
-  `TRIM0` alone at a like frequency) read from -6 to 71 kHz at `tt`, a
-  scatter of about 0.1 % of `f`. That is the size spec Section 7.1 expects
-  of solver settings (the sibling design moved 0.37 % between two), and the
-  sweep bench grades [1, 3] us at the default tolerances, so the reversed
-  step lies inside this bench's numerical noise. Whether the trim is strictly
-  monotone is not decided by these records: it needs the Section 7.1 window
-  and solver-convergence check.
+  49 (+6.4 kHz), and the `ll` sweep four (codes 1 to 2, 13 to 14, 32 to 33
+  and 42 to 43; up to +20 kHz), so the harness refuses to calibrate them
+  and their records name no `code_opt`; codes 142 and 182 above are the
+  nearest codes by inspection of the records' tables, not calibrations.
+  `hh` calibrates. Steps that should be equal (adding `TRIM0` alone at a
+  like frequency) read from -6 to 71 kHz at `tt` and from -20 to 116 kHz
+  at `ll`, a scatter of about 0.1 % of `f`. That is the size spec Section
+  7.1 expects of solver settings (the sibling design moved 0.37 % between
+  two), and the sweep bench grades [1, 3] us at the default tolerances, so
+  the reversed steps lie inside this bench's numerical noise. Whether the
+  trim is strictly monotone is not decided by these records: it needs the
+  Section 7.1 window and solver-convergence check.
 - **Interior code (R4).** The reference span reaches 9.385 to 23.121 MHz
-  (12.0 to 20.64 MHz proposed), and the passive extremes put the nearest
-  code at 182 (`ll`) and 82 (`hh`), both interior: no clip at either end of
+  (12.0 to 20.64 MHz proposed), and the passive extremes put the code
+  nearest 16 MHz at 182 (`ll`, by inspection) and 82 (`hh`, calibrated),
+  both interior: no clip at either end of
   R4's condition at tt MOS. The MOS corners are #16's.
-- **Residual (R5) and levels.** 0.178 % (`ll`) and 0.054 % (`hh`); VOH at
-  least 1.91 V and VOL at most -0.11 V on every unit run.
+- **Residual (R5) and levels.** 0.178 % at `ll`'s nearest code and 0.054 %
+  (`hh`); VOH at least 1.91 V and VOL at most -0.11 V on every unit of the
+  three sweeps.
 
 **Standby current at code 142.** The timing record at the measured `tt`
 code nearest 16 MHz exceeds the proposed R10 limit of 200 nA. It reads
@@ -131,8 +136,10 @@ requests of finished jobs, still counted: 2am#10251). Staged as two jobs
 per corner with a stated whole-job bound (`--hosts 2 --job-timeout-s 3000`),
 five of the six jobs were admitted within about 20 minutes (the first
 after 2.5) and each ran for about 5 min; the sixth, the first half of the
-`ll` sweep, was refused through all four of its passes in 43 minutes, so
-the `ll` record is the spot check of the half that ran, codes 128 to 255.
+`ll` sweep, was refused through all four of its passes in 43 minutes.
+Resumed on its own as two 64-unit jobs, it ran 37 minutes later; the full
+`ll` record `20261226-192942-2639b1` supersedes the spot check
+`20261226-190029-a829f5` of the half that had run.
 `sim/README.md` now stages that form.
 
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
@@ -144,13 +151,13 @@ that stood here:
 | Corner | `CLK_OUT` at code 0 | Nearest code to 16 MHz | Unused codes, low / high end | Estimate before the sweep |
 |---|---|---|---|---|
 | tt (nominal) | 23.121 MHz | 142 (by inspection) | 142 / 113 | about 125 |
-| tt_ll (fast) | not run | 182 | 182 / 73 | about 215 |
+| tt_ll (fast) | 27.852 MHz | 182 (by inspection) | 182 / 73 | about 215 |
 | tt_hh (slow) | 19.581 MHz | 82 | 82 / 173 | about 50 |
 
 The recorded sweeps settle what the estimate left open. The fast extreme
 keeps 73 unused codes above its nearest code and the slow extreme 82 below
 its calibrated code, so the trim does not clip at either passive extreme at
-tt MOS (R4's interior-code condition; at `ll` from the codes run). The
+tt MOS (R4's interior-code condition). The
 estimate was pessimistic at the fast extreme and optimistic at the slow
 one, and the measured `tt` code (142) lies above the estimate of 125, as
 the 17.69 MHz reading at code 125 had suggested. What no sweep here shows
@@ -189,8 +196,9 @@ sized so that neither option clips it.
   limit is exceeded at `tt` code 142. See the standby readings above for
   the timing windows and the low comparator's disabled-state behavior.
 - **Trim monotonicity is inside the bench's numerical noise (recorded).**
-  The `tt` sweep shows one reversed step (48 to 49, +6.4 kHz) inside a
-  scatter of about 0.1 % of `f` between steps that should be equal. The
+  The `tt` sweep shows one reversed step (48 to 49, +6.4 kHz) and `ll` four
+  (up to +20 kHz), inside a scatter of about 0.1 % of `f` between steps that
+  should be equal. The
   sweep bench grades [1, 3] us at the default solver tolerances; spec
   Section 7.1's window and solver-convergence check has to be applied before
   R3's monotonicity is judged either way.

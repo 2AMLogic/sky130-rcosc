@@ -11,7 +11,12 @@ from harness.targets import TARGET_FREQUENCY_HZ
 
 ROOT = Path(__file__).resolve().parents[2]
 TT_RECORD = "20261226-183400-7bc71a"
-SWEEP_RECORDS = (TT_RECORD, "20261226-190029-a829f5", "20261226-182410-b4c2a1")
+SWEEP_RECORDS = (
+    TT_RECORD,
+    "20261226-192942-2639b1",
+    "20261226-190029-a829f5",
+    "20261226-182410-b4c2a1",
+)
 
 
 def read_record(experiment, record_id):
