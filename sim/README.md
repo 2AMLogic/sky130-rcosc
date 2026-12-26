@@ -36,12 +36,15 @@ A request holds one corner: `tt` (the reference sweep, tt MOS with nominal
 passives) and `ll` / `hh` (tt MOS, fast and slow passives: the passive
 extremes of R4's interior-code condition).
 
+The timing example uses code 142, the measured `tt` code nearest 16 MHz.
+The reference sweep produced no `code_opt` because one step reversed direction.
+
 ```sh
 # the three corners in one fleet submission, each a full 256-code sweep in
-# five shards (batch fleet; one member at a time so the first corner's
-# shards have the vCPU budget to themselves)
+# two jobs, the three members waiting for capacity together (batch fleet)
 python3 -m harness.cli klt-set-request oscillator --corners tt,ll,hh \
-    --timeout-s 60 --hosts 5 --capacity-retries 0 \
+    --timeout-s 60 --hosts 2 --job-timeout-s 3000 --max-in-flight 3 \
+    --capacity-retries 3 \
     --supply "$(cat oscillator/testbench/supply_codes.txt)" \
     --out "$PWD/oscillator/_klt/sweep-3corners"
 # run the printed `klt sim --batch-set ... --wait-for-capacity 600`, then, per member:
@@ -51,7 +54,8 @@ python3 -m harness.cli osc-record oscillator oscillator/_klt/sweep-3corners/out/
 python3 -m harness.cli osc-record oscillator oscillator/_klt/sweep-3corners/out/hh/report.json --corners hh
 
 # one corner alone (batch fleet)
-python3 -m harness.cli klt-request oscillator --corners tt --timeout-s 60 --hosts 5 \
+python3 -m harness.cli klt-request oscillator --corners tt --timeout-s 60 --hosts 2 \
+    --job-timeout-s 3000 --capacity-retries 3 \
     --supply "$(cat oscillator/testbench/supply_codes.txt)" --out "$PWD/oscillator/_klt/tt"
 
 # a spot check of a few codes at one extreme: pass --subset to osc-record,
@@ -60,25 +64,37 @@ python3 -m harness.cli klt-request oscillator --corners ll --timeout-s 60 \
     --supply vvdd=1.8,...,vt7=... --out "$PWD/oscillator/_klt/ll-spot"
 python3 -m harness.cli osc-record oscillator oscillator/_klt/ll-spot/report.json --corners ll --subset
 
-# timing readings at one code (single unit, may run locally); here code 125
+# timing readings at code 142 (single unit, may run locally)
 python3 -m harness.cli klt-request oscillator-timing --backend local --timeout-s 900 \
-    --supply vvdd=1.8,vt0=1.8,vt1=0,vt2=1.8,vt3=1.8,vt4=1.8,vt5=1.8,vt6=1.8,vt7=0 \
-    --out "$PWD/oscillator-timing/_klt/code125"
+    --supply vvdd=1.8,vt0=0,vt1=1.8,vt2=1.8,vt3=1.8,vt4=0,vt5=0,vt6=0,vt7=1.8 \
+    --out "$PWD/oscillator-timing/_klt/code142"
 # run the printed `klt sim` command, then:
 python3 -m harness.cli osc-record oscillator-timing \
-    oscillator-timing/_klt/code125/report.json --timing --backend local
+    oscillator-timing/_klt/code142/report.json --timing --backend local
 ```
 
-`--timeout-s 60` is about 2.7x the 22 s a code-sweep unit takes on ngspice
-47; with 256 units in five shards (`--hosts 5`) each job's serial bound is
-3240 s, inside the fleet's 3600 s whole-job ceiling, so `klt sim --dry-run`
-raises no warning. `--capacity-retries 0` keeps a refused sweep to one
-600 s capacity wait per member (klt's sharded default is three more passes,
-up to 40 minutes per corner). A member the fleet never launches ends
-`not_launched` with its shard jobs left `pending` in S3, and the set then
-does not submit the members behind it while those jobs hold fleet capacity:
-cancel them (`klt sim --cancel <job id>`, one per job id in the envelope)
-and submit the request again when `klt sim --list-jobs` shows vCPU headroom.
+`--timeout-s 60` is about three times the 17 to 19 s a code-sweep unit took
+on the fleet's ngspice 47 (22 s on a local run). A job's units run together
+on its instance's worker pool, eight wide on the fleet's 16-vCPU instances,
+so a 128-unit job takes about 5 min; `--job-timeout-s 3000` states that
+whole-job bound in place of the serial one (`--timeout-s` times the unit
+count, 7680 s for 128 units, over the fleet's 3600 s ceiling), and
+`klt sim --dry-run` raises no warning. Two jobs per corner need two fleet
+launches where the serial bound needs five (`--hosts 5`, about 52 units
+each), and launches are what the fleet's shared vCPU budget rations: on
+2026-12-26 five shards submitted at once were never admitted in ten minutes
+of `--wait-for-capacity 600` (two at a time, in eleven more), while in the
+two-job form the first launch was admitted after 2.5 minutes and five of
+the six jobs within about 20 (the sixth was refused through four passes
+and resumed on its own).
+`--capacity-retries 3` (klt's default) gives a job the fleet refuses three
+further passes, each with its own 600 s wait, and `--max-in-flight 3`
+keeps the other members in that wait meanwhile. A member the fleet never
+launches ends `not_launched` with its shard jobs left `pending` in S3, and
+the set then does not submit the members behind it while those jobs hold
+fleet capacity: cancel them (`klt sim --cancel <job id>`, one per job id
+in the envelope) and submit the request again when `klt sim --list-jobs`
+shows vCPU headroom.
 Pass `--set-report` to `osc-record` for a member that ran under a set; the
 envelope is kept beside its report and summarised under `fleet.set`.
 

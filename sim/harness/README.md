@@ -215,7 +215,11 @@ klt sim --batch-set ...                 # the command klt-set-request prints
   count, merged in unit order). `--capacity-retries` sets
   `batch.capacity_retries`, the further passes a shard refused for capacity
   is re-launched in after the first 600 s wait (klt's sharded default is
-  3). `klt-set-request` stages one request per corner, named after the
+  3). `--job-timeout-s` sets `batch.job_timeout_s`, a stated whole-job
+  bound that replaces the serial one in the ceiling check and the job's
+  own timeout, so a grid may run as fewer, longer jobs (one fleet launch
+  each) while `--timeout-s` stays the per-unit budget. `klt-set-request`
+  stages one request per corner, named after the
   corner, and prints the `--batch-set` command that runs them in sequence
   (`--max-in-flight`, default 1) with the same capacity wait; each member's
   report lands at `<out>/<corner>/report.json` (`klt_sim.member_report`).

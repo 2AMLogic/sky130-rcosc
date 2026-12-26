@@ -225,6 +225,18 @@ class BuildRequestTests(PdkTestCase):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "timeout_s"):
                 self.build(["tt"], timeout_s=bad)
 
+    def test_a_stated_whole_job_bound_replaces_the_serial_bound(self):
+        self.assertNotIn("batch", self.build(["tt"]))
+        request = self.build(["tt"], timeout_s=60, job_timeout_s=3000)
+        self.assertEqual(request["batch"], {"job_timeout_s": 3000})
+        self.assertEqual(request["options"]["timeout_s"], 60)
+        request = self.build(["tt"], job_timeout_s=3000, hosts=2, capacity_retries=0)
+        self.assertEqual(request["batch"], {"capacity_retries": 0, "job_timeout_s": 3000})
+        self.assertEqual(request["remote"], {"hosts": 2})
+        for bad in (0, -1, "3000", True, float("inf")):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "job_timeout_s"):
+                self.build(["tt"], job_timeout_s=bad)
+
     def test_a_design_include_becomes_the_model_parameter_file(self):
         pdk_with_include = dataclasses.replace(
             self.pdk, design_include_rel="libs.tech/ngspice/design.spice"
@@ -927,6 +939,22 @@ class CliTests(PdkTestCase):
         )
         self.assertEqual(rc, 1)
         self.assertIn("timeout_s", stderr)
+
+    def test_klt_request_takes_a_stated_whole_job_bound(self):
+        out = self.tmp / "bounded"
+        rc, _, stderr = self.run_cli(
+            "klt-request", str(self.experiment), "--out", str(out), "--hosts", "2",
+            "--timeout-s", "60", "--job-timeout-s", "3000",
+        )
+        self.assertEqual((rc, stderr), (0, ""))
+        request = json.loads((out / "pdk-corner-probes.request.json").read_text())
+        self.assertEqual(request["batch"], {"job_timeout_s": 3000.0})
+        self.assertEqual(request["remote"], {"hosts": 2})
+        rc, _, stderr = self.run_cli(
+            "klt-request", str(self.experiment), "--out", str(self.tmp / "bad"), "--job-timeout-s", "0"
+        )
+        self.assertEqual(rc, 1)
+        self.assertIn("job_timeout_s", stderr)
 
     def staged_members(self, out: Path, *selection: str) -> dict:
         """``{member directory: corner names its request holds}`` of one

@@ -164,6 +164,7 @@ def build_request(
     pdk_revision: str | None = None,
     keep_artifacts: bool = False,
     timeout_s: float | None = None,
+    job_timeout_s: float | None = None,
     hosts: int | None = None,
     capacity_retries: int | None = None,
     capture: Sequence[str] | None = None,
@@ -187,6 +188,11 @@ def build_request(
     so each job's bound is ``timeout_s`` times its own unit count; a shard
     refused for capacity is re-launched in up to ``capacity_retries`` further
     passes (``batch.capacity_retries``; ``klt sim``'s sharded default is 3).
+    ``job_timeout_s`` states a job's whole-job wall bound
+    (``batch.job_timeout_s``) in place of that serial bound: a job's units
+    share its instance's worker pool, so a grid may run as fewer, longer
+    jobs -- one fleet launch each -- while ``timeout_s`` stays the per-unit
+    budget.
     ``capture`` names node vectors whose waveforms the run brings home
     (``options.waveforms`` / ``waveform_vectors``); ``klt sim`` refuses
     waveforms for ``analysis_steps[]``, so such a request is scalar and the
@@ -195,13 +201,14 @@ def build_request(
     parameters, have no request equivalent and are refused rather than
     dropped.
     """
-    if timeout_s is not None and (
-        isinstance(timeout_s, bool)
-        or not isinstance(timeout_s, (int, float))
-        or not math.isfinite(timeout_s)
-        or timeout_s <= 0
-    ):
-        raise ValueError(f"timeout_s must be a positive number of seconds, got {timeout_s!r}")
+    for name, value in (("timeout_s", timeout_s), ("job_timeout_s", job_timeout_s)):
+        if value is not None and (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            raise ValueError(f"{name} must be a positive number of seconds, got {value!r}")
     for name, value, least in (("hosts", hosts, 1), ("capacity_retries", capacity_retries, 0)):
         if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < least):
             raise ValueError(f"{name} must be an integer >= {least} or None, got {value!r}")
@@ -298,8 +305,11 @@ def build_request(
         request["corners"]["supply_v"] = {name: list(values) for name, values in supply_v.items()}
     if hosts is not None:
         request["remote"] = {"hosts": hosts}
-    if capacity_retries is not None:
-        request["batch"] = {"capacity_retries": capacity_retries}
+    if capacity_retries is not None or job_timeout_s is not None:
+        request["batch"] = {
+            **({"capacity_retries": capacity_retries} if capacity_retries is not None else {}),
+            **({"job_timeout_s": job_timeout_s} if job_timeout_s is not None else {}),
+        }
     return request
 
 
