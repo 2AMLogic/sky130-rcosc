@@ -170,6 +170,23 @@ class SweepValidationTests(unittest.TestCase):
         )
         self.assertEqual(relaxed.code, 10)
 
+    def test_a_non_finite_point_is_refused_on_either_side(self):
+        frequencies = ramp(16.4e6, -40e3).frequencies_hz
+        for bad in (float("nan"), float("inf")):
+            for field in ("temp_c", "vdd"):
+                given = {field: bad}
+                for side, sweep_kwargs, calibrate_kwargs in (
+                    ("argument", {}, given),
+                    ("sweep", given, {}),
+                    ("both", given, given),
+                ):
+                    with self.subTest(bad=bad, field=field, side=side), self.assertRaises(
+                        trim.TrimSweepError
+                    ):
+                        trim.calibrate(
+                            sweep(frequencies, **sweep_kwargs), TARGET_HZ, **calibrate_kwargs
+                        )
+
     def test_target_must_be_a_positive_frequency(self):
         for target in (0.0, -16e6, float("nan")):
             with self.subTest(target=target), self.assertRaises(ValueError):
