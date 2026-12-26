@@ -185,13 +185,17 @@ Records (local backend, schematic stage): `tt` 127 to 129
 the range ends (codes 0 and 255, which put 16 MHz between them at all
 three corners): `tt` [20261226-232700-33960e](../sim/oscillator/records/20261226-232700-33960e.md),
 `ll` [20261226-232700-232e47](../sim/oscillator/records/20261226-232700-232e47.md),
-`hh` [20261226-232701-f93bba](../sim/oscillator/records/20261226-232701-f93bba.md).
+`hh` [20261226-232701-f93bba](../sim/oscillator/records/20261226-232701-f93bba.md);
+and the first fine step of each of the two faster corners, code 0 to 1:
+`tt` [20261226-233122-e32d01](../sim/oscillator/records/20261226-233122-e32d01.md)
+(51.6 kHz) and `ll` [20261226-234049-940ee2](../sim/oscillator/records/20261226-234049-940ee2.md)
+(66.6 kHz).
 Every step has the declared direction and none
-exceeds 80 kHz, but the fine steps (about 50 kHz at `ll` code 0) are below
-this bench's resolution. The Section 7.1 sweeps at both solver settings on
-this netlist, the calibrated code at each passive point and the timing
-readings at those codes remain open; the sweeps and timing records above
-are of the two earlier netlists.
+exceeds 80 kHz, but the fine steps (about 50 kHz at `ll` code 0 by the
+arithmetic) lie within this bench's scatter of equal steps. The Section
+7.1 sweeps at both solver settings on this netlist and the calibrated code
+at each passive point remain open; the sweeps and timing records above are
+of the two earlier netlists.
 - **Interior code (R4).** The reference span reaches 9.385 to 23.121 MHz
   (12.0 to 20.64 MHz proposed), and the passive extremes put the code
   nearest 16 MHz at 182 (`ll`, by inspection) and 82 (`hh`, calibrated),
