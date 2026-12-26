@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from harness import klt_sim, oscrecord, testbench
+from harness import klt_sim, oscrecord, targets, testbench
 from harness.corners import Corner, PvtPoint
 
 POINT = PvtPoint(Corner("tt", ("tt",)), 25, 1.8)
@@ -212,6 +212,31 @@ class OscRecordTest(unittest.TestCase):
         self.assertFalse(result["comparisons"]["R8_duty_48_to_52pct"])
         self.assertAlmostEqual(result["i_standby_max_a"], 9e-9)
         self.assertIsNone(oscrecord.timing_of(unit(5), 1.8)["comparisons"]["R9_active_le_120uA"])
+
+    def test_the_record_grades_against_the_shared_targets(self):
+        def timing(startup_s, falls):
+            u = unit(5, i_active=-80e-6, i_standby_1=-7e-9, i_standby_2=-9e-9,
+                     i_standby_3=-8e-9, clk_standby_max=0.01, voh=1.8, vol=0.0)
+            for name, times in (("t_start", [oscrecord.EN_RISE_S + startup_s]),
+                                ("f_clk", [0.0, 1.0, 2.0]), ("n_fall", falls)):
+                u["measurements"].append({"name": name, "value": 1.0, "crossings": {"times": times}})
+            return oscrecord.timing_of(u, 1.8)["comparisons"]
+
+        f_nom = targets.TARGET_FREQUENCY_HZ
+        both_bounds = [targets.DUTY_MIN, 1.0 + targets.DUTY_MAX]
+        on_the_bounds = timing(targets.STARTUP_MAX_S, both_bounds)
+        self.assertTrue(on_the_bounds["R7_first_rise_le_2us"])
+        self.assertTrue(on_the_bounds["R8_duty_48_to_52pct"])
+        past_startup = timing(targets.STARTUP_MAX_S + 1e-9, both_bounds)
+        self.assertFalse(past_startup["R7_first_rise_le_2us"])
+        self.assertTrue(past_startup["R8_duty_48_to_52pct"])
+        for duty in (targets.DUTY_MIN - 1e-3, targets.DUTY_MAX + 1e-3):
+            with self.subTest(duty=duty):
+                off_duty = timing(targets.STARTUP_MAX_S, [duty])
+                self.assertTrue(off_duty["R7_first_rise_le_2us"])
+                self.assertFalse(off_duty["R8_duty_48_to_52pct"])
+        exact = oscrecord.spot_check([100, 140, 200], [f_nom + 0.5e6, f_nom, f_nom - 0.5e6])
+        self.assertEqual((exact["code_opt"], exact["interior"]), (140, True))
 
 
 EXTREME = PvtPoint(Corner("ll", ("ll",)), 25, 1.8)
