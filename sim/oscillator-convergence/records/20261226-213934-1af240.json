@@ -1,0 +1,163 @@
+{
+  "record_id": "20261226-213934-1af240",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: a schematic-stage record of f(code) with the declared trim direction s = -1 (more code, more timing capacitance, lower frequency). No spec row is signed off by this record.",
+  "status": "fail",
+  "backend": "local-parallel",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "55a127f0f8ef954ea0835633b4f674c49bb327bda87b0a988bfe2210c9999371",
+    "remote": null
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev14+g05cb9a93fdbc",
+    "klt_git_commit": "05cb9a93fdbcec9f067d1f8901eafa0a24d43817",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:02Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "tt_25c_1.80v",
+  "judge": {
+    "corner_id": "tt_25c_1.80v",
+    "codes_measured": 2,
+    "full_sweep": false,
+    "reference_sweep": true,
+    "f_min_hz": 20526920.45765085,
+    "f_max_hz": 20572014.486764297,
+    "code_at_f_min": 49,
+    "code_at_f_max": 48,
+    "headroom_low_hz": -8526920.457650851,
+    "declared_direction": -1,
+    "comparisons": {
+      "R4_interior_code": null,
+      "same_codes_both_settings": true,
+      "solver_converged_le_0.05pct": false,
+      "R3_direction_default": true,
+      "R3_direction_refined": true,
+      "R3_step_le_80k_default": true,
+      "R3_step_le_80k_refined": true,
+      "R3_pairs_pass": null,
+      "levels_0.1VDD_to_0.9VDD": true
+    },
+    "observed_direction": -1,
+    "strictly_monotone": true,
+    "max_abs_step_hz": 45094.02911344543,
+    "spot_check": {
+      "code_opt_range": null,
+      "clip_end": null,
+      "note": "target beyond the subset's range, which holds no end code",
+      "interior": null
+    },
+    "voh_min_v": 1.8464394062,
+    "vol_max_v": -0.02102967668,
+    "ungraded": [
+      "R4_interior_code",
+      "R3_pairs_pass"
+    ]
+  },
+  "convergence": {
+    "codes_measured": 2,
+    "codes_missing_from_default": [],
+    "codes_missing_from_refined": [],
+    "max_abs_period_change": 0.002452931556917664,
+    "codes": [
+      {
+        "code": 48,
+        "f_default_hz": 20555768.22789613,
+        "f_refined_hz": 20572014.486764297,
+        "n_rise_default": 329,
+        "n_rise_refined": 329,
+        "period_change": -0.0007897262020021372,
+        "converged": false
+      },
+      {
+        "code": 49,
+        "f_default_hz": 20476569.32669394,
+        "f_refined_hz": 20526920.45765085,
+        "n_rise_default": 328,
+        "n_rise_refined": 329,
+        "period_change": -0.002452931556917664,
+        "converged": false
+      }
+    ],
+    "pairs": [
+      {
+        "codes": [
+          48,
+          49
+        ],
+        "step_default_hz": 79198.90120219067,
+        "step_refined_hz": 45094.02911344543,
+        "solver_delta_hz": 66597.38982507586,
+        "solver_verdict": "unresolved",
+        "u_hz": null,
+        "verdict": "unresolved"
+      }
+    ],
+    "pair_verdicts": [
+      "unresolved"
+    ],
+    "comparisons": {
+      "same_codes_both_settings": true,
+      "solver_converged_le_0.05pct": false,
+      "R3_direction_default": true,
+      "R3_direction_refined": true,
+      "R3_step_le_80k_default": true,
+      "R3_step_le_80k_refined": true,
+      "R3_pairs_pass": null
+    }
+  },
+  "solver_settings": {
+    "default": {
+      "reltol": 0.001,
+      "abstol": 1e-12,
+      "vntol": 1e-06,
+      "chgtol": 1e-14,
+      "tmax_s": 2.0000000000000003e-10,
+      "analysis": "tran 0.05n 21.015u 0 0.2n"
+    },
+    "refined": {
+      "reltol": 0.0001,
+      "abstol": 1e-12,
+      "vntol": 1e-07,
+      "chgtol": 1e-17,
+      "tmax_s": 1.0000000000000002e-10,
+      "analysis": "tran 0.05n 21.015u 0 0.1n"
+    }
+  },
+  "supersedes": "20261226-204950-361f74",
+  "supersedes_reason": "This retake records each executed transient and its rising-edge count, and separates the solver comparison from formal R3.",
+  "report_problems": [],
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "8c6f6a205502f033fb94c3b4e7fcef392954140a06297c894f58354cd90de19b",
+      "body_sha256": "14e459698852b115bf06e2afcf7e8644cb759ff9cbc5f4a928c2c6cb255cfe5c"
+    },
+    "netlist_sha256": "55a127f0f8ef954ea0835633b4f674c49bb327bda87b0a988bfe2210c9999371"
+  },
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "de565d2c61f4ca3f9db4705a589aa29f0ce536e6",
+    "short": "de565d2",
+    "branch": "feature/issue-15",
+    "dirty": false
+  },
+  "report_redacted": true
+}
