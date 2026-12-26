@@ -47,17 +47,21 @@ cells, behavioural sources or ideal switches in the DUT).
   `D = Q-bar`, its first master and slave gates NANDed with `EN`, so `EN = 0`
   holds both stages at a defined state and `CLK_OUT` is low. `CLK_OUT` is
   the flip-flop output through two inverters (the last one sized for 20 fF).
-- **Trim bank (8 bits, 2 segments).** Bit `i < 7` switches a fine unit
-  (`2^i` x 2.2 fF) when set, and a coarse delta (`2^i` x 7.6 fF) when set and
-  `TRIM7` is high; `TRIM7` adds the range capacitor (127 fine + 1 coarse).
-  Each transmission gate is sized with the weight it switches (`mult`), so
-  switch parasitics scale with the weight and the binary ratios hold.
+- **Trim bank (8 bits, two slopes).** Bit `i < 7` switches a unit
+  (`2^i` x 2.2 fF MIM through a gate sized `2^i`) when set, and a second,
+  identical unit when set and `TRIM7` is high; `TRIM7` switches the range
+  branch, 128 such units through one gate. Codes 0–127 therefore add one
+  unit a step, the step 127 → 128 adds one unit, and codes 128–255 add two
+  units a step (382 units over the range). The second-unit branch is a
+  replica of the fine branch, so its step is the fine step again by
+  construction; until the 2026-12-26 revision it was a 3.5-unit "coarse
+  delta" and the upper band stepped 3.7 fine units (see Step bound below).
   Declared direction: `s = -1`, frequency decreases strictly with the code.
 
 ## Trim range (25 C, 1.80 V): recorded sweeps and timing readings
 
-**Timing readings of the committed netlist (sha256 `8c6f6a20…`, with the
-low comparator's keepers).** Recorded 2026-12-26 at the code nearest 16 MHz
+**Timing readings of the keeper netlist (sha256 `8c6f6a20…`, committed
+until the revised bank below; with the low comparator's keepers).** Recorded 2026-12-26 at the code nearest 16 MHz
 of each passive corner, as the sweeps of the previous netlist locate it
 (one local `klt sim` unit each, 25 C, 1.80 V, 20 fF):
 
@@ -71,8 +75,9 @@ All three pass every timing comparison, including R10's proposed 200 nA
 standby limit. The keepers moved the frequency of a given code down by
 about 0.4 % (code 142 read 15.988 MHz before them), so the three codes
 above are the previous netlist's nearest codes, not calibrations of this
-one; the sweeps have to be retaken on the committed netlist before a
-`code_opt` is named.
+one; the revised bank below moves the code scale again (16 MHz falls near
+code 140 at `tt` by its arithmetic), so the sweeps and these readings have
+to be retaken on it before a `code_opt` is named.
 
 **Readings of the previous netlist (sha256 `40b3a646…`, before the
 keepers; tt, 25 C, 1.80 V, 20 fF, one local `klt sim` unit each):**
@@ -141,7 +146,52 @@ signoff.
   therefore sit at the edge of R3 and R4 together: meeting both with
   margin needs a finer split of the range (four bands of 64 codes under a
   two-bit band select) or a ninth trim bit, and the sweeps retaken either
-  way. Not changed in this revision.
+  way. The revision below takes the first half of that: it halves the
+  upper band's step and gives up range at the slow end, which the reference
+  corner did not need.
+
+**Revised bank (sha256 `adc604e0…`, 2026-12-26).** The second-unit branch of
+each bit is now a replica of its fine branch (MIM `u_w` square, gate sized
+with the bit's weight) and the range branch is 128 fine units, so the step
+is one unit to code 128 and two units above it. The fixed timing MIM grew
+from 20 to 22.5 um square (0.80 to 1.01 pF) to bring the top of the range
+down from 23.1 MHz: the step grows with `f^2`, so a lower top end buys step
+margin for the whole bank. Design arithmetic, from the previous sweeps'
+least-squares fit (`T = T0 + 0.1061 ns x fine code + 0.390 ns x coarse
+code` at `tt`, 0.0800 and 0.296 ns at `ll`, 0.139 and 0.504 ns at `hh`, rms
+residual 61 to 78 ps): a unit is 0.106 ns at `tt` and 0.080 ns at `ll`, so
+the largest step of the revised bank is the upper band's first, at `ll`:
+`2 x 0.080 ns x (20.6 MHz)^2`, about 67 kHz, against 132 to 161 kHz
+measured for the old upper band at `ll`. The range is 382 units, 40.5 ns at
+`tt`: 21.4 to 11.6 MHz, inside R4's 12.0 to 20.64 MHz with about 3.5 %
+margin at each end. That margin is the cost: eight bits at an 80 kHz step
+cover about this range and no more, and the fixed MIM is what places it.
+
+Local spot checks of the revised netlist (one `klt sim --backend local` unit
+a code, 25 C, 1.80 V, 20 fF; the 3 us bench, whose [1, 3] us window still
+carries the startup transient and scatters equal steps by about 20 kHz, so
+these locate the bands and are not step measurements):
+
+| Corner | `CLK_OUT` at code 0 | 127 | 128 | 129 | 255 | Step 127 to 128 | Step 128 to 129 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| tt | 21.421 MHz | 16.614 MHz | 16.602 MHz | 16.546 MHz | 11.575 MHz | 11.7 kHz | 56.6 kHz |
+| tt_ll (fast passives) | 26.059 MHz | 20.631 MHz | 20.604 MHz | 20.545 MHz | 14.677 MHz | 27.5 kHz | 59.1 kHz |
+| tt_hh (slow passives) | 17.935 MHz | 13.634 MHz | 13.617 MHz | 13.572 MHz | 9.291 MHz | 17.1 kHz | 44.4 kHz |
+
+Records (local backend, schematic stage): `tt` 127 to 129
+[20261226-232653-b1af06](../sim/oscillator/records/20261226-232653-b1af06.md),
+`ll` [20261226-232700-ebc56b](../sim/oscillator/records/20261226-232700-ebc56b.md),
+`hh` [20261226-232701-530671](../sim/oscillator/records/20261226-232701-530671.md);
+the range ends (codes 0 and 255, which put 16 MHz between them at all
+three corners): `tt` [20261226-232700-33960e](../sim/oscillator/records/20261226-232700-33960e.md),
+`ll` [20261226-232700-232e47](../sim/oscillator/records/20261226-232700-232e47.md),
+`hh` [20261226-232701-f93bba](../sim/oscillator/records/20261226-232701-f93bba.md).
+Every step has the declared direction and none
+exceeds 80 kHz, but the fine steps (about 50 kHz at `ll` code 0) are below
+this bench's resolution. The Section 7.1 sweeps at both solver settings on
+this netlist, the calibrated code at each passive point and the timing
+readings at those codes remain open; the sweeps and timing records above
+are of the two earlier netlists.
 - **Interior code (R4).** The reference span reaches 9.385 to 23.121 MHz
   (12.0 to 20.64 MHz proposed), and the passive extremes put the code
   nearest 16 MHz at 182 (`ll`, by inspection) and 82 (`hh`, calibrated),
@@ -155,7 +205,7 @@ signoff.
 held 3.56 uA at code 142 (record `20261226-183517-573d4d`, previous
 netlist): with `EN` low, `cmp_l_out` and `cmp_l_dl` are pulled to VSS
 instead of drifting through the first inverter's trip region, and the
-three timing records of the committed netlist above read at most 6.5 to
+three timing records of the keeper netlist above read at most 6.5 to
 7.6 nA in the three 1 us standby windows each run measures from 10 us after
 disable. R10's proposed limit holds in those windows at the three codes
 measured, locally and one unit each; the sustained-standby bound of spec
@@ -248,14 +298,24 @@ sized so that neither option clips it.
   slowly from the rail between decisions (2 to 5 ns on a 40 mV/ns ramp).
   This is the dominant supply- and temperature-sensitive term and the first
   thing #16 must reduce (a regenerative second stage or more tail current).
-- **Trim step bound (recorded).** R3's proposed step bound fails at all
-  three measured corners. See the trim-range table for the adjacent-step
-  counts and the step budget for what a revision needs.
-- **No full sweep of the committed netlist.** The four sweeps are of the
-  previous netlist; the committed one has three timing records and two
-  Section 7.1 pairs. Until its sweeps are retaken on the Section 7.1
-  window at both settings, no `code_opt` is calibrated and R3 is undecided
-  for it.
+- **Trim step bound (recorded).** R3's proposed step bound failed at all
+  three measured corners on the previous bank. The revised bank halves the
+  upper band's step by construction (`sim/tests/test_trim_bank.py`) and its
+  local spot checks are under the bound, but its Section 7.1 sweeps at both
+  settings are not yet recorded, so R3 is undecided for it.
+- **The default solver setting is not converged at `tt` (recorded).** On
+  the `tt` pair above the default setting's periods scatter by about
+  100 ps rms cycle to cycle against under 1 ps refined, and the two codes'
+  mean periods move by 0.079 % and 0.245 % under refinement. The pair check
+  sums both codes' changes, so a default sweep at this setting cannot pass
+  it at `tt` whatever the step is; the refined setting's periods are steady,
+  which is what the spot checks above are not.
+- **No full sweep of the committed netlist.** The four full sweeps are of
+  the netlist before the keepers, the three timing records and two
+  Section 7.1 pairs of the keeper netlist, and the revised bank has the
+  six local spot checks above. Until its sweeps are taken on the Section
+  7.1 window at both settings, no `code_opt` is calibrated and R3 is
+  undecided for it.
 - **Standby current after disable (recorded, met locally).** R10's
   proposed limit holds at the three codes measured on the committed
   netlist after the keepers were added; it is not yet shown at a

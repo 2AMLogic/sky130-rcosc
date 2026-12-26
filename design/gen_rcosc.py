@@ -179,15 +179,17 @@ def build(sizing: dict) -> str:
         # fine unit branch: on when bit i is set
         sch.tg(f"tg_f{i}", f"TRIM{i}", f"T{i}B", "CAP", f"CF{i}", mult=2 ** i)
         sch.cap(f"C_f{i}", sizing["u_w"], sizing["u_w"], f"CF{i}", "VSS", mf=2 ** i)
-        # coarse delta branch: on when bit i is set and the range bit is set
+        # second unit branch: a replica of the fine branch, on when bit i is
+        # set and the range bit is set, so the step doubles above code 128
         sch.nand2(f"t{i}_nd", f"TRIM{i}", "TRIM7", f"T{i}DN")
-        sch.tg(f"tg_d{i}", f"T{i}DA", f"T{i}DN", "CAP", f"CD{i}", mult=2 ** (i + 1))
+        sch.tg(f"tg_d{i}", f"T{i}DA", f"T{i}DN", "CAP", f"CD{i}", mult=2 ** i)
         sch.inv(f"t{i}_di", f"T{i}DN", f"T{i}DA")
-        sch.cap(f"C_d{i}", sizing["uc_w"], sizing["uc_w"], f"CD{i}", "VSS", mf=2 ** i)
+        sch.cap(f"C_d{i}", sizing["u_w"], sizing["u_w"], f"CD{i}", "VSS", mf=2 ** i)
     sch.inv("t7_b", "TRIM7", "T7B")
+    # the range branch is the bit-7 fine branch: 128 fine units through one gate
     sch.tg("tg_rng", "TRIM7", "T7B", "CAP", "CRNG", mult=128)
     sch.cap("C_rng_f", sizing["u_w"], sizing["u_w"], "CRNG", "VSS", mf=127)
-    sch.cap("C_rng_c", sizing["uc_w"], sizing["uc_w"], "CRNG", "VSS")
+    sch.cap("C_rng_c", sizing["u_w"], sizing["u_w"], "CRNG", "VSS")
     # ---- divide-by-two master-slave flip-flop, T-connected -----------------
     sch.tg("ff_m1", "CHGB", "CHG", "FF_G1", "FF_M")
     sch.nand2("ff_mn", "FF_M", "EN", "FF_MB")
@@ -222,9 +224,8 @@ SIZING = {
     "c_ref_w": 15.8,    # um square MIM, ~0.5 pF reference decoupling
     "r_tim_w": 2.85,    # um timing resistor width (wide part, low non-linearity)
     "r_tim_l": 65.8,    # um at W=2.85 -> ~7.5 kOhm timing resistor
-    "c0_w": 20.0,       # um square fixed timing MIM, ~0.82 pF
-    "u_w": 0.89,        # um square fine trim unit, ~2.2 fF
-    "uc_w": 1.80,       # um square coarse trim unit, ~7.6 fF (3.5 fine units)
+    "c0_w": 22.5,       # um square fixed timing MIM, ~1.01 pF
+    "u_w": 0.89,        # um square trim unit, ~2.2 fF (one unit per step to 127)
 }
 
 if __name__ == "__main__":

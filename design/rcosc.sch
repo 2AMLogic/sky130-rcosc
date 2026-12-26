@@ -310,7 +310,7 @@ C {sky130_fd_pr/res_high_po.sym} 1800 1000 0 0 {name=R_tim W=2.85 L=65.8 model=r
 C {devices/lab_pin.sym} 1800 970 0 1 {name=pR_tim_P lab=DRV}
 C {devices/lab_pin.sym} 1800 1030 0 1 {name=pR_tim_M lab=CAP}
 C {devices/lab_pin.sym} 1780 1000 0 1 {name=pR_tim_B lab=VSS}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 0 1200 0 0 {name=C_tim0 W=20 L=20 MF=1 model=cap_mim_m3_1}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 0 1200 0 0 {name=C_tim0 W=22.5 L=22.5 MF=1 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 0 1170 0 1 {name=pC_tim0_c0 lab=CAP}
 C {devices/lab_pin.sym} 0 1230 0 1 {name=pC_tim0_c1 lab=VSS}
 C {sky130_fd_pr/nfet_01v8.sym} 200 1200 0 0 {name=M_t0_b_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}
@@ -356,12 +356,12 @@ C {devices/lab_pin.sym} 1820 1170 0 1 {name=pM_t0_nd_nb_D lab=t0_nd_mid}
 C {devices/lab_pin.sym} 1780 1200 0 1 {name=pM_t0_nd_nb_G lab=TRIM7}
 C {devices/lab_pin.sym} 1820 1230 0 1 {name=pM_t0_nd_nb_S lab=VSS}
 C {devices/lab_pin.sym} 1820 1200 0 1 {name=pM_t0_nd_nb_B lab=VSS}
-C {sky130_fd_pr/nfet_01v8.sym} 0 1400 0 0 {name=M_tg_d0_n L=0.15 W=0.42 nf=1 mult=2 model=nfet_01v8}
+C {sky130_fd_pr/nfet_01v8.sym} 0 1400 0 0 {name=M_tg_d0_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}
 C {devices/lab_pin.sym} 20 1370 0 1 {name=pM_tg_d0_n_D lab=CAP}
 C {devices/lab_pin.sym} -20 1400 0 1 {name=pM_tg_d0_n_G lab=T0DA}
 C {devices/lab_pin.sym} 20 1430 0 1 {name=pM_tg_d0_n_S lab=CD0}
 C {devices/lab_pin.sym} 20 1400 0 1 {name=pM_tg_d0_n_B lab=VSS}
-C {sky130_fd_pr/pfet_01v8.sym} 200 1400 0 0 {name=M_tg_d0_p L=0.15 W=0.84 nf=1 mult=2 model=pfet_01v8}
+C {sky130_fd_pr/pfet_01v8.sym} 200 1400 0 0 {name=M_tg_d0_p L=0.15 W=0.84 nf=1 mult=1 model=pfet_01v8}
 C {devices/lab_pin.sym} 220 1430 0 1 {name=pM_tg_d0_p_D lab=CAP}
 C {devices/lab_pin.sym} 180 1400 0 1 {name=pM_tg_d0_p_G lab=T0DN}
 C {devices/lab_pin.sym} 220 1370 0 1 {name=pM_tg_d0_p_S lab=CD0}
@@ -376,7 +376,7 @@ C {devices/lab_pin.sym} 620 1430 0 1 {name=pM_t0_di_p_D lab=T0DA}
 C {devices/lab_pin.sym} 580 1400 0 1 {name=pM_t0_di_p_G lab=T0DN}
 C {devices/lab_pin.sym} 620 1370 0 1 {name=pM_t0_di_p_S lab=VDD}
 C {devices/lab_pin.sym} 620 1400 0 1 {name=pM_t0_di_p_B lab=VDD}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 800 1400 0 0 {name=C_d0 W=1.8 L=1.8 MF=1 model=cap_mim_m3_1}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 800 1400 0 0 {name=C_d0 W=0.89 L=0.89 MF=1 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 800 1370 0 1 {name=pC_d0_c0 lab=CD0}
 C {devices/lab_pin.sym} 800 1430 0 1 {name=pC_d0_c1 lab=VSS}
 C {sky130_fd_pr/nfet_01v8.sym} 1000 1400 0 0 {name=M_t1_b_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}
@@ -422,12 +422,12 @@ C {devices/lab_pin.sym} 620 1570 0 1 {name=pM_t1_nd_nb_D lab=t1_nd_mid}
 C {devices/lab_pin.sym} 580 1600 0 1 {name=pM_t1_nd_nb_G lab=TRIM7}
 C {devices/lab_pin.sym} 620 1630 0 1 {name=pM_t1_nd_nb_S lab=VSS}
 C {devices/lab_pin.sym} 620 1600 0 1 {name=pM_t1_nd_nb_B lab=VSS}
-C {sky130_fd_pr/nfet_01v8.sym} 800 1600 0 0 {name=M_tg_d1_n L=0.15 W=0.42 nf=1 mult=4 model=nfet_01v8}
+C {sky130_fd_pr/nfet_01v8.sym} 800 1600 0 0 {name=M_tg_d1_n L=0.15 W=0.42 nf=1 mult=2 model=nfet_01v8}
 C {devices/lab_pin.sym} 820 1570 0 1 {name=pM_tg_d1_n_D lab=CAP}
 C {devices/lab_pin.sym} 780 1600 0 1 {name=pM_tg_d1_n_G lab=T1DA}
 C {devices/lab_pin.sym} 820 1630 0 1 {name=pM_tg_d1_n_S lab=CD1}
 C {devices/lab_pin.sym} 820 1600 0 1 {name=pM_tg_d1_n_B lab=VSS}
-C {sky130_fd_pr/pfet_01v8.sym} 1000 1600 0 0 {name=M_tg_d1_p L=0.15 W=0.84 nf=1 mult=4 model=pfet_01v8}
+C {sky130_fd_pr/pfet_01v8.sym} 1000 1600 0 0 {name=M_tg_d1_p L=0.15 W=0.84 nf=1 mult=2 model=pfet_01v8}
 C {devices/lab_pin.sym} 1020 1630 0 1 {name=pM_tg_d1_p_D lab=CAP}
 C {devices/lab_pin.sym} 980 1600 0 1 {name=pM_tg_d1_p_G lab=T1DN}
 C {devices/lab_pin.sym} 1020 1570 0 1 {name=pM_tg_d1_p_S lab=CD1}
@@ -442,7 +442,7 @@ C {devices/lab_pin.sym} 1420 1630 0 1 {name=pM_t1_di_p_D lab=T1DA}
 C {devices/lab_pin.sym} 1380 1600 0 1 {name=pM_t1_di_p_G lab=T1DN}
 C {devices/lab_pin.sym} 1420 1570 0 1 {name=pM_t1_di_p_S lab=VDD}
 C {devices/lab_pin.sym} 1420 1600 0 1 {name=pM_t1_di_p_B lab=VDD}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 1600 1600 0 0 {name=C_d1 W=1.8 L=1.8 MF=2 model=cap_mim_m3_1}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 1600 1600 0 0 {name=C_d1 W=0.89 L=0.89 MF=2 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 1600 1570 0 1 {name=pC_d1_c0 lab=CD1}
 C {devices/lab_pin.sym} 1600 1630 0 1 {name=pC_d1_c1 lab=VSS}
 C {sky130_fd_pr/nfet_01v8.sym} 1800 1600 0 0 {name=M_t2_b_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}
@@ -488,12 +488,12 @@ C {devices/lab_pin.sym} 1420 1770 0 1 {name=pM_t2_nd_nb_D lab=t2_nd_mid}
 C {devices/lab_pin.sym} 1380 1800 0 1 {name=pM_t2_nd_nb_G lab=TRIM7}
 C {devices/lab_pin.sym} 1420 1830 0 1 {name=pM_t2_nd_nb_S lab=VSS}
 C {devices/lab_pin.sym} 1420 1800 0 1 {name=pM_t2_nd_nb_B lab=VSS}
-C {sky130_fd_pr/nfet_01v8.sym} 1600 1800 0 0 {name=M_tg_d2_n L=0.15 W=0.42 nf=1 mult=8 model=nfet_01v8}
+C {sky130_fd_pr/nfet_01v8.sym} 1600 1800 0 0 {name=M_tg_d2_n L=0.15 W=0.42 nf=1 mult=4 model=nfet_01v8}
 C {devices/lab_pin.sym} 1620 1770 0 1 {name=pM_tg_d2_n_D lab=CAP}
 C {devices/lab_pin.sym} 1580 1800 0 1 {name=pM_tg_d2_n_G lab=T2DA}
 C {devices/lab_pin.sym} 1620 1830 0 1 {name=pM_tg_d2_n_S lab=CD2}
 C {devices/lab_pin.sym} 1620 1800 0 1 {name=pM_tg_d2_n_B lab=VSS}
-C {sky130_fd_pr/pfet_01v8.sym} 1800 1800 0 0 {name=M_tg_d2_p L=0.15 W=0.84 nf=1 mult=8 model=pfet_01v8}
+C {sky130_fd_pr/pfet_01v8.sym} 1800 1800 0 0 {name=M_tg_d2_p L=0.15 W=0.84 nf=1 mult=4 model=pfet_01v8}
 C {devices/lab_pin.sym} 1820 1830 0 1 {name=pM_tg_d2_p_D lab=CAP}
 C {devices/lab_pin.sym} 1780 1800 0 1 {name=pM_tg_d2_p_G lab=T2DN}
 C {devices/lab_pin.sym} 1820 1770 0 1 {name=pM_tg_d2_p_S lab=CD2}
@@ -508,7 +508,7 @@ C {devices/lab_pin.sym} 220 2030 0 1 {name=pM_t2_di_p_D lab=T2DA}
 C {devices/lab_pin.sym} 180 2000 0 1 {name=pM_t2_di_p_G lab=T2DN}
 C {devices/lab_pin.sym} 220 1970 0 1 {name=pM_t2_di_p_S lab=VDD}
 C {devices/lab_pin.sym} 220 2000 0 1 {name=pM_t2_di_p_B lab=VDD}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 400 2000 0 0 {name=C_d2 W=1.8 L=1.8 MF=4 model=cap_mim_m3_1}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 400 2000 0 0 {name=C_d2 W=0.89 L=0.89 MF=4 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 400 1970 0 1 {name=pC_d2_c0 lab=CD2}
 C {devices/lab_pin.sym} 400 2030 0 1 {name=pC_d2_c1 lab=VSS}
 C {sky130_fd_pr/nfet_01v8.sym} 600 2000 0 0 {name=M_t3_b_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}
@@ -554,12 +554,12 @@ C {devices/lab_pin.sym} 220 2170 0 1 {name=pM_t3_nd_nb_D lab=t3_nd_mid}
 C {devices/lab_pin.sym} 180 2200 0 1 {name=pM_t3_nd_nb_G lab=TRIM7}
 C {devices/lab_pin.sym} 220 2230 0 1 {name=pM_t3_nd_nb_S lab=VSS}
 C {devices/lab_pin.sym} 220 2200 0 1 {name=pM_t3_nd_nb_B lab=VSS}
-C {sky130_fd_pr/nfet_01v8.sym} 400 2200 0 0 {name=M_tg_d3_n L=0.15 W=0.42 nf=1 mult=16 model=nfet_01v8}
+C {sky130_fd_pr/nfet_01v8.sym} 400 2200 0 0 {name=M_tg_d3_n L=0.15 W=0.42 nf=1 mult=8 model=nfet_01v8}
 C {devices/lab_pin.sym} 420 2170 0 1 {name=pM_tg_d3_n_D lab=CAP}
 C {devices/lab_pin.sym} 380 2200 0 1 {name=pM_tg_d3_n_G lab=T3DA}
 C {devices/lab_pin.sym} 420 2230 0 1 {name=pM_tg_d3_n_S lab=CD3}
 C {devices/lab_pin.sym} 420 2200 0 1 {name=pM_tg_d3_n_B lab=VSS}
-C {sky130_fd_pr/pfet_01v8.sym} 600 2200 0 0 {name=M_tg_d3_p L=0.15 W=0.84 nf=1 mult=16 model=pfet_01v8}
+C {sky130_fd_pr/pfet_01v8.sym} 600 2200 0 0 {name=M_tg_d3_p L=0.15 W=0.84 nf=1 mult=8 model=pfet_01v8}
 C {devices/lab_pin.sym} 620 2230 0 1 {name=pM_tg_d3_p_D lab=CAP}
 C {devices/lab_pin.sym} 580 2200 0 1 {name=pM_tg_d3_p_G lab=T3DN}
 C {devices/lab_pin.sym} 620 2170 0 1 {name=pM_tg_d3_p_S lab=CD3}
@@ -574,7 +574,7 @@ C {devices/lab_pin.sym} 1020 2230 0 1 {name=pM_t3_di_p_D lab=T3DA}
 C {devices/lab_pin.sym} 980 2200 0 1 {name=pM_t3_di_p_G lab=T3DN}
 C {devices/lab_pin.sym} 1020 2170 0 1 {name=pM_t3_di_p_S lab=VDD}
 C {devices/lab_pin.sym} 1020 2200 0 1 {name=pM_t3_di_p_B lab=VDD}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 1200 2200 0 0 {name=C_d3 W=1.8 L=1.8 MF=8 model=cap_mim_m3_1}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 1200 2200 0 0 {name=C_d3 W=0.89 L=0.89 MF=8 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 1200 2170 0 1 {name=pC_d3_c0 lab=CD3}
 C {devices/lab_pin.sym} 1200 2230 0 1 {name=pC_d3_c1 lab=VSS}
 C {sky130_fd_pr/nfet_01v8.sym} 1400 2200 0 0 {name=M_t4_b_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}
@@ -620,12 +620,12 @@ C {devices/lab_pin.sym} 1020 2370 0 1 {name=pM_t4_nd_nb_D lab=t4_nd_mid}
 C {devices/lab_pin.sym} 980 2400 0 1 {name=pM_t4_nd_nb_G lab=TRIM7}
 C {devices/lab_pin.sym} 1020 2430 0 1 {name=pM_t4_nd_nb_S lab=VSS}
 C {devices/lab_pin.sym} 1020 2400 0 1 {name=pM_t4_nd_nb_B lab=VSS}
-C {sky130_fd_pr/nfet_01v8.sym} 1200 2400 0 0 {name=M_tg_d4_n L=0.15 W=0.42 nf=1 mult=32 model=nfet_01v8}
+C {sky130_fd_pr/nfet_01v8.sym} 1200 2400 0 0 {name=M_tg_d4_n L=0.15 W=0.42 nf=1 mult=16 model=nfet_01v8}
 C {devices/lab_pin.sym} 1220 2370 0 1 {name=pM_tg_d4_n_D lab=CAP}
 C {devices/lab_pin.sym} 1180 2400 0 1 {name=pM_tg_d4_n_G lab=T4DA}
 C {devices/lab_pin.sym} 1220 2430 0 1 {name=pM_tg_d4_n_S lab=CD4}
 C {devices/lab_pin.sym} 1220 2400 0 1 {name=pM_tg_d4_n_B lab=VSS}
-C {sky130_fd_pr/pfet_01v8.sym} 1400 2400 0 0 {name=M_tg_d4_p L=0.15 W=0.84 nf=1 mult=32 model=pfet_01v8}
+C {sky130_fd_pr/pfet_01v8.sym} 1400 2400 0 0 {name=M_tg_d4_p L=0.15 W=0.84 nf=1 mult=16 model=pfet_01v8}
 C {devices/lab_pin.sym} 1420 2430 0 1 {name=pM_tg_d4_p_D lab=CAP}
 C {devices/lab_pin.sym} 1380 2400 0 1 {name=pM_tg_d4_p_G lab=T4DN}
 C {devices/lab_pin.sym} 1420 2370 0 1 {name=pM_tg_d4_p_S lab=CD4}
@@ -640,7 +640,7 @@ C {devices/lab_pin.sym} 1820 2430 0 1 {name=pM_t4_di_p_D lab=T4DA}
 C {devices/lab_pin.sym} 1780 2400 0 1 {name=pM_t4_di_p_G lab=T4DN}
 C {devices/lab_pin.sym} 1820 2370 0 1 {name=pM_t4_di_p_S lab=VDD}
 C {devices/lab_pin.sym} 1820 2400 0 1 {name=pM_t4_di_p_B lab=VDD}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 0 2600 0 0 {name=C_d4 W=1.8 L=1.8 MF=16 model=cap_mim_m3_1}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 0 2600 0 0 {name=C_d4 W=0.89 L=0.89 MF=16 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 0 2570 0 1 {name=pC_d4_c0 lab=CD4}
 C {devices/lab_pin.sym} 0 2630 0 1 {name=pC_d4_c1 lab=VSS}
 C {sky130_fd_pr/nfet_01v8.sym} 200 2600 0 0 {name=M_t5_b_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}
@@ -686,12 +686,12 @@ C {devices/lab_pin.sym} 1820 2570 0 1 {name=pM_t5_nd_nb_D lab=t5_nd_mid}
 C {devices/lab_pin.sym} 1780 2600 0 1 {name=pM_t5_nd_nb_G lab=TRIM7}
 C {devices/lab_pin.sym} 1820 2630 0 1 {name=pM_t5_nd_nb_S lab=VSS}
 C {devices/lab_pin.sym} 1820 2600 0 1 {name=pM_t5_nd_nb_B lab=VSS}
-C {sky130_fd_pr/nfet_01v8.sym} 0 2800 0 0 {name=M_tg_d5_n L=0.15 W=0.42 nf=1 mult=64 model=nfet_01v8}
+C {sky130_fd_pr/nfet_01v8.sym} 0 2800 0 0 {name=M_tg_d5_n L=0.15 W=0.42 nf=1 mult=32 model=nfet_01v8}
 C {devices/lab_pin.sym} 20 2770 0 1 {name=pM_tg_d5_n_D lab=CAP}
 C {devices/lab_pin.sym} -20 2800 0 1 {name=pM_tg_d5_n_G lab=T5DA}
 C {devices/lab_pin.sym} 20 2830 0 1 {name=pM_tg_d5_n_S lab=CD5}
 C {devices/lab_pin.sym} 20 2800 0 1 {name=pM_tg_d5_n_B lab=VSS}
-C {sky130_fd_pr/pfet_01v8.sym} 200 2800 0 0 {name=M_tg_d5_p L=0.15 W=0.84 nf=1 mult=64 model=pfet_01v8}
+C {sky130_fd_pr/pfet_01v8.sym} 200 2800 0 0 {name=M_tg_d5_p L=0.15 W=0.84 nf=1 mult=32 model=pfet_01v8}
 C {devices/lab_pin.sym} 220 2830 0 1 {name=pM_tg_d5_p_D lab=CAP}
 C {devices/lab_pin.sym} 180 2800 0 1 {name=pM_tg_d5_p_G lab=T5DN}
 C {devices/lab_pin.sym} 220 2770 0 1 {name=pM_tg_d5_p_S lab=CD5}
@@ -706,7 +706,7 @@ C {devices/lab_pin.sym} 620 2830 0 1 {name=pM_t5_di_p_D lab=T5DA}
 C {devices/lab_pin.sym} 580 2800 0 1 {name=pM_t5_di_p_G lab=T5DN}
 C {devices/lab_pin.sym} 620 2770 0 1 {name=pM_t5_di_p_S lab=VDD}
 C {devices/lab_pin.sym} 620 2800 0 1 {name=pM_t5_di_p_B lab=VDD}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 800 2800 0 0 {name=C_d5 W=1.8 L=1.8 MF=32 model=cap_mim_m3_1}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 800 2800 0 0 {name=C_d5 W=0.89 L=0.89 MF=32 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 800 2770 0 1 {name=pC_d5_c0 lab=CD5}
 C {devices/lab_pin.sym} 800 2830 0 1 {name=pC_d5_c1 lab=VSS}
 C {sky130_fd_pr/nfet_01v8.sym} 1000 2800 0 0 {name=M_t6_b_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}
@@ -752,12 +752,12 @@ C {devices/lab_pin.sym} 620 2970 0 1 {name=pM_t6_nd_nb_D lab=t6_nd_mid}
 C {devices/lab_pin.sym} 580 3000 0 1 {name=pM_t6_nd_nb_G lab=TRIM7}
 C {devices/lab_pin.sym} 620 3030 0 1 {name=pM_t6_nd_nb_S lab=VSS}
 C {devices/lab_pin.sym} 620 3000 0 1 {name=pM_t6_nd_nb_B lab=VSS}
-C {sky130_fd_pr/nfet_01v8.sym} 800 3000 0 0 {name=M_tg_d6_n L=0.15 W=0.42 nf=1 mult=128 model=nfet_01v8}
+C {sky130_fd_pr/nfet_01v8.sym} 800 3000 0 0 {name=M_tg_d6_n L=0.15 W=0.42 nf=1 mult=64 model=nfet_01v8}
 C {devices/lab_pin.sym} 820 2970 0 1 {name=pM_tg_d6_n_D lab=CAP}
 C {devices/lab_pin.sym} 780 3000 0 1 {name=pM_tg_d6_n_G lab=T6DA}
 C {devices/lab_pin.sym} 820 3030 0 1 {name=pM_tg_d6_n_S lab=CD6}
 C {devices/lab_pin.sym} 820 3000 0 1 {name=pM_tg_d6_n_B lab=VSS}
-C {sky130_fd_pr/pfet_01v8.sym} 1000 3000 0 0 {name=M_tg_d6_p L=0.15 W=0.84 nf=1 mult=128 model=pfet_01v8}
+C {sky130_fd_pr/pfet_01v8.sym} 1000 3000 0 0 {name=M_tg_d6_p L=0.15 W=0.84 nf=1 mult=64 model=pfet_01v8}
 C {devices/lab_pin.sym} 1020 3030 0 1 {name=pM_tg_d6_p_D lab=CAP}
 C {devices/lab_pin.sym} 980 3000 0 1 {name=pM_tg_d6_p_G lab=T6DN}
 C {devices/lab_pin.sym} 1020 2970 0 1 {name=pM_tg_d6_p_S lab=CD6}
@@ -772,7 +772,7 @@ C {devices/lab_pin.sym} 1420 3030 0 1 {name=pM_t6_di_p_D lab=T6DA}
 C {devices/lab_pin.sym} 1380 3000 0 1 {name=pM_t6_di_p_G lab=T6DN}
 C {devices/lab_pin.sym} 1420 2970 0 1 {name=pM_t6_di_p_S lab=VDD}
 C {devices/lab_pin.sym} 1420 3000 0 1 {name=pM_t6_di_p_B lab=VDD}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 1600 3000 0 0 {name=C_d6 W=1.8 L=1.8 MF=64 model=cap_mim_m3_1}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 1600 3000 0 0 {name=C_d6 W=0.89 L=0.89 MF=64 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 1600 2970 0 1 {name=pC_d6_c0 lab=CD6}
 C {devices/lab_pin.sym} 1600 3030 0 1 {name=pC_d6_c1 lab=VSS}
 C {sky130_fd_pr/nfet_01v8.sym} 1800 3000 0 0 {name=M_t7_b_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}
@@ -798,7 +798,7 @@ C {devices/lab_pin.sym} 420 3200 0 1 {name=pM_tg_rng_p_B lab=VDD}
 C {sky130_fd_pr/cap_mim_m3_1.sym} 600 3200 0 0 {name=C_rng_f W=0.89 L=0.89 MF=127 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 600 3170 0 1 {name=pC_rng_f_c0 lab=CRNG}
 C {devices/lab_pin.sym} 600 3230 0 1 {name=pC_rng_f_c1 lab=VSS}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 800 3200 0 0 {name=C_rng_c W=1.8 L=1.8 MF=1 model=cap_mim_m3_1}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 800 3200 0 0 {name=C_rng_c W=0.89 L=0.89 MF=1 model=cap_mim_m3_1}
 C {devices/lab_pin.sym} 800 3170 0 1 {name=pC_rng_c_c0 lab=CRNG}
 C {devices/lab_pin.sym} 800 3230 0 1 {name=pC_rng_c_c1 lab=VSS}
 C {sky130_fd_pr/nfet_01v8.sym} 1000 3200 0 0 {name=M_ff_m1_n L=0.15 W=0.42 nf=1 mult=1 model=nfet_01v8}

@@ -189,13 +189,27 @@ bounds are still outstanding.
 
 The fleet sizing estimate for the full §7.1 sweeps uses the original local
 spot checks. A 21 µs unit took about 60 s at the default setting and 310 to 395 s refined locally, where
-the 3 us sweep unit takes 10 s against its 17 to 24 s on the fleet. Scale
-that way and a 256-code default sweep is about 2 jobs and a refined one
-about 7 jobs of at most 37 units each per corner, each job under the
-3600 s ceiling (`--hosts 7 --job-timeout-s 3600`, `--timeout-s 400` for the
-default units and `1200` for the refined ones); three corners at both
-settings are 27 fleet launches. `sim/README.md`'s 3 us figures above do
-not apply to this bench.
+the 3 us sweep unit takes 10 s against its 17 to 24 s on the fleet. On the
+shared dispatch worker the retained `tt` pair took 174 s a unit at the
+default setting and 722 to 726 s refined, two units at a time. Scale
+from the larger figures and a 256-code default sweep is about 4 jobs and
+a refined one about 16 jobs of 16 units each per corner, each job under
+the 3600 s ceiling. The staged forms for the revised bank are
+`--hosts 4 --timeout-s 400 --job-timeout-s 3600` (default, 64 units a job,
+about 8 rounds on the fleet's 8-wide pool) and, for the refined setting,
+the key codes only: `--hosts 2 --timeout-s 1800 --job-timeout-s 3600` over
+codes 0, 1, 2, 63, 64, 127, 128, 129, 191, 192 and 255, six units a job in
+one round. `sim/README.md`'s 3 us figures above do not apply to this bench.
+
+The default setting is not steady at `tt`. In the retained `tt` pair
+(`runs/20261226-213934-1af240`) its periods scatter by about 100 ps rms
+cycle to cycle (min to max about 0.5 ns) while the refined run's periods
+agree to under 1 ps, and the two codes' mean periods move by 0.079 % and
+0.245 % under refinement. The pair check sums both codes' changes into
+`solver delta`, so at this corner a default sweep at this setting cannot
+pass it whatever the step is. Tightening the manifest's default setting is
+a bench decision with fleet cost (the refined units are already four times
+the default ones); it is not made here.
 
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 
