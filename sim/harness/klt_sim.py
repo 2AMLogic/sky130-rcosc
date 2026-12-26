@@ -53,6 +53,59 @@ CAPACITY_WAIT_S = 600
 #: until ``klt sim`` has staged it (git-ignored with the other scratch).
 KLT_DIR = "_klt"
 
+#: The solver settings a request can be staged with. ``default`` is the
+#: testbench's own; ``refined`` is the solver-convergence rerun of spec
+#: Section 7.1: ``reltol`` tenfold tighter and the maximum timestep halved,
+#: with ``abstol``, ``vntol`` and ``chgtol`` tenfold tighter beside it.
+SOLVERS = ("default", "refined")
+REFINED_RELTOL = 1e-4
+REFINED_OPTIONS = {"reltol": REFINED_RELTOL, "abstol": 1e-12, "vntol": 1e-7, "chgtol": 1e-17}
+#: ngspice's own defaults, what a request that names no option runs with.
+NGSPICE_DEFAULTS = {"reltol": 1e-3, "abstol": 1e-12, "vntol": 1e-6, "chgtol": 1e-14}
+
+_NUMBER_RE = re.compile(r"\A([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)([a-zA-Z]*)\Z")
+_SUFFIXES = {"": 1.0, "f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "meg": 1e6,
+             "g": 1e9, "t": 1e12}
+
+
+def _scale_number(text: str, factor: float) -> str:
+    """``0.2n`` scaled by ``factor``, in the same SPICE suffix and a plain
+    decimal mantissa: ``0.1n``. A number written without a suffix comes
+    back without one."""
+    found = _NUMBER_RE.match(text.strip())
+    if not found:
+        raise ValueError(f"{text!r} is not a SPICE number")
+    mantissa, suffix = found.groups()
+    value = float(mantissa) * factor
+    if suffix in ("", "meg"):
+        return f"{value:.10g}{suffix}"
+    digits = len(mantissa.partition(".")[2].partition("e")[0])
+    return f"{value:.{digits + 1}f}".rstrip("0").rstrip(".") + suffix
+
+
+def spice_number(text: str) -> float:
+    """A SPICE number with its suffix (``0.2n``) as a plain float; the SI
+    letters ``f p n u m k`` and ``meg``."""
+    found = _NUMBER_RE.match(str(text).strip())
+    if not found or found.group(2).lower() not in _SUFFIXES:
+        raise ValueError(f"{text!r} is not a SPICE number")
+    return float(found.group(1)) * _SUFFIXES[found.group(2).lower()]
+
+
+def refined_analysis(kind: str, args: str) -> dict:
+    """The Section 7.1 rerun of analysis ``kind args``: a transient's maximum
+    timestep (``.tran tstep tstop [tstart [tmax]]``) halved, appended as half
+    the step when the deck gave none; any other analysis is returned as it
+    is."""
+    parts = args.split()
+    if kind != "tran" or len(parts) < 2:
+        return {"kind": kind, "args": args}
+    if len(parts) >= 4:
+        parts[3] = _scale_number(parts[3], 0.5)
+    else:
+        parts.append(_scale_number(parts[0], 0.5))
+    return {"kind": kind, "args": " ".join(parts)}
+
 _NAME_RE = re.compile(r"[a-z][a-z0-9_]*\Z")
 _SOURCES_REVISION_RE = re.compile(r"^open_pdks[ \t]+(\S{4,64})[ \t]*$", re.MULTILINE)
 
@@ -168,6 +221,7 @@ def build_request(
     hosts: int | None = None,
     capacity_retries: int | None = None,
     capture: Sequence[str] | None = None,
+    solver: str = "default",
 ) -> dict:
     """The ``klt sim`` request for ``corners`` of testbench ``tb`` on ``pdk``.
 
@@ -197,6 +251,10 @@ def build_request(
     (``options.waveforms`` / ``waveform_vectors``); ``klt sim`` refuses
     waveforms for ``analysis_steps[]``, so such a request is scalar and the
     testbench must have exactly one analysis.
+    ``solver`` is ``"default"`` (the testbench's own settings) or
+    ``"refined"``, the solver-convergence rerun of spec Section 7.1:
+    :data:`REFINED_OPTIONS` beside the manifest's options and the maximum
+    timestep of every transient halved (:func:`refined_analysis`).
     Manifest ``params``, and a fragment that reads the harness-owned PVT
     parameters, have no request equivalent and are refused rather than
     dropped.
@@ -212,6 +270,8 @@ def build_request(
     for name, value, least in (("hosts", hosts, 1), ("capacity_retries", capacity_retries, 0)):
         if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < least):
             raise ValueError(f"{name} must be an integer >= {least} or None, got {value!r}")
+    if solver not in SOLVERS:
+        raise ValueError(f"solver must be one of {', '.join(SOLVERS)}, got {solver!r}")
     if tb.params:
         raise ValueError(
             f"{tb.name}: manifest 'params' have no klt sim equivalent; put them in the "
@@ -236,6 +296,8 @@ def build_request(
         kind, _, args = tb.analyses[0].strip().partition(" ")
         steps = None
         analysis = {"kind": kind, "args": args.strip()}
+        if solver == "refined":
+            analysis = refined_analysis(**analysis)
         # the same one-plot rule as the step path, for the plain expressions
         plain = analysis_steps(tb.analyses, tb.measure)[0].measurements
         names = [form.get("name") for form in tb.measure_forms] + [name for name, _ in plain]
@@ -269,6 +331,8 @@ def build_request(
                        keep_artifacts=True)
     if tb.options:
         options["ngspice_options"] = _ngspice_options(tb.options)
+    if solver == "refined":
+        options["ngspice_options"] = {**options.get("ngspice_options", {}), **REFINED_OPTIONS}
     if pdk_revision is not None:
         options["pdk_revision"] = asserted_revision(pdk_revision)
     if timeout_s is not None:
@@ -296,7 +360,8 @@ def build_request(
         request["analysis_steps"] = [
             {
                 "name": step.name,
-                "analysis": {"kind": step.kind, "args": step.args},
+                "analysis": (refined_analysis(step.kind, step.args) if solver == "refined"
+                             else {"kind": step.kind, "args": step.args}),
                 "measurements": [{"name": name, "expr": expr} for name, expr in step.measurements],
             }
             for step in steps

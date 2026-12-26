@@ -1,0 +1,154 @@
+{
+  "record_id": "20261226-204950-22ae8a",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: a schematic-stage record of f(code) with the declared trim direction s = -1 (more code, more timing capacitance, lower frequency). No spec row is signed off by this record.",
+  "status": "fail",
+  "backend": "local",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "55a127f0f8ef954ea0835633b4f674c49bb327bda87b0a988bfe2210c9999371",
+    "remote": null
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev14+g05cb9a93fdbc",
+    "klt_git_commit": "05cb9a93fdbcec9f067d1f8901eafa0a24d43817",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-04T04:00:57Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "ll_25c_1.80v",
+  "judge": {
+    "corner_id": "ll_25c_1.80v",
+    "codes_measured": 2,
+    "full_sweep": false,
+    "reference_sweep": false,
+    "f_min_hz": 27630034.363581255,
+    "f_max_hz": 27692155.937556516,
+    "code_at_f_min": 2,
+    "code_at_f_max": 1,
+    "headroom_low_hz": -15630034.363581255,
+    "declared_direction": -1,
+    "comparisons": {
+      "R3_direction": true,
+      "R3_step_le_80k": true,
+      "R4_interior_code": null,
+      "same_codes_both_settings": true,
+      "solver_converged_le_0.05pct": true,
+      "R3_direction_default": true,
+      "R3_direction_refined": true,
+      "R3_step_le_80k_default": true,
+      "R3_pairs_pass": true,
+      "levels_0.1VDD_to_0.9VDD": true
+    },
+    "observed_direction": -1,
+    "strictly_monotone": true,
+    "max_abs_step_hz": 62121.5739752613,
+    "spot_check": {
+      "code_opt_range": null,
+      "clip_end": null,
+      "note": "target beyond the subset's range, which holds no end code",
+      "interior": null
+    },
+    "voh_min_v": 1.8464374742,
+    "vol_max_v": -0.02102985578,
+    "ungraded": [
+      "R4_interior_code"
+    ]
+  },
+  "convergence": {
+    "codes_measured": 2,
+    "codes_missing_from_default": [],
+    "codes_missing_from_refined": [],
+    "max_abs_period_change": 0.0001360068409392845,
+    "codes": [
+      {
+        "code": 1,
+        "f_default_hz": 27688389.61490865,
+        "f_refined_hz": 27692155.937556516,
+        "period_change": -0.0001360068409392845,
+        "converged": true
+      },
+      {
+        "code": 2,
+        "f_default_hz": 27629043.746975753,
+        "f_refined_hz": 27630034.363581255,
+        "period_change": -3.585289082397303e-05,
+        "converged": true
+      }
+    ],
+    "pairs": [
+      {
+        "codes": [
+          1,
+          2
+        ],
+        "step_default_hz": 59345.86793289706,
+        "step_refined_hz": 62121.5739752613,
+        "u_hz": 4756.939253367484,
+        "verdict": "pass"
+      }
+    ],
+    "pair_verdicts": [
+      "pass"
+    ],
+    "comparisons": {
+      "same_codes_both_settings": true,
+      "solver_converged_le_0.05pct": true,
+      "R3_direction_default": true,
+      "R3_direction_refined": true,
+      "R3_step_le_80k_default": true,
+      "R3_pairs_pass": true
+    }
+  },
+  "solver_settings": {
+    "default": {
+      "reltol": 0.001,
+      "abstol": 1e-12,
+      "vntol": 1e-06,
+      "chgtol": 1e-14,
+      "tmax_s": 2.0000000000000003e-10,
+      "analysis": "tran 0.05n 21.015u 0 0.2n"
+    },
+    "refined": {
+      "reltol": 0.0001,
+      "abstol": 1e-12,
+      "vntol": 1e-07,
+      "chgtol": 1e-17,
+      "tmax_s": 1.0000000000000002e-10,
+      "analysis": "tran 0.05n 21.015u 0 0.1n"
+    }
+  },
+  "report_problems": [],
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "8c6f6a205502f033fb94c3b4e7fcef392954140a06297c894f58354cd90de19b",
+      "body_sha256": "14e459698852b115bf06e2afcf7e8644cb759ff9cbc5f4a928c2c6cb255cfe5c"
+    },
+    "netlist_sha256": "55a127f0f8ef954ea0835633b4f674c49bb327bda87b0a988bfe2210c9999371"
+  },
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "e85b4abbf5f8a90818e5bc1a7dac78e670975af5",
+    "short": "e85b4ab",
+    "branch": "feature/issue-15",
+    "dirty": true
+  },
+  "report_redacted": true
+}

@@ -10,7 +10,7 @@
   "netlist_provenance": "schematic",
   "dut": {
     "path": "../../../design/rcosc.spice",
-    "sha256": "40b3a646d1265715c923e8814cbdaef769b3da6aa6e4eda0a81effbffaaa33fd"
+    "sha256": "8c6f6a205502f033fb94c3b4e7fcef392954140a06297c894f58354cd90de19b"
   },
   "name": "oscillator-timing",
   "netlist": "timing.spice",

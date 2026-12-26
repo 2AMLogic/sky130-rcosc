@@ -30,7 +30,8 @@ not through the harness's local `run_grid`.
 
 `oscillator/` is the trim code sweep of `design/rcosc.spice` (one unit per
 code). `oscillator-timing/` measures startup, duty cycle, active and standby
-current at the codes given. Run from `sim/`; the staging command prints the
+current at the codes given. `oscillator-convergence/` is the same sweep on
+spec Section 7.1's window at two solver settings (below). Run from `sim/`; the staging command prints the
 `klt sim` command to run, then `osc-record` writes the record from the report.
 A request holds one corner: `tt` (the reference sweep, tt MOS with nominal
 passives) and `ll` / `hh` (tt MOS, fast and slow passives: the passive
@@ -113,6 +114,59 @@ when the target falls between adjacent codes (`code_opt`), locates in a gap
 (`code_opt_range`) when it does not, calls a clip when the target lies
 beyond a measured end code, and leaves ungraded (`None`, so the record
 fails) when the subset cannot tell.
+
+## Experiments: `oscillator-convergence/`
+
+The code-sweep bench on the grading window of spec Section 7.1 ([5, 21] us
+after the `EN` 50 % crossing; `H` is declared as 21 us, so the transient
+stops at 21.015 us), staged twice per corner: at the testbench's own solver
+settings and at the Section 7.1 refinement (`--solver refined`: `reltol`
+tenfold tighter, the maximum timestep halved, `abstol`, `vntol` and `chgtol`
+tightened with it). `osc-record --refined-report` reads both reports and
+their staged requests, refuses a second run that is not that refinement,
+and writes one convergence record: per code the frequency at both settings
+and the change of its mean period under refinement (bound 0.05 %); per
+adjacent pair the signed step at both settings, `u` (the two codes'
+absolute frequency changes summed; the enclosure half-widths of Section
+7.1 are not derived here), and a verdict. A pair `pass`es when its refined
+step and the whole `[step - u, step + u]` interval are strictly positive
+and within 80 kHz, `fail`s when the refined step itself reverses or
+exceeds the bound, and is `unresolved` otherwise. Both settings are asked:
+the record passes only when every pair passes and every code is converged
+at both. A `--subset` run (a few codes) grades only the pairs it holds and
+leaves R4's interior code ungraded, so its record is `fail` whatever the
+pairs say; read its pair table.
+
+The committed records are two pairs, each one local unit per code and
+setting, on the netlist with the low comparator's keepers:
+
+```sh
+TT48_49="vvdd=1.8,1.8,vt0=0,1.8,vt1=0,0,vt2=0,0,vt3=0,0,vt4=1.8,1.8,vt5=1.8,1.8,vt6=0,0,vt7=0,0"
+python3 -m harness.cli klt-request oscillator-convergence --corners tt --backend local --timeout-s 1800 \
+    --supply "$TT48_49" --out "$PWD/oscillator-convergence/_klt/tt-48-49-default"
+python3 -m harness.cli klt-request oscillator-convergence --corners tt --backend local --solver refined \
+    --timeout-s 1800 --supply "$TT48_49" --out "$PWD/oscillator-convergence/_klt/tt-48-49-refined"
+# run the two printed `klt sim` commands, then:
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/_klt/tt-48-49-default/report.json --corners tt --subset \
+    --refined-report oscillator-convergence/_klt/tt-48-49-refined/report.json
+```
+
+`tt` codes 48 to 49 (`20261226-204950-361f74`), the pair the 3 us sweep
+reversed, decrease at both settings (-79.2 and -45.1 kHz), but the default
+setting is not converged there: code 49's mean period moves 0.245 % under
+refinement, so the pair is `unresolved`. `ll` codes 1 to 2
+(`20261226-204950-22ae8a`) agree within 0.014 % and `pass`.
+
+Sizing for the full Section 7.1 sweeps (not yet run): a 21 us unit took
+about 60 s at the default setting and 310 to 395 s refined locally, where
+the 3 us sweep unit takes 10 s against its 17 to 24 s on the fleet. Scale
+that way and a 256-code default sweep is about 2 jobs and a refined one
+about 7 jobs of at most 37 units each per corner, each job under the
+3600 s ceiling (`--hosts 7 --job-timeout-s 3600`, `--timeout-s 400` for the
+default units and `1200` for the refined ones); three corners at both
+settings are 27 fleet launches. `sim/README.md`'s 3 us figures above do
+not apply to this bench.
 
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 

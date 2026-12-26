@@ -655,7 +655,7 @@ def cmd_klt_request(args: argparse.Namespace) -> int:
             tb, pdk, corners, out_dir, pdk_revision=pins.get("pdk_version"),
             backend=args.backend, supply_v=supply, timeout_s=args.timeout_s,
             job_timeout_s=args.job_timeout_s, hosts=args.hosts,
-            capacity_retries=args.capacity_retries,
+            capacity_retries=args.capacity_retries, solver=args.solver,
         )
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -693,7 +693,7 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
                 tb, pdk, [corner], out_root / corner.name, pdk_revision=pins.get("pdk_version"),
                 request_name=corner.name, supply_v=supply, timeout_s=args.timeout_s,
                 job_timeout_s=args.job_timeout_s, hosts=args.hosts,
-                capacity_retries=args.capacity_retries, announce=False,
+                capacity_retries=args.capacity_retries, announce=False, solver=args.solver,
             ))
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -762,6 +762,9 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
         report = absolute_path(args.report)
         if args.timing:
             path, rec = oscrecord.record_timing(report, tb.experiment_dir, **common)
+        elif args.refined_report:
+            path, rec = oscrecord.record_convergence(
+                report, absolute_path(args.refined_report), tb.experiment_dir, full=not args.subset, **common)
         else:
             path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset,
                                          set_report=absolute_path(args.set_report) if args.set_report else None,
@@ -909,6 +912,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_klt.add_argument("--capacity-retries", type=_int_at_least(0), default=None,
                        help="passes a shard refused for capacity is re-launched in after the "
                             "first (batch.capacity_retries; klt sim's sharded default is 3)")
+    p_klt.add_argument("--solver", choices=klt_sim.SOLVERS, default="default",
+                       help="'refined' stages the spec Section 7.1 solver-convergence rerun of the request: "
+                            "reltol tenfold tighter and the maximum timestep halved")
     p_klt.add_argument("--allow-toolchain-drift", action="store_true",
                        help="stage despite PDK drift (the pins are not relaxed for a "
                             "malformed file)")
@@ -938,6 +944,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_set.add_argument("--max-in-flight", type=_int_at_least(1), default=1,
                        help="how many members run at once (default: 1, so the first corner's "
                             "shards have the fleet's budget to themselves)")
+    p_set.add_argument("--solver", choices=klt_sim.SOLVERS, default="default",
+                       help="as klt-request's --solver, for every member")
     p_set.add_argument("--allow-toolchain-drift", action="store_true")
     p_set.set_defaults(func=cmd_klt_set_request)
 
@@ -953,6 +961,10 @@ def build_parser() -> argparse.ArgumentParser:
                        help="check that the report ran on this backend (default: read it from the report)")
     p_osc.add_argument("--timing", action="store_true",
                        help="the report is of the timing bench (startup, duty, currents)")
+    p_osc.add_argument("--refined-report", default=None,
+                       help="the report of the sweep's refined rerun (klt-request --solver refined) of the "
+                            "same corner: judge every adjacent pair at both settings (spec Section 7.1) "
+                            "and write one convergence record")
     p_osc.add_argument("--set-report", default=None,
                        help="the klt sim --batch-set envelope the report's request ran under; kept "
                             "beside the report and summarised under fleet.set")

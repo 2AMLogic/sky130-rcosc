@@ -68,6 +68,10 @@ XM_cmp_l_mir_l cmp_l_dl cmp_l_dl VSS VSS sky130_fd_pr__nfet_01v8 L=1 W=2 nf=1 ad
 + sa=0 sb=0 sd=0 mult=1 m=1
 XM_cmp_l_mir_r cmp_l_out cmp_l_dl VSS VSS sky130_fd_pr__nfet_01v8 L=1 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145
 + sa=0 sb=0 sd=0 mult=1 m=1
+XM_cmp_l_out_keep cmp_l_out ENB VSS VSS sky130_fd_pr__nfet_01v8 L=0.15 W=0.5 nf=1 ad=0.145 as=0.145 pd=1.58 ps=1.58 nrd=0.58
++ nrs=0.58 sa=0 sb=0 sd=0 mult=1 m=1
+XM_cmp_l_dl_keep cmp_l_dl ENB VSS VSS sky130_fd_pr__nfet_01v8 L=0.15 W=0.5 nf=1 ad=0.145 as=0.145 pd=1.58 ps=1.58 nrd=0.58
++ nrs=0.58 sa=0 sb=0 sd=0 mult=1 m=1
 XM_cmp_l_i1_n cmp_l_b1 cmp_l_out VSS VSS sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 nf=1 ad=0.1218 as=0.1218 pd=1.42 ps=1.42
 + nrd=0.69047619047619 nrs=0.69047619047619 sa=0 sb=0 sd=0 mult=1 m=1
 XM_cmp_l_i1_p cmp_l_b1 cmp_l_out VDD VDD sky130_fd_pr__pfet_01v8 L=0.15 W=1.26 nf=1 ad=0.3654 as=0.3654 pd=3.1 ps=3.1
