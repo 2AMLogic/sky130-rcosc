@@ -27,8 +27,9 @@ cells, behavioural sources or ideal switches in the DUT).
   (`Vgs ~ VT`; an unrecorded exploration probe showed about 10 ns delay) and PMOS inputs fix it. Keeper PMOS
   devices on both stages of the high comparator pull its outputs to VDD
   when `EN` is low; NMOS keepers on both outputs of the low comparator
-  (gates on `ENB`, added 2026-12-26) pull them to VSS, so both comparators
-  read 0 when disabled and no inverter input is left to drift (see the
+  (gates on `ENB`, added 2026-12-26) pull them to VSS. Disabled, `CMPH`
+  therefore reads high and `CMPL` low (a nominal DC operating point gave
+  1.80 V and 0.59 µV), and no inverter input is left to drift (see the
   standby current below).
 - **Enable-gated NAND SR latch.** `CHG` is the charging command.
   `S-bar = NAND(CMPL, EN)`, `R-bar = NAND(CMPH, EN)`, `CHGB = NAND3(R-bar,
@@ -154,9 +155,11 @@ signoff.
 held 3.56 uA at code 142 (record `20261226-183517-573d4d`, previous
 netlist): with `EN` low, `cmp_l_out` and `cmp_l_dl` are pulled to VSS
 instead of drifting through the first inverter's trip region, and the
-three timing records of the committed netlist above read 6.5 to 7.6 nA in
-every standby window from 10 us after disable. R10's proposed limit holds
-at the three codes measured, locally and one unit each.
+three timing records of the committed netlist above read at most 6.5 to
+7.6 nA in the three 1 us standby windows each run measures from 10 us after
+disable. R10's proposed limit holds in those windows at the three codes
+measured, locally and one unit each; the sustained-standby bound of spec
+Section 7.3 is still open.
 
 **Solver convergence (spec Section 7.1).** Both pairs were rerun on the
 keeper netlist at 25 °C and 1.80 V, with 20 fF on `CLK_OUT`. The signed

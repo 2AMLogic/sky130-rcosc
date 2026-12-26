@@ -269,6 +269,8 @@ def judge(codes: dict[int, float], point: PvtPoint, *, full: bool, declared_dire
 #: The solver-convergence bound of spec Section 7.1: the mean period may
 #: move less than this between a run and its refined rerun.
 MAX_PERIOD_CHANGE = 5e-4
+#: Spec Section 7.1: each cycle's frequency stays this close to the window mean.
+RUNNING_BAND = 0.05
 
 
 def solver_settings(request: Mapping) -> dict:
@@ -320,6 +322,36 @@ def check_refinement(default: Mapping, refined: Mapping) -> dict:
     return {"default": before, "refined": after}
 
 
+def unit_jobs(report: Mapping) -> list[tuple[str, Mapping]]:
+    """``(corner_id, job)`` for every passing unit of a batch report: the fleet
+    job whose worker produced it. A shard that never launched is a ``null``
+    entry of ``remote.fleet``; its units did not pass and need no job."""
+    remote = (report.get("environment") or {}).get("remote") or {}
+    passing = [u["corner_id"] for u in report["corners"] if u.get("status") == "pass"]
+    if "fleet" not in remote:  # the single-job (unsharded) form
+        return [(corner_id, remote) for corner_id in passing]
+    jobs = [job for job in remote["fleet"] if job is not None]
+    out = []
+    for corner_id in passing:
+        owners = [job for job in jobs if corner_id in (job.get("corner_ids") or [])]
+        if len(owners) != 1:
+            raise ValueError(f"cannot tell which fleet job produced {corner_id}")
+        out.append((corner_id, owners[0]))
+    return out
+
+
+def worker_identity(corner_id: str, job: Mapping) -> tuple:
+    """The simulator build and thread setting of the worker that ran a unit."""
+    worker = job.get("worker_environment") or {}
+    simulator = worker.get("simulator") or {}
+    identity = (simulator.get("binary_sha256"), str(simulator.get("version_banner") or "").strip(),
+                worker.get("threads_per_worker"))
+    if not all(identity):
+        raise ValueError(f"the simulator build or thread setting of the worker that ran {corner_id} "
+                         "cannot be verified")
+    return identity
+
+
 def verify_execution(report: Mapping, request: Mapping) -> None:
     """Check the runner's options, per-unit transient, and measurement definitions."""
     env = report["environment"]
@@ -336,24 +368,41 @@ def verify_execution(report: Mapping, request: Mapping) -> None:
         if not unit.get("analysis_args") or klt_sim.parse_tran(unit["analysis_args"]) != args:
             raise ValueError(f"executed transient differs from the request for {unit['corner_id']}")
 
-    # In a batch report the client's init is only a placeholder. Read each
-    # job's observed init, including the single-job (unsharded) form.
+    # In a batch report the client's init is only a placeholder. Read the
+    # observed init of each job that supplied a passing unit.
+    batch = env["backend"]["resolved"] == "batch"
     inits = [env.get("ngspice_init") or {}]
-    if env["backend"]["resolved"] == "batch":
-        remote = env.get("remote") or {}
+    if batch:
         inits = [(job.get("worker_environment") or {}).get("ngspice_init") or {}
-                 for job in remote.get("fleet", [remote])]
+                 for _, job in unit_jobs(report)]
     expected_init = request["options"].get("ngspice_init", [])
     stamp = klt_sim.measurement_stamp(request["measurements"])
     # klt may prepend its worker thread-count pin to the requested lines.
-    if stamp not in expected_init or not inits or not all(
+    if stamp not in expected_init or not (inits or batch) or not all(
             init.get("source") == "request" and (init.get("lines") or [])[-len(expected_init):] == expected_init
             for init in inits):
         raise ValueError("executed measurement definitions or grading window cannot be verified")
 
 
-def window_readings(report: Mapping, request: Mapping) -> tuple[dict[int, float], dict[int, int], list[str]]:
-    """Use a frequency only when the reduction covers every complete window period."""
+def running_clock(times: list[float], start: float, stop: float) -> dict:
+    """The Section 7.1 steadiness check of one code's rising crossings: both
+    window boundary gaps within ``T_max`` and every complete cycle's frequency
+    within 5 % of the window's mean frequency."""
+    mean = (len(times) - 1) / (times[-1] - times[0])
+    t_max = 1 / ((1 - RUNNING_BAND) * mean)
+    ratios = [1 / (b - a) / mean for a, b in zip(times, times[1:])]
+    out = {"start_gap_s": times[0] - start, "end_gap_s": stop - times[-1], "t_max_s": t_max,
+           "cycle_over_mean_min": min(ratios), "cycle_over_mean_max": max(ratios),
+           "cycles_outside_band": sum(abs(r - 1) > RUNNING_BAND for r in ratios)}
+    out["running"] = max(out["start_gap_s"], out["end_gap_s"]) <= t_max and not out["cycles_outside_band"]
+    return out
+
+
+def window_readings(report: Mapping, request: Mapping,
+                    running: dict | None = None) -> tuple[dict[int, float], dict[int, int], list[str]]:
+    """Use a frequency only when the reduction covers every complete window
+    period and the clock runs through the whole window (:func:`running_clock`,
+    kept per code in ``running`` when given)."""
     forms = {m["name"]: m for m in request["measurements"]}
     frequency = forms["f_clk"]["crossings"]
     count = forms["n_rise"]["crossings"]
@@ -392,6 +441,15 @@ def window_readings(report: Mapping, request: Mapping) -> tuple[dict[int, float]
                 and math.isclose(hz, (len(times) - 1) / (times[-1] - times[0]), rel_tol=1e-8)):
             problems.append(f"code {code}: incomplete or inconsistent frequency reduction "
                             f"({rises} rising edges, {periods.get('n')} reduced periods)")
+            continue
+        check = running_clock(times, start, stop)
+        if running is not None:
+            running[code] = check
+        if not check["running"]:
+            problems.append(
+                f"code {code}: fails the running-clock check (boundary gaps {check['start_gap_s'] * 1e9:.1f} / "
+                f"{check['end_gap_s'] * 1e9:.1f} ns against {check['t_max_s'] * 1e9:.1f} ns, "
+                f"{check['cycles_outside_band']} cycle(s) outside the 5 % band)")
             continue
         frequencies[code], counts[code] = hz, len(times)
     return frequencies, counts, problems
@@ -856,8 +914,11 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         raise ValueError("the default transient differs from the selected testbench")
     if default_request["options"].get("ngspice_options", {}) != klt_sim.ngspice_options(tb.options):
         raise ValueError("the default solver options differ from the selected testbench")
-    if any(report["environment"].get(k) != refined_report["environment"].get(k)
-           for k in ("engine_version", "engine_build", "threads_per_worker")):
+    # On batch the top-level build fields aggregate the shards, so the builds
+    # are compared worker by worker below instead.
+    batch = source["backend"] == "batch"
+    fields = ("engine_version",) if batch else ("engine_version", "engine_build", "threads_per_worker")
+    if any(report["environment"].get(k) != refined_report["environment"].get(k) for k in fields):
         raise ValueError("the two solver settings ran different simulator builds")
     if (source["provenance"]["executed_model_digests"] != refined_source["provenance"]["executed_model_digests"]
             or default_request.get("corners") != refined_request.get("corners")
@@ -865,15 +926,26 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         raise ValueError("the two solver settings did not use the same corners and models")
     verify_execution(report, default_request)
     verify_execution(refined_report, refined_request)
+    if batch and len({worker_identity(*pair) for body in (report, refined_report)
+                      for pair in unit_jobs(body)}) > 1:
+        raise ValueError("the workers that ran the two solver settings differ in simulator build or threads")
     units = report.get("corners", [])
     refined_units = refined_report.get("corners", [])
     problems = unit_problems(units) + [f"refined: {line}" for line in unit_problems(refined_units)]
-    default_codes, default_counts, issues = window_readings(report, default_request)
-    refined_codes, refined_counts, refined_issues = window_readings(refined_report, refined_request)
+    running = {"default": {}, "refined": {}}
+    default_codes, default_counts, issues = window_readings(report, default_request, running["default"])
+    refined_codes, refined_counts, refined_issues = window_readings(
+        refined_report, refined_request, running["refined"])
     problems.extend(issues)
     problems.extend(f"refined: {line}" for line in refined_issues)
     check = convergence(default_codes, refined_codes, default_counts=default_counts, refined_counts=refined_counts)
     verdict = _paired_sweep_verdict(default_codes, refined_codes, check, units + refined_units, point, full=full)
+    checked = [c["running"] for codes in running.values() for c in codes.values()]
+    verdict["comparisons"]["running_clock_7_1"] = all(checked) if checked else None
+    if not checked:
+        verdict["ungraded"].append("running_clock_7_1")
+    unrun = {setting: state for setting, body in (("default", report), ("refined", refined_report))
+             if (state := fleet_state(body))}
     ok = bool(default_codes) and bool(refined_codes) and not problems and all(
         v is True for v in verdict["comparisons"].values())
     status = "pass" if ok else ("error" if not (default_codes and refined_codes) else "fail")
@@ -890,7 +962,9 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         "convergence": check,
         "solver_settings": settings,
         **({"supersedes": supersedes[0], "supersedes_reason": supersedes[1]} if supersedes else {}),
+        "running_clock": running,
         "report_problems": problems,
+        **({"fleet": unrun} if unrun else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
     records = _store(report_path, experiment_dir, rec, companions={
@@ -919,6 +993,15 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
     pairs = "\n".join(
         f"| {p['codes'][0]} to {p['codes'][1]} | {_khz(p['step_default_hz'])} | {_khz(p['step_refined_hz'])} | "
         f"{_khz(p['solver_delta_hz'])} | {p['solver_verdict']} | {p['verdict']} |" for p in check["pairs"])
+    for setting, checks in running.items():
+        if checks:
+            worst = max(checks.values(), key=lambda c: max(c["start_gap_s"], c["end_gap_s"]) / c["t_max_s"])
+            head += (f"- Running clock, {setting} setting: largest boundary gaps "
+                     f"{max(c['start_gap_s'] for c in checks.values()) * 1e9:.1f} / "
+                     f"{max(c['end_gap_s'] for c in checks.values()) * 1e9:.1f} ns (start / end), "
+                     f"T_max {worst['t_max_s'] * 1e9:.1f} ns at the code nearest it; cycle over mean frequency "
+                     f"{min(c['cycle_over_mean_min'] for c in checks.values()):.4f} to "
+                     f"{max(c['cycle_over_mean_max'] for c in checks.values()):.4f}\n")
     if problems:
         head += "\n## Report problems\n\n" + "\n".join(f"- {line}" for line in problems) + "\n"
     (records / f"{stem}.md").write_text(

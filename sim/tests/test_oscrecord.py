@@ -754,21 +754,117 @@ class ConvergenceTest(unittest.TestCase):
                     self.assertIsNone(verdict["comparisons"][key])
                 self.assertIn(f"140 / {winner}", path.with_suffix(".md").read_text())
 
-    def test_batch_measurement_evidence_must_come_from_every_worker(self):
+    def retained_fast_passive(self, home, edit, batch=False):
+        """Copy the retained fast-passive pair into ``home``, pass each report
+        through ``edit(setting, body)`` and record it. ``batch`` reshapes each
+        report as a two-shard fleet run, one code per worker."""
+        retained = SIM / "oscillator-convergence/runs/20261226-214227-976c3c"
+        for setting, name in (("default", "klt-report.json"), ("refined", "refined-klt-report.json")):
+            request = json.loads((retained / f"{setting}-request.json").read_text())
+            (home / f"{setting}-request.json").write_text(json.dumps(request))
+            body = json.loads((retained / name).read_text())
+            if batch:
+                env = body["environment"]
+                env["backend"] = {"resolved": "batch"}
+                init = {"source": "request", "lines": request["options"]["ngspice_init"]}
+                env["remote"] = {"fleet": [{"corner_ids": [u["corner_id"]], "worker_environment": {
+                    "ngspice_init": init, "threads_per_worker": 1,
+                    "simulator": {"binary_sha256": "a" * 64, "version_banner": "ngspice-47"},
+                }} for u in body["corners"]]}
+            edit(setting, body)
+            (home / name).write_text(json.dumps(body))
+        path, rec = oscrecord.record_convergence(
+            home / "klt-report.json", home / "refined-klt-report.json",
+            self.output_bench(home / "oscillator-convergence"), full=False,
+            point=PvtPoint(Corner("ll", ("ll",)), 25, 1.8))
+        return path, rec
+
+    @staticmethod
+    def rewrite_edges(unit, change):
+        """Change a unit's rising crossings and recompute both reductions."""
+        freq, count = unit["measurements"][:2]
+        times = change(list(freq["crossings"]["times"]))
+        for m in (freq, count):
+            m["crossings"].update(times=times, edges=["rise"] * len(times))
+        intervals = [b - a for a, b in zip(times, times[1:])]
+        count["value"] = len(times)
+        freq["crossings"]["reductions"]["period"] = {"n": len(intervals)}
+        freq["value"] = len(intervals) / (times[-1] - times[0])
+
+    def test_a_stopped_or_irregular_clock_grades_no_pair(self):
+        def stopped(times):
+            return [t for t in times if t <= 12.015e-6]
+
+        def late(times):
+            return [t for t in times if t >= 6e-6]
+
+        def shifted(times):  # one interior edge: the mean does not move
+            times[100] += 0.26 * (times[101] - times[100])
+            return times
+
+        for change in (stopped, late, shifted):
+            def edit(setting, body, change=change):
+                for u in body["corners"]:
+                    self.rewrite_edges(u, change)
+
+            with self.subTest(change=change.__name__), tempfile.TemporaryDirectory() as tmp:
+                path, rec = self.retained_fast_passive(Path(tmp), edit)
+                self.assertEqual(rec["convergence"]["pairs"], [])
+                self.assertNotEqual(rec["status"], "pass")
+                self.assertIs(rec["judge"]["comparisons"]["running_clock_7_1"], False)
+                self.assertTrue(any("running-clock" in line for line in rec["report_problems"]))
+                for setting in ("default", "refined"):
+                    self.assertFalse(any(c["running"] for c in rec["running_clock"][setting].values()))
+
+    def test_the_retained_pair_records_its_gaps_and_deadline(self):
         with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "refined"
-            path = self.write_run(out, "refined", report(unit(1, f_clk=16e6)))
-            body = json.loads(path.read_text())
-            req = json.loads((out / "refined.request.json").read_text())
-        env = body["environment"]
-        env["backend"]["resolved"] = "batch"
-        init = env.pop("ngspice_init")
-        workers = [{"worker_environment": {"ngspice_init": init}} for _ in range(2)]
-        env["remote"] = {"fleet": workers}
-        oscrecord.verify_execution(body, req)
-        workers[1]["worker_environment"].clear()
-        with self.assertRaisesRegex(ValueError, "cannot be verified"):
-            oscrecord.verify_execution(body, req)
+            path, rec = self.retained_fast_passive(Path(tmp), lambda setting, body: None)
+            self.assertEqual(rec["report_problems"], [])
+            self.assertEqual(rec["convergence"]["pairs"][0]["solver_verdict"], "pass")
+            self.assertIs(rec["judge"]["comparisons"]["running_clock_7_1"], True)
+            for check in rec["running_clock"]["refined"].values():
+                self.assertLess(max(check["start_gap_s"], check["end_gap_s"]), check["t_max_s"])
+            self.assertIn("Running clock, refined setting", path.with_suffix(".md").read_text())
+
+    def test_an_unlaunched_shard_is_recorded_and_its_pair_left_ungraded(self):
+        def edit(setting, body):
+            if setting == "default":
+                unit = body["corners"][1]
+                unit.update(status="error", measurements=[],
+                            diagnostics=[{"code": "lost_shard", "message": "shard lost"}])
+                del unit["analysis_args"]
+                remote = body["environment"]["remote"]
+                remote["fleet"][1] = None
+                remote.update(resumable=True, unrun_units=1, unlaunched_shards=1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            _, rec = self.retained_fast_passive(Path(tmp), edit, batch=True)
+        self.assertEqual(rec["convergence"]["pairs"], [])
+        self.assertEqual(rec["convergence"]["codes_missing_from_default"], [2])
+        self.assertEqual(rec["fleet"]["default"]["unrun_units"], 1)
+        self.assertNotEqual(rec["status"], "pass")
+
+    def test_batch_evidence_must_come_from_the_worker_that_ran_each_code(self):
+        def worker(change, setting_changed="refined"):
+            def edit(setting, body):
+                if setting == setting_changed:
+                    change(body["environment"]["remote"]["fleet"][1])
+            return edit
+
+        cases = (
+            (lambda j: j["worker_environment"]["simulator"].update(binary_sha256="b" * 64), "differ in simulator"),
+            (lambda j: j["worker_environment"].update(threads_per_worker=8), "differ in simulator"),
+            (lambda j: j["worker_environment"].pop("simulator"), "cannot be verified"),
+            (lambda j: j["worker_environment"].pop("ngspice_init"), "cannot be verified"),
+            (lambda j: j.update(corner_ids=[]), "which fleet job"),
+        )
+        for change, expected in cases:
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(ValueError, expected):
+                    self.retained_fast_passive(Path(tmp), worker(change), batch=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            _, rec = self.retained_fast_passive(Path(tmp), lambda setting, body: None, batch=True)
+            self.assertEqual(rec["convergence"]["pairs"][0]["solver_verdict"], "pass")
 
     def test_committed_truncated_fast_passive_report_does_not_supply_pair_frequencies(self):
         bundle = Path(__file__).resolve().parents[1] / "oscillator-convergence/runs/20261226-204950-22ae8a"

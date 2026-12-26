@@ -125,6 +125,13 @@ retains up to 1024 rising edges per code. The recorder checks the retained
 edge times against the counter and checks that the frequency uses every
 complete period in the window, with at least 64 periods. An incomplete
 reduction leaves that code and its adjacent steps ungraded.
+So does a failed §7.1 running-clock check: both window boundary gaps must be
+within `T_max = 1/(0.95·f_mean)` and every cycle's frequency within 5 % of the
+window mean. The record keeps the gaps and the deadline at each setting.
+On the batch backend, each code that supplied a reading must name the fleet
+job that ran it, and all those workers must report one simulator build and
+thread setting across both runs. Units of an unlaunched shard stay unrun and
+their pairs ungraded.
 
 Stage the same sweep twice. `--solver default` uses the manifest settings.
 `--solver refined` divides the effective `reltol` by ten, halves the maximum
