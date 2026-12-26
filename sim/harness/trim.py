@@ -224,10 +224,16 @@ def calibrate(
 
     The sweep must have been taken at the calibration point (``temp_c``,
     ``vdd``; by default 25 °C and 1.80 V) and must be strictly monotone.
+    Only a finite difference within :data:`POINT_TOLERANCE` on both axes
+    counts as that point, so a NaN or infinite coordinate on either side is
+    refused rather than slipping past the comparison.
     """
     _check_target(target_hz)
     point = sweep.point
-    if abs(point.temp_c - temp_c) > POINT_TOLERANCE or abs(point.vdd - vdd) > POINT_TOLERANCE:
+    at_point = (
+        abs(point.temp_c - temp_c) <= POINT_TOLERANCE and abs(point.vdd - vdd) <= POINT_TOLERANCE
+    )
+    if not at_point:
         raise TrimSweepError(
             f"{point.corner_id}: trim sweep was taken at ({point.temp_c:g} C, {point.vdd:g} V), "
             f"not the calibration point ({temp_c:g} C, {vdd:g} V)"
