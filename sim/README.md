@@ -81,8 +81,10 @@ count, 7800 s for 128 units, over the fleet's 3600 s ceiling), and
 launches where the serial bound needs five (`--hosts 5`, about 52 units
 each), and launches are what the fleet's shared vCPU budget rations: on
 2026-12-26 five shards submitted at once were never admitted in ten minutes
-of `--wait-for-capacity 600` (two at a time, in eleven more), while the
-two-job form's first launch was admitted after 2.5 minutes.
+of `--wait-for-capacity 600` (two at a time, in eleven more), while in the
+two-job form the first launch was admitted after 2.5 minutes and five of
+the six jobs within about 20 (the sixth was refused through four passes
+and resumed on its own).
 `--capacity-retries 3` (klt's default) gives a job the fleet refuses three
 further passes, each with its own 600 s wait, and `--max-in-flight 3`
 keeps the other members in that wait meanwhile. A member the fleet never
