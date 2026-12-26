@@ -754,29 +754,38 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
         print("error: a report holds one process corner; name it with --corners", file=sys.stderr)
         return 2
     try:
+        mode = {"oscillator": "sweep", "oscillator-timing": "timing",
+                "oscillator-convergence": "convergence"}.get(tb.experiment)
+        if mode is None:
+            raise ValueError(f"{tb.experiment} has no osc-record mode")
+        if args.timing != (mode == "timing"):
+            raise ValueError("oscillator-timing requires --timing, which applies only to that experiment")
+        if bool(args.refined_report) != (mode == "convergence"):
+            raise ValueError("oscillator-convergence requires --refined-report, which applies only to that experiment")
+        if args.set_report and mode != "sweep":
+            raise ValueError("--set-report is supported only for a single oscillator code-sweep report")
+        if args.supersedes and mode != "convergence":
+            raise ValueError("--supersedes applies to a convergence record with --refined-report")
+
         common = dict(
             point=PvtPoint(corners[0], tb.temperatures_c[0], tb.nominal_supply_v),
-            backend=args.backend, claim=tb.claim,
-            extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256},
+            backend=args.backend,
             judged_by={"harness_version": HARNESS_VERSION,
                        **git_provenance(SIM_DIR.parent)},
         )
         report = absolute_path(args.report)
-        if args.supersedes and not args.refined_report:
-            raise ValueError("--supersedes applies to a convergence record with --refined-report")
-        if args.timing and args.refined_report:
-            print("error: --timing and --refined-report are different records; give one", file=sys.stderr)
-            return 2
-        if args.timing:
-            path, rec = oscrecord.record_timing(report, tb.experiment_dir, **common)
-        elif args.refined_report:
+        if mode == "convergence":
             path, rec = oscrecord.record_convergence(
-                report, absolute_path(args.refined_report), tb.experiment_dir, full=not args.subset,
-                supersedes=args.supersedes, expected_measurements=klt_sim.scalar_measurements(tb), **common)
+                report, absolute_path(args.refined_report), tb, full=not args.subset,
+                supersedes=args.supersedes, **common)
         else:
-            path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset,
-                                         set_report=absolute_path(args.set_report) if args.set_report else None,
-                                         **common)
+            common.update(claim=tb.claim, extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256})
+            if mode == "timing":
+                path, rec = oscrecord.record_timing(report, tb.experiment_dir, **common)
+            else:
+                path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset,
+                                             set_report=absolute_path(args.set_report) if args.set_report else None,
+                                             **common)
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -976,7 +985,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_osc.add_argument("--supersedes", nargs=2, metavar=("RECORD_ID", "REASON"),
                        help="identify the earlier convergence record this record corrects and explain why")
     p_osc.add_argument("--set-report", default=None,
-                       help="the klt sim --batch-set envelope the report's request ran under; kept "
+                       help="for oscillator code sweeps, the klt sim --batch-set envelope; kept "
                             "beside the report and summarised under fleet.set")
     p_phase = sub.add_parser("phase-request",
                              help="stage the core phase-time runs (issue #30); run nothing")

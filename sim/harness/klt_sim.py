@@ -224,7 +224,7 @@ def analysis_steps(analyses: Sequence[str], measure: Mapping[str, str]) -> list[
     ]
 
 
-def _ngspice_options(options: Sequence[str]) -> dict:
+def ngspice_options(options: Sequence[str]) -> dict:
     """``.options`` lines of a testbench as klt's ``options.ngspice_options`` map."""
     out: dict = {}
     for line in options:
@@ -397,7 +397,7 @@ def build_request(
         options.update(waveforms=True, waveform_vectors=list(capture), save_vectors=list(capture),
                        keep_artifacts=True)
     if tb.options:
-        options["ngspice_options"] = _ngspice_options(tb.options)
+        options["ngspice_options"] = ngspice_options(tb.options)
     if solver == "refined":
         original = options.get("ngspice_options", {})
         refined = effective_tolerances(original)

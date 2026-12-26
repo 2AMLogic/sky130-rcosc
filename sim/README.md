@@ -96,12 +96,14 @@ the set then does not submit the members behind it while those jobs hold
 fleet capacity: cancel them (`klt sim --cancel <job id>`, one per job id
 in the envelope) and submit the request again when `klt sim --list-jobs`
 shows vCPU headroom.
-Pass `--set-report` to `osc-record` for a member that ran under a set; the
-envelope is kept beside its report and summarised under `fleet.set`.
+For a single `oscillator` code-sweep member, pass `--set-report` to retain
+its batch-set envelope beside the report and its summary under `fleet.set`.
+Timing and paired convergence records reject this option.
 
-`osc-record` reads the backend and provenance from the report and refuses one
-whose units are not at the `--corners` selected; the retained report has the
-home directory redacted to `$HOME`. A report whose units never ran (a
+`osc-record` checks the report's deck digest against the selected testbench
+with its embedded DUT. It reads the backend from the report and checks each
+unit's process, supply and temperature against the selected corner. The retained
+report has the home directory redacted to `$HOME`. A report whose units never ran (a
 refused launch, a lost shard) is recorded `error` with `report_problems`
 grouped by cause and a `fleet` block holding the run's own account of what
 was left unrun. What a record is asked depends on the corner and the sweep:
@@ -130,7 +132,9 @@ timestep, and tightens `vntol` and `chgtol`. `abstol` keeps its baseline
 value. `osc-record --refined-report` checks the options reported by ngspice's
 runner, the transient arguments echoed for each unit, and the measurement
 definitions identified in the runner's init file. Both runs must use the
-same grading window and measurements as the selected testbench.
+same grading window and measurements as the selected testbench. The default
+run must match the manifest's transient and options, and both transients must
+cover the entire grading window. The convergence experiment requires both reports.
 
 Read the pair table for a subset. Its solver interval is the refined signed
 step plus or minus the sum of the two absolute frequency changes. A solver
@@ -140,6 +144,10 @@ failure. A straddling interval, changed edge count, or period change of
 0.05 % or more for either code leaves the comparison unresolved. Formal R3
 also requires independent frequency enclosures for each code. Until those
 exist, the formal pair verdict is `unresolved` and `R3_pairs_pass` is null.
+The JSON record keeps each setting's nearest-code estimate under
+`judge.point_estimates`. Different winners leave the combined calibration
+unresolved. Even matching estimates need independent frequency enclosures
+before §7.1 can establish the winner, its code margins and the R2/R5 grades.
 The record's overall status is `fail` when a required comparison is ungraded.
 
 The committed records are two pairs, each one local unit per code and

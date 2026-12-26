@@ -20,7 +20,7 @@ import hashlib
 import json
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from pathlib import Path
 
 from . import klt_sim
@@ -28,6 +28,7 @@ from .cornerprobe import executed_model_digests, retain_report
 from .corners import PvtPoint
 from .report import record_exists
 from .targets import DUTY_MAX, DUTY_MIN, STARTUP_MAX_S, TARGET_FREQUENCY_HZ
+from .testbench import Testbench
 from .trim import TrimSweep, NonMonotoneTrim, calibrate, check_monotonicity
 
 #: Proposed target numbers the record compares against (spec Section 4,
@@ -69,7 +70,7 @@ def reading(unit: dict, name: str) -> float | None:
 _LABEL_RE = re.compile(r"^([^/]+)/.*vvdd=([\d.]+)V.*/(-?[\d.]+)C$")
 
 
-def provenance_of(report: dict, point: PvtPoint, backend: str | None) -> dict:
+def provenance_of(report: dict, point: PvtPoint, backend: str | None, *, extra: dict | None = None) -> dict:
     """What a record says about the run, read from the report itself.
 
     The corner label and the backend are never taken on the caller's word:
@@ -78,6 +79,10 @@ def provenance_of(report: dict, point: PvtPoint, backend: str | None) -> dict:
     resolved. Raises ``ValueError`` rather than mislabel a record.
     """
     env = report.get("environment") or {}
+    if extra and ("netlist_sha256" in extra or "dut" in extra):
+        expected = extra.get("netlist_sha256")
+        if not expected or env.get("netlist_sha256") != expected:
+            raise ValueError("the reported netlist digest does not match the selected testbench")
     resolved = (env.get("backend") or {}).get("resolved")
     if not resolved:
         raise ValueError("the report does not name the backend it ran on")
@@ -93,6 +98,7 @@ def provenance_of(report: dict, point: PvtPoint, backend: str | None) -> dict:
             )
     provenance = report.get("provenance") or {}
     return {
+        **({"extra": extra} if extra else {}),
         "backend": resolved,
         "environment": {k: env.get(k) for k in ("engine", "engine_version", "netlist_sha256", "remote")},
         "provenance": {
@@ -356,6 +362,9 @@ def window_readings(report: Mapping, request: Mapping) -> tuple[dict[int, float]
             or count.get("value_from") is not None):
         raise ValueError("f_clk and n_rise must measure the same rising crossings")
     start, stop = (klt_sim.spice_number(frequency[key]) for key in ("from", "to"))
+    tran = klt_sim.parse_tran(request["analysis"]["args"])
+    if not tran.tstart <= start < stop <= tran.tstop:
+        raise ValueError("the transient does not cover the full grading window")
     frequencies, counts, problems = {}, {}, []
     seen = set()
     for unit in report["corners"]:
@@ -581,7 +590,7 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
     not pass or lacks a reading makes the record ``fail``. ``judged_by``, when
     given, is kept as the record's own account of the harness that judged it."""
     report = json.loads(Path(report_path).read_text())
-    source = provenance_of(report, point, backend)
+    source = provenance_of(report, point, backend, extra=extra)
     backend = source["backend"]
     units = [timing_of(u, point.vdd) for u in report.get("corners", [])]
     ok = all(u["status"] == "pass" and all(v is True for v in u["comparisons"].values())
@@ -597,7 +606,6 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
         **source,
         "corner": point.corner_id,
         "units": units,
-        **({"extra": extra} if extra else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
     records = _store(report_path, experiment_dir, rec)
@@ -669,7 +677,7 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
     per-member outcome is summarised under ``fleet.set``.
     """
     report = json.loads(Path(report_path).read_text())
-    source = provenance_of(report, point, backend)
+    source = provenance_of(report, point, backend, extra=extra)
     backend = source["backend"]
     units = report.get("corners", [])
     codes = sweep_from_report(report)
@@ -704,7 +712,6 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
         **({"fleet": fleet} if fleet else {}),
         "codes": {str(k): codes[k] for k in sorted(codes)},
         "judge": verdict,
-        **({"extra": extra} if extra else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
     records = _store(report_path, experiment_dir, rec,
@@ -783,37 +790,72 @@ def staged_request(report_path: Path) -> Path:
     raise ValueError(f"no staged request beside {report_path}; pass the report where klt sim wrote it")
 
 
-def record_convergence(report_path: Path, refined_report_path: Path, experiment_dir: Path, *, full: bool,
-                       point: PvtPoint, backend: str | None = None, claim: str, extra: dict | None = None,
-                       judged_by: dict | None = None, supersedes: tuple[str, str] | None = None,
-                       expected_measurements: Sequence[Mapping] | None = None) -> tuple[Path, dict]:
-    """Write the append-only record of a code sweep judged with its refined
-    rerun (spec Section 7.1): :func:`convergence` over both reports, and the
-    sweep verdict of :func:`judge` on the refined one. The refined report's
-    staged request must be the Section 7.1 rerun of the default one's
-    (:func:`check_refinement`); both reports must come from the same netlist
-    and the same backend. The record keeps both reports and both requests.
-    ``full`` says the default sweep claims every code.
+def _paired_sweep_verdict(default_codes: dict[int, float], refined_codes: dict[int, float], check: dict,
+                          units: list[dict], point: PvtPoint, *, full: bool) -> dict:
+    """Record each solver's estimate while grading only what the pair establishes."""
+    reference = point.corner.name == REFERENCE_CORNER
+    estimates = {setting: judge(codes, point, full=full, reference=reference) if codes else {}
+                 for setting, codes in (("default", default_codes), ("refined", refined_codes))}
+    # §7.1 requires both the same winner and independently bounded frequencies.
+    # A single-setting calibration, residual or end-code margin belongs only in estimates.
+    winners = [estimates[setting].get("code_opt") for setting in ("default", "refined")]
+    if None in winners:
+        reason = "at least one setting has no point-estimate winner"
+    elif winners[0] != winners[1]:
+        reason = "the solver settings select different codes"
+    else:
+        reason = "the point estimates agree but independent frequency enclosures are missing"
+    comparisons = {**check["comparisons"], "R4_interior_code": None, "R5_within_0.5pct": None}
+    if full:
+        comparisons["sweep_complete"] = all(
+            estimate.get("comparisons", {}).get("sweep_complete", False) for estimate in estimates.values())
+        if reference:
+            comparisons["R2_15.92_to_16.08_MHz"] = None
+            comparisons["R4_span_reaches_12.0_to_20.64_MHz"] = None
+    voh, vol = worst_levels(units)
+    comparisons["levels_0.1VDD_to_0.9VDD"] = (
+        None if voh is None or vol is None else (voh >= 0.9 * point.vdd and vol <= 0.1 * point.vdd)
+    )
+    return {
+        "point_estimates": estimates,
+        "calibration_status": "unresolved",
+        "calibration_reason": reason,
+        "comparisons": comparisons,
+        "ungraded": [key for key, value in comparisons.items() if value is None],
+        "voh_min_v": voh,
+        "vol_max_v": vol,
+    }
+
+
+def record_convergence(report_path: Path, refined_report_path: Path, tb: Testbench, *, full: bool,
+                       point: PvtPoint, backend: str | None = None, judged_by: dict | None = None,
+                       supersedes: tuple[str, str] | None = None) -> tuple[Path, dict]:
+    """Judge the default and refined runs of the selected convergence bench.
+
+    Both reports must identify its deck, measurements and full transient window.
+    The record retains both reports, both requests and each sweep's point estimates.
     """
+    experiment_dir = tb.experiment_dir
+    extra = {"dut": tb.dut, "netlist_sha256": tb.netlist_sha256}
     if supersedes and (not record_exists(experiment_dir, supersedes[0]) or not supersedes[1].strip()):
         raise ValueError("--supersedes needs an existing record ID and the reason for replacing it")
     report = json.loads(Path(report_path).read_text())
     refined_report = json.loads(Path(refined_report_path).read_text())
-    source = provenance_of(report, point, backend)
-    refined_source = provenance_of(refined_report, point, source["backend"])
-    digests = {source["environment"].get("netlist_sha256"), refined_source["environment"].get("netlist_sha256")}
-    if len(digests) != 1 or None in digests:
-        raise ValueError("the two reports did not run the same netlist")
+    source = provenance_of(report, point, backend, extra=extra)
+    refined_source = provenance_of(refined_report, point, source["backend"], extra=extra)
     requests = {"default-request.json": staged_request(report_path),
                 "refined-request.json": staged_request(refined_report_path)}
     default_request, refined_request = (json.loads(path.read_text()) for path in requests.values())
     if default_request["measurements"] != refined_request["measurements"]:
         raise ValueError("the measurement definitions or grading window differ between settings")
     settings = check_refinement(default_request, refined_request)
-    if expected_measurements is not None and default_request["measurements"] != expected_measurements:
+    if default_request["measurements"] != klt_sim.scalar_measurements(tb):
         raise ValueError("the measured window or measurement definitions differ from the selected testbench")
-    if extra and extra.get("netlist_sha256") and extra["netlist_sha256"] not in digests:
-        raise ValueError("the netlist digest does not match the selected convergence bench")
+    kind, _, args = tb.analyses[0].strip().partition(" ")
+    if kind != "tran" or klt_sim.parse_tran(default_request["analysis"]["args"]) != klt_sim.parse_tran(args):
+        raise ValueError("the default transient differs from the selected testbench")
+    if default_request["options"].get("ngspice_options", {}) != klt_sim.ngspice_options(tb.options):
+        raise ValueError("the default solver options differ from the selected testbench")
     if any(report["environment"].get(k) != refined_report["environment"].get(k)
            for k in ("engine_version", "engine_build", "threads_per_worker")):
         raise ValueError("the two solver settings ran different simulator builds")
@@ -830,22 +872,8 @@ def record_convergence(report_path: Path, refined_report_path: Path, experiment_
     refined_codes, refined_counts, refined_issues = window_readings(refined_report, refined_request)
     problems.extend(issues)
     problems.extend(f"refined: {line}" for line in refined_issues)
-    reference = point.corner.name == REFERENCE_CORNER
-    verdict = (judge(refined_codes, point, full=full, reference=reference) if refined_codes
-               else {"comparisons": {}})
-    check = convergence(default_codes, refined_codes, default_counts=default_counts, refined_counts=refined_counts,
-                        declared_direction=verdict.get("declared_direction", -1))
-    # The single-sweep judge labels its point estimates R3. In a two-run record
-    # label those estimates by setting and reserve R3_pairs_pass for the bound.
-    verdict["comparisons"].pop("R3_direction", None)
-    verdict["comparisons"].pop("R3_step_le_80k", None)
-    verdict["comparisons"].update(check["comparisons"])
-    voh, vol = worst_levels(units + refined_units)
-    verdict["comparisons"]["levels_0.1VDD_to_0.9VDD"] = (
-        None if voh is None or vol is None else (voh >= 0.9 * point.vdd and vol <= 0.1 * point.vdd)
-    )
-    verdict["voh_min_v"], verdict["vol_max_v"] = voh, vol
-    verdict["ungraded"] = [k for k, v in verdict["comparisons"].items() if v is None]
+    check = convergence(default_codes, refined_codes, default_counts=default_counts, refined_counts=refined_counts)
+    verdict = _paired_sweep_verdict(default_codes, refined_codes, check, units + refined_units, point, full=full)
     ok = bool(default_codes) and bool(refined_codes) and not problems and all(
         v is True for v in verdict["comparisons"].values())
     status = "pass" if ok else ("error" if not (default_codes and refined_codes) else "fail")
@@ -854,7 +882,7 @@ def record_convergence(report_path: Path, refined_report_path: Path, experiment_
         "record_id": stem,
         "stage": "schematic",
         "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
-        "claim": claim,
+        "claim": tb.claim,
         "status": status,
         **source,
         "corner": point.corner_id,
@@ -863,16 +891,17 @@ def record_convergence(report_path: Path, refined_report_path: Path, experiment_
         "solver_settings": settings,
         **({"supersedes": supersedes[0], "supersedes_reason": supersedes[1]} if supersedes else {}),
         "report_problems": problems,
-        **({"extra": extra} if extra else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
     records = _store(report_path, experiment_dir, rec, companions={
         **requests, "refined-klt-report.json": refined_report_path}, portable_paths=True)
     change = check["max_abs_period_change"]
+    default = verdict["point_estimates"]["default"]
+    refined = verdict["point_estimates"]["refined"]
     head = (
-        f"- Declared trim direction: s = {verdict.get('declared_direction')} (observed {verdict.get('observed_direction')} at the refined setting)\n"
-        f"- Strictly monotone at the refined setting: {verdict.get('strictly_monotone')}; largest adjacent step there: "
-        f"{_khz(verdict.get('max_abs_step_hz'))}\n"
+        f"- Declared trim direction: s = {refined.get('declared_direction', -1)} (observed {refined.get('observed_direction')} at the refined setting)\n"
+        f"- Strictly monotone at the refined setting: {refined.get('strictly_monotone')}; largest adjacent step there: "
+        f"{_khz(refined.get('max_abs_step_hz'))}\n"
         f"- Solver settings: default reltol {settings['default']['reltol']:g}, maximum timestep "
         f"{settings['default']['tmax_s'] * 1e9:.3g} ns; refined reltol {settings['refined']['reltol']:g}, "
         f"maximum timestep {settings['refined']['tmax_s'] * 1e9:.3g} ns\n"
@@ -881,10 +910,9 @@ def record_convergence(report_path: Path, refined_report_path: Path, experiment_
     )
     if supersedes:
         head += f"- Supersedes [{supersedes[0]}]({supersedes[0]}.md). {supersedes[1]}\n"
-    if full and "code_opt" in verdict:
-        residual = verdict.get("residual")
-        head += (f"- code_opt: {verdict['code_opt']}; residual {residual * 100:.3f} %; unused codes "
-                 f"{verdict.get('unused_codes_low_end')} / {verdict.get('unused_codes_high_end')}\n")
+    head += (f"- Default and refined point-estimate winners are "
+             f"{default.get('code_opt', 'undetermined')} / {refined.get('code_opt', 'undetermined')}.\n"
+             f"- Combined calibration is {verdict['calibration_status']} ({verdict['calibration_reason']}).\n")
     comparisons = "\n".join(f"| {k} | {v} |" for k, v in verdict["comparisons"].items())
     rows = "\n".join(f"| {c['code']} | {c['f_default_hz'] / 1e6:.4f} | {c['f_refined_hz'] / 1e6:.4f} | "
                       f"{c['n_rise_default']} | {c['n_rise_refined']} | {c['period_change'] * 100:+.4f} |" for c in check["codes"])
