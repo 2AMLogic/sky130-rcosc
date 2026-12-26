@@ -36,6 +36,9 @@ A request holds one corner: `tt` (the reference sweep, tt MOS with nominal
 passives) and `ll` / `hh` (tt MOS, fast and slow passives: the passive
 extremes of R4's interior-code condition).
 
+The timing example uses code 142, the measured `tt` code nearest 16 MHz.
+The reference sweep produced no `code_opt` because one step reversed direction.
+
 ```sh
 # the three corners in one fleet submission, each a full 256-code sweep in
 # two jobs, the three members waiting for capacity together (batch fleet)
@@ -61,8 +64,7 @@ python3 -m harness.cli klt-request oscillator --corners ll --timeout-s 60 \
     --supply vvdd=1.8,...,vt7=... --out "$PWD/oscillator/_klt/ll-spot"
 python3 -m harness.cli osc-record oscillator oscillator/_klt/ll-spot/report.json --corners ll --subset
 
-# timing readings at one code (single unit, may run locally); here code 142,
-# the calibrated code of the reference sweep
+# timing readings at code 142 (single unit, may run locally)
 python3 -m harness.cli klt-request oscillator-timing --backend local --timeout-s 900 \
     --supply vvdd=1.8,vt0=0,vt1=1.8,vt2=1.8,vt3=1.8,vt4=0,vt5=0,vt6=0,vt7=1.8 \
     --out "$PWD/oscillator-timing/_klt/code142"
@@ -76,7 +78,7 @@ on the fleet's ngspice 47 (22 s on a local run). A job's units run together
 on its instance's worker pool, eight wide on the fleet's 16-vCPU instances,
 so a 128-unit job takes about 5 min; `--job-timeout-s 3000` states that
 whole-job bound in place of the serial one (`--timeout-s` times the unit
-count, 7800 s for 128 units, over the fleet's 3600 s ceiling), and
+count, 7680 s for 128 units, over the fleet's 3600 s ceiling), and
 `klt sim --dry-run` raises no warning. Two jobs per corner need two fleet
 launches where the serial bound needs five (`--hosts 5`, about 52 units
 each), and launches are what the fleet's shared vCPU budget rations: on

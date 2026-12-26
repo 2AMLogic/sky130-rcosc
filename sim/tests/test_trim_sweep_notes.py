@@ -1,0 +1,62 @@
+"""Check the documented trim sweep results against the committed records."""
+
+import json
+import re
+import unittest
+from pathlib import Path
+from statistics import median
+
+from harness.oscrecord import R3_MAX_STEP_HZ, code_of
+from harness.targets import TARGET_FREQUENCY_HZ
+
+ROOT = Path(__file__).resolve().parents[2]
+TT_RECORD = "20261226-183400-7bc71a"
+SWEEP_RECORDS = (TT_RECORD, "20261226-190029-a829f5", "20261226-182410-b4c2a1")
+
+
+def read_record(experiment, record_id):
+    return json.loads((ROOT / "sim" / experiment / "records" / f"{record_id}.json").read_text())
+
+
+def frequencies(record):
+    return {int(code): hz for code, hz in record["codes"].items()}
+
+
+class TrimSweepNotesTest(unittest.TestCase):
+    def test_table_counts_measured_adjacent_steps(self):
+        design_notes = (ROOT / "design/design-notes.md").read_text()
+        for record_id in SWEEP_RECORDS:
+            with self.subTest(record=record_id):
+                by_code = frequencies(read_record("oscillator", record_id))
+                steps = [abs(by_code[code + 1] - hz) for code, hz in by_code.items()
+                         if code + 1 in by_code]
+                above_limit = sum(step > R3_MAX_STEP_HZ for step in steps)
+                row = next(line for line in design_notes.splitlines()
+                           if line.startswith("|") and f"`{record_id}`" in line)
+                self.assertIn(f"| {max(steps) / 1e3:.1f} kHz | {above_limit} of {len(steps)} |", row)
+
+    def test_nominal_step_medians_exclude_the_segment_boundary(self):
+        by_code = frequencies(read_record("oscillator", TT_RECORD))
+        fine = median(abs(by_code[code + 1] - by_code[code]) for code in range(0, 127))
+        coarse = median(abs(by_code[code + 1] - by_code[code]) for code in range(128, 255))
+        design_notes = " ".join((ROOT / "design/design-notes.md").read_text().split())
+        self.assertIn(
+            f"{fine / 1e3:.1f} kHz within codes 0–127 and "
+            f"{coarse / 1e3:.1f} kHz within codes 128–255 ({coarse / fine:.2f}×)",
+            design_notes,
+        )
+
+    def test_timing_example_uses_the_nearest_measured_code(self):
+        sweep = read_record("oscillator", TT_RECORD)
+        timing = read_record("oscillator-timing", "20261226-183517-573d4d")
+        by_code = frequencies(sweep)
+        nearest = min(sorted(by_code), key=lambda code: abs(by_code[code] - TARGET_FREQUENCY_HZ))
+        self.assertIsNone(sweep["judge"].get("code_opt"))
+        self.assertEqual(timing["units"][0]["code"], nearest)
+
+        readme = (ROOT / "sim/README.md").read_text()
+        self.assertIn(f"code {nearest}, the measured `tt` code nearest 16 MHz", readme)
+        self.assertIn("The reference sweep produced no `code_opt`", readme)
+        supply = re.search(r"klt-request oscillator-timing[^\n]*\n +--supply \S*?(vt0=\S+)", readme)
+        self.assertIsNotNone(supply)
+        self.assertEqual(code_of(supply[1].replace(",", "_")), nearest)

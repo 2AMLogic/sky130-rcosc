@@ -60,7 +60,7 @@ local `klt sim` unit each):
 |---|---|---|
 | 110 | `CLK_OUT` 18.20 MHz | `sim/oscillator/records/20261224-100459-3fbf0a` |
 | 125 | `CLK_OUT` 17.69 MHz; first rise 159 ns after `EN`; duty 49.5 to 49.9 %; active 86.8 uA; standby 7.1 nA | `sim/oscillator-timing/records/20261224-100430-806fb1` |
-| 142 | `CLK_OUT` 15.989 MHz; first rise 147 ns after `EN`; duty 49.6 to 49.9 %; active 86.4 uA; standby 3.56 uA (R10 fails) | `sim/oscillator-timing/records/20261226-183517-573d4d` |
+| 142 | `CLK_OUT` 15.988 MHz; first rise 147 ns after `EN`; duty 49.6 to 49.9 %; active 86.4 uA; standby 3.56 uA (R10 fails) | `sim/oscillator-timing/records/20261226-183517-573d4d` |
 
 The older records `20261224-094913-87c03b` (code 99, 18.59 MHz) and
 `20261224-100240-d2b892` (code 125, standby failing) were taken before the
@@ -71,22 +71,24 @@ bias clamps were added and are superseded by the two above.
 refused by the fleet; see Fleet below); two fleet jobs per corner, 17 to
 24 s a unit on ngspice 47:
 
-| Corner | `CLK_OUT` at code 0 | at code 255 | Code nearest 16 MHz | Unused codes, low / high end | Largest adjacent step | Codes above 80 kHz | Record |
+| Corner | `CLK_OUT` at code 0 | at code 255 | Code nearest 16 MHz | Unused codes, low / high end | Largest adjacent step | Measured adjacent steps above 80 kHz | Record |
 |---|---|---|---|---|---|---|---|
-| tt | 23.121 MHz | 9.385 MHz | 142 (15.989 MHz), by inspection | 142 / 113 | 124.7 kHz | 38: codes 3 and 35, and 128 to 176 | `20261226-183400-7bc71a` |
-| tt_ll (fast passives) | not run | 11.933 MHz | 182 (16.029 MHz) | 182 / 73 | 161.3 kHz | 47 of the 128 codes run, 128 to 187 | `20261226-190029-a829f5` (spot check) |
-| tt_hh (slow passives) | 19.581 MHz | 7.520 MHz | 82 (16.009 MHz) | 82 / 173 | 119.4 kHz | 20: codes 128 to 154 | `20261226-182410-b4c2a1` |
+| tt | 23.121 MHz | 9.385 MHz | 142 (15.989 MHz), by inspection | 142 / 113 | 124.7 kHz | 38 of 255 | `20261226-183400-7bc71a` |
+| tt_ll (fast passives) | not run | 11.933 MHz | 182 (16.029 MHz) | 182 / 73 | 161.3 kHz | 47 of 127 | `20261226-190029-a829f5` (spot check) |
+| tt_hh (slow passives) | 19.581 MHz | 7.520 MHz | 82 (16.009 MHz) | 82 / 173 | 119.4 kHz | 20 of 255 | `20261226-182410-b4c2a1` |
 
 All three records are `fail` (under `sim/oscillator/records/`); none is a
 signoff.
 
-- **Step bound (R3).** The range bit `TRIM7` makes every lower bit switch a
-  coarse delta beside its fine unit, so codes 128 to 255 step further than
-  codes below 128: at `tt` the median step is 57 kHz above code 128 against
-  43 kHz below, and the largest 125 kHz. The proposed 80 kHz bound is
-  exceeded on every corner measured, inside the codes a calibration picks.
-  Meeting it needs a change under `design/` (a smaller coarse unit, or a
-  finer split of the range); the records are then retaken on the new netlist.
+- **Step bound (R3).** With `TRIM7` set, each lower bit switches a coarse
+  delta beside its fine unit. At `tt` the median absolute adjacent step is
+  42.5 kHz within codes 0–127 and 57.4 kHz within codes 128–255 (1.35×).
+  The two code bands cover different output frequency ranges. At `tt`,
+  steps above 80 kHz start at codes 3, 35 and 49 and at scattered codes
+  within 128–176. The `hh` exceedances start within 128–154 and the measured
+  `ll` exceedances within 128–187. Meeting the proposed bound needs a design
+  change such as a smaller coarse unit or a finer split of the range. The
+  sweeps should then be repeated on the new netlist.
 - **Monotonicity (R3).** The `tt` sweep holds one reversed step, code 48 to
   49 (+6.4 kHz), so the harness refuses to calibrate it and the record names
   no `code_opt`; code 142 above is the nearest code by inspection of the
@@ -105,10 +107,11 @@ signoff.
 - **Residual (R5) and levels.** 0.178 % (`ll`) and 0.054 % (`hh`); VOH at
   least 1.91 V and VOL at most -0.11 V on every unit run.
 
-**Standby current at code 142.** The timing record reads 3.56 uA in the
-first standby window, falling to 2.80 uA in the third, against 200 nA
-proposed; the other readings pass. A probe of the same deck (unrecorded)
-read the supply current at 7.5 uA 4 us after `EN` falls, 2.9 uA at 8 us,
+**Standby current at code 142.** The timing record at the measured `tt`
+code nearest 16 MHz exceeds the proposed R10 limit of 200 nA. It reads
+3.56 uA in the first standby window, which starts 10 us after `EN` falls,
+and 2.80 uA in the third window. The other timing checks pass. An unrecorded
+probe of the same deck read 7.5 uA 4 us after `EN` falls, 2.9 uA at 8 us,
 1.4 uA at 13 us and 0.9 uA at 16 us, with `cmp_l_out` at 0.69 V and
 `cmp_l_dl` at 0.23 V at 13 us: the low comparator's outputs are held only
 by an NMOS mirror whose gate has fallen into subthreshold, so they drift
@@ -116,8 +119,7 @@ through the first inverter's trip region on leakage and keep both of its
 devices partly on. Whether the tail is still running 10 us after disable
 depends on the state the comparator was left in, so it varies with the code:
 the code-125 record read 7.1 nA. A disabled-state keeper on the low
-comparator is a design change; until it is made, R10 is not met at the
-calibrated code.
+comparator could address this leakage path.
 
 **Fleet.** Record `20261224-154249-08f776` is the refused submission of
 2026-12-24 (no unit ran). On 2026-12-26 the five-shard form of the staging
@@ -181,20 +183,11 @@ sized so that neither option clips it.
   slowly from the rail between decisions (2 to 5 ns on a 40 mV/ns ramp).
   This is the dominant supply- and temperature-sensitive term and the first
   thing #16 must reduce (a regenerative second stage or more tail current).
-- **Step bound in the upper half of the range (recorded).** With `TRIM7`
-  set, every bit switches a coarse delta beside its fine unit, so codes 128
-  and above step about 2.5 times as far as the codes below. At `tt` the
-  largest adjacent step is 124.7 kHz and 38 codes exceed the proposed 80 kHz
-  (codes 3 and 35, and 128 to 176); at `hh` 119.4 kHz and 20 codes (128 to
-  154); at `ll` 161.3 kHz and 47 of the 128 codes run (128 to 187). R3's
-  step bound fails on every corner measured.
-- **Standby current after disable (recorded).** The low comparator's outputs
-  have no disabled-state keeper and drift through its first inverter's trip
-  region on subthreshold leakage for tens of us. At code 142 the supply
-  current is still 3.56 uA 13 us after `EN` falls (record
-  `20261226-183517-573d4d`): R10's 200 nA fails at the calibrated code, and
-  how long the tail lasts is a function of the state at disable, so it is
-  code-dependent (code 125 read 7.1 nA).
+- **Trim step bound (recorded).** R3's proposed step bound fails at all
+  three measured corners. See the trim-range table for the adjacent-step counts.
+- **Standby current after disable (recorded).** R10's proposed current
+  limit is exceeded at `tt` code 142. See the standby readings above for
+  the timing windows and the low comparator's disabled-state behavior.
 - **Trim monotonicity is inside the bench's numerical noise (recorded).**
   The `tt` sweep shows one reversed step (48 to 49, +6.4 kHz) inside a
   scatter of about 0.1 % of `f` between steps that should be equal. The
