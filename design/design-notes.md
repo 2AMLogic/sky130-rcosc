@@ -121,14 +121,10 @@ signoff.
   nearest codes by inspection of the records' tables, not calibrations.
   `hh` calibrates. Steps that should be equal (adding `TRIM0` alone at a
   like frequency) read from -6 to 71 kHz at `tt` and from -20 to 116 kHz
-  at `ll`, a scatter of about 0.1 % of `f`. That is the size spec Section
-  7.1 expects of solver settings (the sibling design moved 0.37 % between
-  two), and the sweep bench grades [1, 3] us at the default tolerances, so
-  the reversed steps lie inside this bench's numerical noise. Whether the
-  trim is strictly monotone is not decided by these records: it needs the
-  Section 7.1 window and solver-convergence check, which the two pairs
-  under Solver convergence below now settle in the direction of numerical
-  scatter; the full sweeps on that window are still to run.
+  at `ll`, a spread of about 0.1 % of `f`. The short-window sweeps used
+  the previous netlist. Adding the keepers and changing the grading window
+  both preceded the two pair checks below, so the cause of the earlier
+  reversals remains open.
 - **Step budget (design arithmetic, 2026-12-26).** Measured with an AC probe
   of the bank alone: `C(0)` is 1.19 pF (0.82 pF of MIM and about 0.37 pF of
   transmission-gate parasitic on `CAP`), a fine unit adds 4.1 fF and a unit
@@ -136,9 +132,8 @@ signoff.
   `R_tim` 7.6 kOhm and the drive buffer's output resistance, a step is
   about `2 k u f^2` with `k` 11.9 ns/pF: about 52 kHz for the fine unit at
   code 0 at `tt` (69 kHz at `ll`) but 95 kHz for a coarse unit at code 128
-  at `tt` (109 kHz at `ll`). The fine band is under the proposed 80 kHz
-  bound once the bench's scatter is gone; the top of the coarse band is
-  over it by design. A coarse unit of 11 fF would meet the bound at `ll`
+  at `tt` (109 kHz at `ll`). The fine-band estimate is below the proposed
+  80 kHz bound. The top of the coarse band exceeds it. A coarse unit of 11 fF would meet the bound at `ll`
   and shrink the range to about 11.2 MHz at code 255 at `tt` (14.2 MHz at
   `ll`, 15.4 MHz with fast MOS besides), which leaves the fast extreme
   about ten codes of margin above 16 MHz. Eight bits in two segments
@@ -163,31 +158,22 @@ three timing records of the committed netlist above read 6.5 to 7.6 nA in
 every standby window from 10 us after disable. R10's proposed limit holds
 at the three codes measured, locally and one unit each.
 
-**Solver convergence (spec Section 7.1), recorded 2026-12-26 on the
-committed netlist.** Two adjacent pairs, each run on the Section 7.1
-window [5, 21] us after the `EN` crossing at the default settings
-(`reltol` 1e-3, maximum step 0.2 ns) and at the refinement (`reltol`
-1e-4, maximum step 0.1 ns); one local `klt sim` unit per code and
-setting, records under `sim/oscillator-convergence/records/`:
+**Solver convergence (spec Section 7.1).** Both pairs were rerun on the
+keeper netlist at 25 °C and 1.80 V, with 20 fF on `CLK_OUT`. The signed
+step is `f(code) − f(code + 1)`. Each entry uses every complete period in
+[5.015, 21.015] µs. The default run used `reltol=1e-3` and a 0.2 ns
+maximum step. The refined run used `reltol=1e-4` and 0.1 ns.
 
-| Corner | Pair | Step, default | Step, refined | Largest period change | Verdict | Record |
-|---|---|---|---|---|---|---|
-| tt | 48 to 49 (reversed in the 3 us sweep) | -79.2 kHz | -45.1 kHz | 0.245 % | unresolved | `20261226-204950-361f74` |
-| tt_ll | 1 to 2 (reversed in the 3 us sweep) | -59.3 kHz | -62.1 kHz | 0.014 % | pass | `20261226-204950-22ae8a` |
+| Corner | Codes | Default step | Refined step | Largest period change | Solver verdict | Formal R3 | Record |
+|---|---|---:|---:|---:|---|---|---|
+| tt | 48–49 | 79.2 kHz | 45.1 kHz | 0.2453% | unresolved | unresolved | [20261226-213934-1af240](../sim/oscillator-convergence/records/20261226-213934-1af240.md) |
+| ll | 1–2 | 63.4 kHz | 62.1 kHz | 0.0078% | pass | unresolved | [20261226-214227-976c3c](../sim/oscillator-convergence/records/20261226-214227-976c3c.md) |
 
-Both pairs decrease with the code at both settings, so the reversals the
-3 us bench recorded at these codes were its numerical scatter, not the
-trim. At `tt` the default settings are not converged: the mean period of
-code 49 moves 0.245 % under refinement, five times the Section 7.1 bound,
-and the pair's margin (`u`, the summed frequency changes) cannot exclude a
-reversal or an 80 kHz step, so that pair is unresolved rather than passed.
-At `ll` the two settings agree within 0.014 % and the pair passes with
-margin. Not shown: that the refined setting is itself converged (no
-second refinement was run), the enclosure half-widths of Section 7.1, and
-any code besides these four. A refined unit took 310 to 395 s and a
-default one about 60 s locally for 21 us, against 17 to 24 s for the 3 us
-sweep unit on the fleet, so the full Section 7.1 sweeps are a fleet
-campaign of their own (`sim/README.md`).
+At `tt`, code 49 changes its rising-edge count under refinement and its
+mean-period change exceeds 0.05 %. At `ll`, the new reductions use 442
+and 441 complete periods at each setting. The earlier `ll` record used
+399 per code and its pair verdict is superseded. Independent frequency
+enclosures are still missing for both pairs. The full sweeps are open.
 
 **Fleet.** Record `20261224-154249-08f776` is the refused submission of
 2026-12-24 (no unit ran). On 2026-12-26 the five-shard form of the staging
@@ -271,15 +257,11 @@ sized so that neither option clips it.
   proposed limit holds at the three codes measured on the committed
   netlist after the keepers were added; it is not yet shown at a
   calibrated code, and the fleet has not run it.
-- **Trim monotonicity is inside the bench's numerical noise (recorded).**
-  The `tt` sweep shows one reversed step (48 to 49, +6.4 kHz) and `ll` four
-  (up to +20 kHz), inside a scatter of about 0.1 % of `f` between steps that
-  should be equal. The sweep bench grades [1, 3] us at the default solver
-  tolerances, which are not converged for this oscillator: on the Section
-  7.1 window the two reversed pairs decrease with the code at both
-  settings, and the default setting's mean period moves up to 0.245 %
-  under refinement. R3's monotonicity is decided by the full sweeps on
-  that window at both settings, which have not run.
+- **Trim monotonicity remains open (R3).** On the previous netlist, the
+  [1, 3] µs sweep showed one reversed step at `tt` (48 to 49, +6.4 kHz)
+  and four at `ll` (up to +20 kHz). The two pairs rechecked on the keeper
+  netlist decrease at both settings on the longer window. The design and
+  measurement changes prevent attributing the difference to either alone.
 - **Bias current tracks `(VDD - VGS)/R`**, about +-17 % over the proposed
   supply range, which the delay share turns into roughly +-2 % of
   frequency. Ratiometric thresholds alone do not remove it.

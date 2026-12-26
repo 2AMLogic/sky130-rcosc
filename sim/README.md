@@ -157,14 +157,23 @@ python3 -m harness.cli osc-record oscillator-convergence \
     --refined-report oscillator-convergence/_klt/tt-48-49-refined/report.json
 ```
 
-`tt` codes 48 to 49 (`20261226-204950-361f74`), the pair the 3 us sweep
-reversed, decrease at both settings (-79.2 and -45.1 kHz), but the default
-setting is not converged there: code 49's mean period moves 0.245 % under
-refinement, so the pair is `unresolved`. `ll` codes 1 to 2
-(`20261226-204950-22ae8a`) agree within 0.014 % and `pass`.
+The retakes use every complete period in the window. The signed step in
+the table is positive when the frequency decreases as the code increases.
 
-Sizing for the full Section 7.1 sweeps (not yet run): a 21 us unit took
-about 60 s at the default setting and 310 to 395 s refined locally, where
+| Corner | Codes | Default step | Refined step | Largest period change | Solver verdict | Formal R3 | Record |
+|---|---|---:|---:|---:|---|---|---|
+| tt | 48–49 | 79.2 kHz | 45.1 kHz | 0.2453% | unresolved | unresolved | [20261226-213934-1af240](oscillator-convergence/records/20261226-213934-1af240.md) |
+| ll | 1–2 | 63.4 kHz | 62.1 kHz | 0.0078% | pass | unresolved | [20261226-214227-976c3c](oscillator-convergence/records/20261226-214227-976c3c.md) |
+
+The new `ll` record supersedes `20261226-204950-22ae8a`, whose
+400-edge cap reduced only 399 periods per code. The complete reductions
+use 442 periods for code 1 and 441 for code 2 at each setting. The new
+`tt` record supersedes `20261226-204950-361f74` with the executed
+transient and edge counts. A second refinement and independent frequency
+bounds are still outstanding.
+
+The fleet sizing estimate for the full §7.1 sweeps uses the original local
+spot checks. A 21 µs unit took about 60 s at the default setting and 310 to 395 s refined locally, where
 the 3 us sweep unit takes 10 s against its 17 to 24 s on the fleet. Scale
 that way and a 256-code default sweep is about 2 jobs and a refined one
 about 7 jobs of at most 37 units each per corner, each job under the
