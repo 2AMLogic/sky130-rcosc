@@ -11,7 +11,13 @@ from harness.targets import TARGET_FREQUENCY_HZ
 
 ROOT = Path(__file__).resolve().parents[2]
 TT_RECORD = "20261226-183400-7bc71a"
-SWEEP_RECORDS = (TT_RECORD, "20261226-190029-a829f5", "20261226-182410-b4c2a1")
+LL_RECORD = "20261226-192942-2639b1"
+SWEEP_RECORDS = (
+    TT_RECORD,
+    LL_RECORD,
+    "20261226-190029-a829f5",
+    "20261226-182410-b4c2a1",
+)
 
 
 def read_record(experiment, record_id):
@@ -34,6 +40,30 @@ class TrimSweepNotesTest(unittest.TestCase):
                 row = next(line for line in design_notes.splitlines()
                            if line.startswith("|") and f"`{record_id}`" in line)
                 self.assertIn(f"| {max(steps) / 1e3:.1f} kHz | {above_limit} of {len(steps)} |", row)
+
+    def test_fine_band_exceedances_match_the_records(self):
+        design_notes = " ".join((ROOT / "design/design-notes.md").read_text().split())
+        expected = (
+            (TT_RECORD, "At `tt`, {n} of the 127 steps within codes 0–127 exceed 80 kHz "
+                        "(starting at codes {codes}; up to {top} kHz)"),
+            (LL_RECORD, "At `ll`, {n} of those 127 steps exceed it "
+                        "(starting at codes {first} to {last}; up to {top} kHz)"),
+        )
+        for record_id, sentence in expected:
+            with self.subTest(record=record_id):
+                by_code = frequencies(read_record("oscillator", record_id))
+                steps = {code: abs(by_code[code + 1] - by_code[code]) for code in range(0, 127)}
+                above = [code for code, step in steps.items() if step > R3_MAX_STEP_HZ]
+                self.assertIn(
+                    sentence.format(
+                        n=len(above),
+                        codes=f"{', '.join(map(str, above[:-1]))} and {above[-1]}",
+                        first=above[0],
+                        last=above[-1],
+                        top=f"{max(steps.values()) / 1e3:.1f}",
+                    ),
+                    design_notes,
+                )
 
     def test_nominal_step_medians_exclude_the_segment_boundary(self):
         by_code = frequencies(read_record("oscillator", TT_RECORD))
