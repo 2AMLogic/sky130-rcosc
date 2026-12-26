@@ -24,11 +24,12 @@ from pathlib import Path
 
 from .cornerprobe import executed_model_digests, retain_report
 from .corners import PvtPoint
+from .targets import DUTY_MAX, DUTY_MIN, STARTUP_MAX_S, TARGET_FREQUENCY_HZ
 from .trim import TrimSweep, NonMonotoneTrim, calibrate, check_monotonicity
 
 #: Proposed target numbers the record compares against (spec Section 4,
-#: Status: proposed): frequency and step bounds for the 16 MHz tier.
-F_NOM_HZ = 16.0e6
+#: Status: proposed) beside the shared ``TARGET_FREQUENCY_HZ``: the R2 window,
+#: the step bound and the R4 span for the 16 MHz tier.
 R2_LO_HZ, R2_HI_HZ = 15.92e6, 16.08e6
 R3_MAX_STEP_HZ = 80e3
 R4_SPAN_LO_HZ, R4_SPAN_HI_HZ = 12.0e6, 20.64e6
@@ -147,12 +148,12 @@ def spot_check(ordered: list[int], frequencies: list[float], *,
     if not follows:
         out.update(interior=None, note="subset is not strictly monotone in the declared direction")
         return out
-    exact = [code for code, f in zip(ordered, frequencies) if f == F_NOM_HZ]
+    exact = [code for code, f in zip(ordered, frequencies) if f == TARGET_FREQUENCY_HZ]
     if exact:
         out.update(code_opt=min(exact), interior=0 < min(exact) < last)
         return out
-    above = [i for i, f in enumerate(frequencies) if f > F_NOM_HZ]
-    below = [i for i, f in enumerate(frequencies) if f < F_NOM_HZ]
+    above = [i for i, f in enumerate(frequencies) if f > TARGET_FREQUENCY_HZ]
+    below = [i for i, f in enumerate(frequencies) if f < TARGET_FREQUENCY_HZ]
     if not above or not below:
         # every measured code is on one side of the target: it lies beyond this subset's range
         too_fast = not below
@@ -169,7 +170,7 @@ def spot_check(ordered: list[int], frequencies: list[float], *,
     lo, hi = ordered[low_i], ordered[low_i + 1]
     by_code = {lo: frequencies[low_i], hi: frequencies[low_i + 1]}
     if hi == lo + 1:
-        code_opt = min((lo, hi), key=lambda c: (abs(by_code[c] - F_NOM_HZ), c))
+        code_opt = min((lo, hi), key=lambda c: (abs(by_code[c] - TARGET_FREQUENCY_HZ), c))
         out.update(code_opt=code_opt, interior=0 < code_opt < last,
                    clip_end="low" if code_opt == 0 else "high" if code_opt == last else None)
         return out
@@ -229,7 +230,7 @@ def judge(codes: dict[int, float], point: PvtPoint, *, full: bool, declared_dire
             mono = check_monotonicity(sweep)
             result["strictly_monotone"] = mono.strict
             try:
-                cal = calibrate(sweep, F_NOM_HZ, temp_c=point.temp_c, vdd=point.vdd)
+                cal = calibrate(sweep, TARGET_FREQUENCY_HZ, temp_c=point.temp_c, vdd=point.vdd)
             except NonMonotoneTrim as exc:
                 result["calibration_error"] = str(exc)
                 return result
@@ -239,7 +240,7 @@ def judge(codes: dict[int, float], point: PvtPoint, *, full: bool, declared_dire
             result["unused_codes_low_end"] = code_opt
             result["unused_codes_high_end"] = len(ordered) - 1 - code_opt
             comparisons["R4_interior_code"] = 0 < code_opt < len(ordered) - 1
-            residual = abs(codes[code_opt] / F_NOM_HZ - 1)
+            residual = abs(codes[code_opt] / TARGET_FREQUENCY_HZ - 1)
             result["residual"] = residual
             comparisons["R5_within_0.5pct"] = residual <= 0.005
             if reference:
@@ -249,7 +250,7 @@ def judge(codes: dict[int, float], point: PvtPoint, *, full: bool, declared_dire
         result["spot_check"] = spot
         comparisons["R4_interior_code"] = spot["interior"]
         if spot.get("code_opt") is not None:
-            residual = abs(codes[spot["code_opt"]] / F_NOM_HZ - 1)
+            residual = abs(codes[spot["code_opt"]] / TARGET_FREQUENCY_HZ - 1)
             result["code_opt"] = spot["code_opt"]
             result["residual"] = residual
             comparisons["R5_within_0.5pct"] = residual <= 0.005
@@ -316,11 +317,10 @@ def set_summary(envelope: Mapping) -> dict:
     }
 
 
-#: ``EN`` 50 % rise of the timing bench, and the proposed startup, duty,
-#: active-current and standby-current bounds (spec R7 to R10).
+#: ``EN`` 50 % rise of the timing bench, and the proposed active-current and
+#: standby-current bounds (spec R9, R10); the startup and duty bounds are the
+#: shared ``STARTUP_MAX_S``, ``DUTY_MIN`` and ``DUTY_MAX``.
 EN_RISE_S = 15e-9
-R7_MAX_START_S = 2.0e-6
-R8_DUTY_LO, R8_DUTY_HI = 0.48, 0.52
 R9_MAX_ACTIVE_A = 120e-6
 R10_MAX_STANDBY_A = 200e-9
 
@@ -368,9 +368,9 @@ def timing_of(unit: dict, vdd: float) -> dict:
 
     out["comparisons"] = {
         # first rise only: R7's sustained-cycle definition is not graded here
-        "R7_first_rise_le_2us": holds(["startup_s"], lambda t: t <= R7_MAX_START_S),
+        "R7_first_rise_le_2us": holds(["startup_s"], lambda t: t <= STARTUP_MAX_S),
         "R8_duty_48_to_52pct": holds(["duty_min", "duty_max"],
-                                     lambda lo, hi: lo >= R8_DUTY_LO and hi <= R8_DUTY_HI),
+                                     lambda lo, hi: lo >= DUTY_MIN and hi <= DUTY_MAX),
         "R9_active_le_120uA": holds(["i_active_a"], lambda i: i <= R9_MAX_ACTIVE_A),
         "R10_standby_le_200nA": holds(["i_standby_max_a"], lambda i: i <= R10_MAX_STANDBY_A),
         "R10_clk_below_0.1VDD": holds(["clk_standby_max_v"], lambda v: v < 0.1 * vdd),
