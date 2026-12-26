@@ -265,29 +265,37 @@ MAX_PERIOD_CHANGE = 5e-4
 
 def solver_settings(request: Mapping) -> dict:
     """The tolerances and maximum timestep a staged ``klt sim`` request runs
-    with; one it does not name is ngspice's own default."""
+    with; one it does not name is ngspice's own default
+    (:func:`harness.klt_sim.parse_tran` for the timestep). ``ValueError``
+    when the request is not a single transient ``analysis``."""
     options = (request.get("options") or {}).get("ngspice_options") or {}
     analysis = request.get("analysis") or {}
-    args = str(analysis.get("args") or "").split()
+    if analysis.get("kind") != "tran":
+        raise ValueError("a solver-convergence request needs a single transient 'analysis'")
+    args = str(analysis.get("args") or "")
     settings = {name: options.get(name, default) for name, default in klt_sim.NGSPICE_DEFAULTS.items()}
-    settings["tmax_s"] = klt_sim.spice_number(args[3] if len(args) >= 4 else args[0]) if args else None
-    settings["analysis"] = f"{analysis.get('kind', '')} {analysis.get('args', '')}".strip()
+    settings["tmax_s"] = klt_sim.parse_tran(args).tmax
+    settings["analysis"] = f"tran {args}".strip()
     return settings
 
 
 def check_refinement(default: Mapping, refined: Mapping) -> dict:
     """``{"default": ..., "refined": ...}`` solver settings of two staged
     requests, or ``ValueError`` when the second is not the Section 7.1 rerun
-    of the first: the same analysis apart from its maximum timestep, which
-    is halved, with ``reltol`` tenfold tighter."""
+    of the first: the same transient (step, stop, start and ``uic``) with its
+    maximum timestep at most half, and ``reltol`` tenfold tighter."""
     before, after = solver_settings(default), solver_settings(refined)
-    head = lambda s: s["analysis"].split()[:3]  # noqa: E731 -- kind, step, stop (and start when given)
-    if head(before) != head(after) or after["tmax_s"] > before["tmax_s"] / 2:
+
+    def run(settings):
+        tran = klt_sim.parse_tran(settings["analysis"].partition(" ")[2])
+        return tran.tstep, tran.tstop, tran.tstart, tran.uic
+
+    if run(before) != run(after) or after["tmax_s"] > before["tmax_s"] / 2 * (1 + 1e-9):
         raise ValueError(
             f"the refined run is not the Section 7.1 rerun of the default one: "
             f"{before['analysis']!r} against {after['analysis']!r}"
         )
-    if after["reltol"] > before["reltol"] / 10:
+    if after["reltol"] > before["reltol"] / 10 * (1 + 1e-9):
         raise ValueError(
             f"the refined run's reltol {after['reltol']:g} is not tenfold tighter than {before['reltol']:g}"
         )

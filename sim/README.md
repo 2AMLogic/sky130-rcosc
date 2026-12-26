@@ -121,8 +121,8 @@ The code-sweep bench on the grading window of spec Section 7.1 ([5, 21] us
 after the `EN` 50 % crossing; `H` is declared as 21 us, so the transient
 stops at 21.015 us), staged twice per corner: at the testbench's own solver
 settings and at the Section 7.1 refinement (`--solver refined`: `reltol`
-tenfold tighter, the maximum timestep halved, `abstol`, `vntol` and `chgtol`
-tightened with it). `osc-record --refined-report` reads both reports and
+tenfold tighter, the maximum timestep halved, `vntol` and `chgtol`
+tightened with it; `abstol` stays at ngspice's default). `osc-record --refined-report` reads both reports and
 their staged requests, refuses a second run that is not that refinement,
 and writes one convergence record: per code the frequency at both settings
 and the change of its mean period under refinement (bound 0.05 %); per

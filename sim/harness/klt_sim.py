@@ -56,7 +56,8 @@ KLT_DIR = "_klt"
 #: The solver settings a request can be staged with. ``default`` is the
 #: testbench's own; ``refined`` is the solver-convergence rerun of spec
 #: Section 7.1: ``reltol`` tenfold tighter and the maximum timestep halved,
-#: with ``abstol``, ``vntol`` and ``chgtol`` tenfold tighter beside it.
+#: with ``vntol`` and ``chgtol`` tenfold tighter beside it (``abstol`` stays at
+#: ngspice's default, which it names).
 SOLVERS = ("default", "refined")
 REFINED_RELTOL = 1e-4
 REFINED_OPTIONS = {"reltol": REFINED_RELTOL, "abstol": 1e-12, "vntol": 1e-7, "chgtol": 1e-17}
@@ -79,7 +80,9 @@ def _scale_number(text: str, factor: float) -> str:
     value = float(mantissa) * factor
     if suffix in ("", "meg"):
         return f"{value:.10g}{suffix}"
-    digits = len(mantissa.partition(".")[2].partition("e")[0])
+    if "e" in mantissa.lower():
+        return f"{value:.10g}{suffix}"
+    digits = len(mantissa.partition(".")[2])
     return f"{value:.{digits + 1}f}".rstrip("0").rstrip(".") + suffix
 
 
@@ -92,19 +95,57 @@ def spice_number(text: str) -> float:
     return float(found.group(1)) * _SUFFIXES[found.group(2).lower()]
 
 
+@dataclass(frozen=True)
+class Tran:
+    """The arguments of ``.tran tstep tstop [tstart [tmax]] [uic]``, in
+    seconds. ``tmax`` is the ceiling the run really has: the deck's own, or,
+    when it names none (or 0), ngspice's default
+    ``min(tstep, (tstop - tstart) / 50)``."""
+
+    tstep: float
+    tstop: float
+    tstart: float
+    tmax: float
+    uic: bool
+
+
+def parse_tran(args: str) -> Tran:
+    """``args`` of a transient as a :class:`Tran`, or ``ValueError``."""
+    parts = args.split()
+    uic = bool(parts) and parts[-1].lower() == "uic"
+    values = [spice_number(part) for part in (parts[:-1] if uic else parts)]
+    if not 2 <= len(values) <= 4:
+        raise ValueError(f"{args!r} is not '.tran tstep tstop [tstart [tmax]] [uic]'")
+    tstep, tstop = values[:2]
+    tstart = values[2] if len(values) > 2 else 0.0
+    tmax = values[3] if len(values) > 3 else 0.0
+    return Tran(tstep, tstop, tstart, tmax or min(tstep, (tstop - tstart) / 50), uic)
+
+
 def refined_analysis(kind: str, args: str) -> dict:
     """The Section 7.1 rerun of analysis ``kind args``: a transient's maximum
-    timestep (``.tran tstep tstop [tstart [tmax]]``) halved, appended as half
-    the step when the deck gave none; any other analysis is returned as it
-    is."""
-    parts = args.split()
-    if kind != "tran" or len(parts) < 2:
+    timestep halved. It is written in the fourth slot, after a ``tstart`` of
+    0 when the deck gave none, and is half of ngspice's default ceiling when
+    the deck named no ``tmax`` (:func:`parse_tran`). Any other analysis is
+    returned as it is."""
+    if kind != "tran":
         return {"kind": kind, "args": args}
-    if len(parts) >= 4:
+    tran = parse_tran(args)
+    parts = args.split()
+    if tran.uic:
+        parts.pop()
+    if len(parts) == 2:
+        parts.append("0")
+    if len(parts) == 3:
+        parts.append("0")
+    if spice_number(parts[3]):
         parts[3] = _scale_number(parts[3], 0.5)
+    elif tran.tmax == tran.tstep:
+        parts[3] = _scale_number(parts[0], 0.5)
     else:
-        parts.append(_scale_number(parts[0], 0.5))
-    return {"kind": kind, "args": " ".join(parts)}
+        parts[3] = f"{tran.tmax / 2:.10g}"
+    return {"kind": kind, "args": " ".join(parts + ["uic"] * tran.uic)}
+
 
 _NAME_RE = re.compile(r"[a-z][a-z0-9_]*\Z")
 _SOURCES_REVISION_RE = re.compile(r"^open_pdks[ \t]+(\S{4,64})[ \t]*$", re.MULTILINE)

@@ -760,6 +760,9 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
                        **git_provenance(SIM_DIR.parent)},
         )
         report = absolute_path(args.report)
+        if args.timing and args.refined_report:
+            print("error: --timing and --refined-report are different records; give one", file=sys.stderr)
+            return 2
         if args.timing:
             path, rec = oscrecord.record_timing(report, tb.experiment_dir, **common)
         elif args.refined_report:

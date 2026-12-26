@@ -500,8 +500,38 @@ class ConvergenceTest(unittest.TestCase):
 
     def test_a_transient_without_a_maximum_step_gets_half_its_step(self):
         self.assertEqual(klt_sim.refined_analysis("tran", "0.05n 3u 0"), {"kind": "tran", "args": "0.05n 3u 0 0.025n"})
-        self.assertEqual(klt_sim.refined_analysis("tran", "1n 20n"), {"kind": "tran", "args": "1n 20n 0.5n"})
         self.assertEqual(klt_sim.refined_analysis("ac", "dec 10 1 1g"), {"kind": "ac", "args": "dec 10 1 1g"})
+
+    def test_a_transient_without_a_maximum_step_gets_half_the_ngspice_default(self):
+        """The third argument is tstart, so the ceiling goes in the fourth
+        and is half of min(tstep, (tstop - tstart) / 50)."""
+        for args, expected in (
+                ("1n 20n", "1n 20n 0 2e-10"),          # (tstop - tstart) / 50 = 0.4n
+                ("1n 20n 0", "1n 20n 0 2e-10"),
+                ("1n 1u", "1n 1u 0 0.5n"),             # tstep is the smaller
+                ("1n 1u 0 0", "1n 1u 0 0.5n"),
+                ("1n 20n 10n uic", "1n 20n 10n 1e-10 uic"),
+                ("1n 20n 0 2e-10", "1n 20n 0 1e-10")):
+            with self.subTest(args=args):
+                self.assertEqual(klt_sim.refined_analysis("tran", args)["args"], expected)
+
+    def test_the_guard_reads_the_ceiling_the_default_run_really_has(self):
+        def request(args, reltol=None):
+            body = {"analysis": {"kind": "tran", "args": args}}
+            if reltol:
+                body["options"] = {"ngspice_options": {"reltol": reltol}}
+            return body
+
+        default = request("1n 20n 0")
+        self.assertAlmostEqual(oscrecord.solver_settings(default)["tmax_s"] / 1e-9, 0.4)
+        oscrecord.check_refinement(default, request("1n 20n 0 0.2n", 1e-4))
+        for args in ("1n 20n 0 0.5n",      # looser than the default run's 0.4n
+                     "1n 20n 0.5n",        # moves tstart, leaves the ceiling
+                     "1n 20n 10n 0.1n"):   # another window
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                oscrecord.check_refinement(default, request(args, 1e-4))
+        with self.assertRaises(ValueError):
+            oscrecord.check_refinement({"analysis_steps": []}, request("1n 20n 0 0.2n", 1e-4))
         self.assertEqual(klt_sim._scale_number("1n", 0.5), "0.5n")
         self.assertEqual(klt_sim._scale_number("0.05n", 0.5), "0.025n")
         self.assertEqual(klt_sim._scale_number("2n", 0.5), "1n")
