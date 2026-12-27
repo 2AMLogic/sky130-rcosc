@@ -278,9 +278,14 @@ at the declared settings.
 | hh, shard 43–85 | 43 / 3 | none (codes 47, 49, 51) | 42 default pairs strictly decreasing, largest 36.4 kHz | 48 (15.9966 MHz) / 47 | [20261227-063829-3ed64b](oscillator-convergence/records/20261227-063829-3ed64b.md) |
 | tt, members 86–171 | 86 / 6 | 138–139, 141–142, 142–143 | all `pass`; 85 default pairs strictly decreasing, largest 57.5 kHz (128 to 129) | 139 / 139 | [20261227-094755-bbc908](oscillator-convergence/records/20261227-094755-bbc908.md) |
 | hh, members 0–171 | 172 / 7 | 45–46, 46–47, 49–50, 50–51, 51–52 | all `pass` (35.0 to 36.0 kHz); 171 default pairs strictly decreasing, largest 50.5 kHz (128 to 129) | 48 (15.9966 MHz) / 47 (48 OOM-killed) | [20261227-094722-907ee7](oscillator-convergence/records/20261227-094722-907ee7.md) |
+| tt, complete | 256 / 6 | 138–139, 141–142, 142–143 | all `pass`; 255 default pairs strictly decreasing, largest 57.5 kHz (128 to 129) | 139 (15.9877 MHz) / 139 | [20261227-134224-fef058](oscillator-convergence/records/20261227-134224-fef058.md) |
+| ll, complete | 256 / 3 | 218–219 | `pass` (39.4 / 39.3 kHz); 255 default pairs strictly decreasing, largest 66.7 kHz (128 to 129) | 218 (16.0193 MHz) / 218 | [20261227-124950-a9fc7f](oscillator-convergence/records/20261227-124950-a9fc7f.md) |
+| hh, complete | 256 / 7 | 45–46, 46–47, 49–50, 50–51, 51–52 | all `pass` (35.0 to 36.0 kHz); 255 default pairs strictly decreasing, largest 50.5 kHz (128 to 129) | 48 (15.9966 MHz) / 47 (48 OOM-killed) | [20261227-125012-97eee4](oscillator-convergence/records/20261227-125012-97eee4.md) |
 
-The last two rows are the single-job members of the next section merged with
-each corner's earlier shard. The `hh` refined report of the last row is the
+The three complete rows are the single-job members of the next section merged
+with each corner's earlier record (for `tt` and `hh`, that record's merged
+report as one shard); the two rows before them are the previous set's
+members merged with each corner's earlier shard. The `hh` refined report of the last row is the
 job `klt-sim-24161d193423` the fleet had failed at the job ceiling, collected
 with `--attach`: 7 of its 8 codes ran.
 
@@ -413,7 +418,28 @@ corner's earlier shard as the last two rows of the table above. The `ll`
 Spot twice and their relaunches, with the two 22-unit members `ll` 0–42 was
 re-staged as, were cancelled through `klt sim --cancel` seconds after they
 started executing; the members launched after 09:30Z were still running
-when the records were written (`design/design-notes.md`).
+when the records were written (`design/design-notes.md`). That worktree's
+staging directory went with it, so the six members still running then were
+never collected: a member is recoverable only through its request and its
+`batch-receipt.json`.
+
+The second set (submitted 11:11Z, 18 members staged with `--codes`: `ll`
+0–255 as twelve 22-unit members, `tt` 0–85 and 172–255 and `hh` 172–255 as
+43-unit members) landed every `ll` and `hh` code and all of `tt` but 43–85
+(`design/design-notes.md`). One Spot reclamation took four `ll` members at
+11:48Z; the set holds each interrupted member's slot through klt's 1800 s
+`interrupted` grace before `--retry-interrupted` resumes it, so the set was
+stopped and the four re-staged in a second `--batch-set` with the five
+members it had not launched. Two members still running were collected on
+their own jobs: `klt sim <request> --backend batch --attach <job id>`
+needs the request as the set submitted it, which is the staged request with
+`batch.capacity_retries` added (the set injects it, and it is not one of the
+submission-only fields klt strips from the receipt digest), and the request
+must sit inside the checkout, or the collected report records its deck as a
+`repo` path where the set's reports record the gitignored deck as
+`external`, and `klt sim-merge` refuses the mixed shards. `--resume` on a
+member's directory does not follow a set's receipt: it submitted the two
+members again, and those duplicate jobs were cancelled.
 
 ngspice's default tolerances do not converge on this bench, at `tt` as at
 `ll`. In the retained `tt` pair (`runs/20261226-213934-1af240`) its
