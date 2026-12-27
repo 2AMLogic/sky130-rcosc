@@ -565,6 +565,57 @@ nine were killed at 3600 to 3624 s with every unit lost and nothing
 recovered, the tenth never launched. The five-code members that replaced
 them ran 1921 to 2002 s, one round.
 
+The fleet chooses the instance type, not the request. On 2026-12-27
+(evening) the three five-code members of the first set all landed on
+32 GiB `c6i`/`c7i.4xlarge` instances, where a 10000 MiB hint gives a pool
+of two and five codes take three rounds; they were cancelled 41 min in
+with no unit retained, and the open stretches were restaged two codes a
+member (`--member-units 2`, every member `--threads-per-worker 1`, so its
+workers report the pin the earlier merges are checked against). A
+two-code member is one round on any instance: 1288 to 1438 s a unit on
+`c7i.4xlarge`, 1846 to 1933 s on `c6i.4xlarge` and 1829 to 1856 s on
+`m6i.4xlarge`. The two singletons of that set (`tt` 159, `ll` 215) carry
+`peak_rss_bytes`, which only a unit running in isolation reports: 9.27 GiB
+at `tt` 159 and 10.04 GiB at `ll` 215, against the 10000 MiB hint and the
+8000 MiB planning assumption above. Three such units do not fit a 32 GiB
+instance, and the `ll` unit's 1945 s on an `m6i.4xlarge` of its own shows
+a lone pinned worker takes as long as a pooled one.
+
+The twelve two-code members of that set were merged per corner with each
+corner's earlier refined report and recorded against its complete default
+sweep (2026-12-27, batch fleet):
+
+```sh
+# two codes a member, every member pinned to one thread; one klt-set-request
+# a corner under one root, then one --batch-set over the staged requests
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 3 \
+    --supply "$(cat oscillator/testbench/supply_codes.txt)" --codes 154-155,156-157,158 \
+    --out "$PWD/oscillator-convergence/_klt/refined7/tt"
+# per corner: the earlier merged refined report stands as one shard
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/runs/20261227-182753-b3d4b9/refined-klt-report.json \
+    oscillator-convergence/_klt/refined6/out/tt-159-159/report.json \
+    oscillator-convergence/_klt/refined7/out/tt-154-155/report.json ... \
+    --as refined --out "$PWD/oscillator-convergence/_klt/merged/tt"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/runs/20261227-182753-b3d4b9/klt-report.json --corners tt \
+    --refined-report oscillator-convergence/_klt/merged/tt/refined-klt-report.json
+```
+
+| Corner | Codes, default / refined | Refined pairs | Pairs added at both settings | Nearest measured code to 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 256 / 44 | 42: 40 `pass`, 2 `unresolved`; all strictly decreasing, largest 53.9 kHz | 153–160: 7 `pass` (45.6 to 48.4 kHz) | 139 (15.9877 MHz) / 139 (15.9874 MHz) | [20261227-215505-b3d4b9](oscillator-convergence/records/20261227-215505-b3d4b9.md) |
+| hh | 256 / 41 | 40: all `pass`; all strictly decreasing, largest 39.1 kHz | 32–45: 13 `pass` (36.1 to 38.3 kHz) | 48 (15.9966 MHz) / 48 (15.9962 MHz) | [20261227-220506-9e9cdd](oscillator-convergence/records/20261227-220506-9e9cdd.md) |
+| ll | 256 / 20 | 19: 17 `pass`, 2 `unresolved`; all strictly decreasing, largest 42.1 kHz | 209–216: 7 `pass` (39.5 to 41.1 kHz) | 218 (16.0193 MHz) / 218 (16.0188 MHz) | [20261227-215506-eb57ba](oscillator-convergence/records/20261227-215506-eb57ba.md) |
+
+The refined setting now holds `tt` 108–117 and 137–170, `hh` 28–68 and
+`ll` 205–224 without a gap inside each stretch. All three records are
+`fail` only because the refined setting holds a subset; the complete
+refined sweeps and the independent enclosures remain open.
+
 ngspice's default tolerances do not converge on this bench, at `tt` as at
 `ll`. In the retained `tt` pair (`runs/20261226-213934-1af240`) its
 periods scatter by about 100 ps rms cycle to cycle while the refined
