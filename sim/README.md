@@ -259,6 +259,13 @@ at the declared settings.
 | hh | 23 / 3 | none (codes 47, 49, 51) | — | 48 (15.9966 MHz) / 47 (16.0318 MHz) | [20261227-055100-7bca69](oscillator-convergence/records/20261227-055100-7bca69.md) |
 | tt, shard 129–171 | 43 / 6 | 138–139, 141–142, 142–143 | all `pass`; 42 default pairs strictly decreasing, largest 57.1 kHz | 139 (15.9877 MHz) / 139 | [20261227-063527-53590f](oscillator-convergence/records/20261227-063527-53590f.md) |
 | hh, shard 43–85 | 43 / 3 | none (codes 47, 49, 51) | 42 default pairs strictly decreasing, largest 36.4 kHz | 48 (15.9966 MHz) / 47 | [20261227-063829-3ed64b](oscillator-convergence/records/20261227-063829-3ed64b.md) |
+| tt, members 86–171 | 86 / 6 | 138–139, 141–142, 142–143 | all `pass`; 85 default pairs strictly decreasing, largest 57.5 kHz (128 to 129) | 139 / 139 | [20261227-094755-bbc908](oscillator-convergence/records/20261227-094755-bbc908.md) |
+| hh, members 0–171 | 172 / 7 | 45–46, 46–47, 49–50, 50–51, 51–52 | all `pass` (35.0 to 36.0 kHz); 171 default pairs strictly decreasing, largest 50.5 kHz (128 to 129) | 48 (15.9966 MHz) / 47 (48 OOM-killed) | [20261227-094722-907ee7](oscillator-convergence/records/20261227-094722-907ee7.md) |
+
+The last two rows are the single-job members of the next section merged with
+each corner's earlier shard. The `hh` refined report of the last row is the
+job `klt-sim-24161d193423` the fleet had failed at the job ceiling, collected
+with `--attach`: 7 of its 8 codes ran.
 
 ```sh
 # the complete default sweeps at the declared default: six shards of about
@@ -314,6 +321,66 @@ the units that never ran. Record those reports, not the shard or member
 report the set writes itself: that one can label fleet-run units
 `local-parallel` (klayout-tools#11407), and `osc-record` reads the backend
 from the report.
+
+### The default sweeps as single-job members (`--member-units`)
+
+A 43-unit shard re-launched only once its request's other shards have
+finished (`klt sim`'s `--capacity-retries`), so a six-shard corner idles
+while the fleet is full. The complete default sweeps at the declared
+settings were therefore staged as single-job members of one set
+(`klt-set-request --member-units 43`, 2026-12-27): the set keeps
+`--max-in-flight` members in flight and starts the next as one finishes,
+re-submits a member the fleet refuses and resumes one whose Spot instance is
+reclaimed. Each member is named `<corner>-<first>-<last>` and its report
+lands at `<out>/out/<member>/report.json` (labelled `batch`).
+
+```sh
+# the three corners' default sweeps at the declared default, 43 codes a member
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt,ll,hh \
+    --member-units 43 --timeout-s 1200 --job-timeout-s 3600 --capacity-retries 3 \
+    --supply "$(cat oscillator/testbench/supply_codes.txt)" \
+    --max-in-flight 6 --out "$PWD/oscillator-convergence/_klt/members"
+# run the printed `klt sim --batch-set ... --wait-for-capacity 600`, adding
+# --retry-interrupted 2; then one corner: merge the members the fleet ran
+# (and any shard record committed earlier) into the report one request would
+# have written, and record it against the corner's refined report
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/_klt/members/out/tt-000-042/report.json \
+    oscillator-convergence/_klt/members/out/tt-043-085/report.json ... \
+    --out "$PWD/oscillator-convergence/_klt/members/merged-tt"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/_klt/members/merged-tt/klt-report.json --corners tt \
+    --refined-report <the corner's refined report>
+```
+
+`klt-merge-request` writes the merge manifest (`merge-manifest.json`: a
+shard a member, named after its request, pinned by its SHA-256 and carrying
+its report's ordered `corner_id` list) and, as `default-request.json`, the
+request over the members' union; it refuses a report that is not exactly its
+request's units, or two members holding a code. `klt sim-merge` recomputes
+the rollups over the union and writes `environment.remote` and
+`environment.netlist_sha256` as lists, one entry a shard, plus a `merge`
+block; the recorder reads them shard by shard, so every code still names the
+fleet job and worker that ran it. A shard of a member the fleet never ran is
+absent from the merged report and shows on the record's `Coverage` line.
+
+Size a member for the instance it may land on. A 43-unit member is six
+rounds of eight workers: 2262 s on c7i.4xlarge and 2544 s on c6i.4xlarge
+(370 s a unit), but on m6i.4xlarge, where an `ll` unit takes 450 to 550 s,
+the `ll` 0–42 member hit the fleet's 3600 s ceiling (`batch_job_timeout`,
+`klt-sim-70e8b363cf06`) and retained no unit, and the set does not retry a
+timed-out member. Stage the `ll` stretches as 22-unit members (three rounds)
+and expect 43 units to hold only on the faster instance types.
+
+The 2026-12-27 set (submitted 07:42Z, 18 members) ran four members to a
+finish, `hh` 0–42, 86–128 and 129–171 and `tt` 86–128, recorded with each
+corner's earlier shard as the last two rows of the table above. The `ll`
+0–42 member is the ceiling loss; `tt` 0–42 and `ll` 43–85 were reclaimed by
+Spot twice and their relaunches, with the two 22-unit members `ll` 0–42 was
+re-staged as, were cancelled through `klt sim --cancel` seconds after they
+started executing; the members launched after 09:30Z were still running
+when the records were written (`design/design-notes.md`).
 
 ngspice's default tolerances do not converge on this bench, at `tt` as at
 `ll`. In the retained `tt` pair (`runs/20261226-213934-1af240`) its

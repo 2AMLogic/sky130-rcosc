@@ -510,6 +510,66 @@ only; they were still running at 06:40Z. Collect an unfinished job with `klt sim
 under `sim/oscillator-convergence/_klt/set-20261227-0515/` in the
 issue's worktree until the tree is cleaned.
 
+**Default sweeps at the declared settings as single-job members (2026-12-27,
+batch fleet, schematic stage, append-only).** The stretches still open were
+staged as single-job members of one `--batch-set` (43 codes a member; the set
+keeps six in flight as instances free up, re-submits a member the fleet
+refuses and resumes one whose Spot instance the fleet reclaims), and each
+corner's finished members, with the shard recorded earlier that day, are
+merged by `klt sim-merge` into the report one request would have written
+(`sim/README.md`). Two convergence records under
+`sim/oscillator-convergence/records/`, each `fail` because neither setting
+holds every code:
+
+| Corner | Codes at the default setting (fleet jobs) | Adjacent steps | Largest step | Steps over 80 kHz | 127→128 / 128→129 | Nearest 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|---|---|
+| tt | 86–171 (2) | 85, all strictly decreasing | 57.5 kHz (128→129) | none | 23.0 / 57.5 kHz | 139 (15.9877 MHz, 0.077 %) / 139 | [20261227-094755-bbc908](../sim/oscillator-convergence/records/20261227-094755-bbc908.md) |
+| tt_hh (slow passives) | 0–171 (4) | 171, all strictly decreasing | 50.5 kHz (128→129) | none | 21.8 / 50.5 kHz | 48 (15.9966 MHz, 0.022 %) / 47: 48 was OOM-killed at the refined setting | [20261227-094722-907ee7](../sim/oscillator-convergence/records/20261227-094722-907ee7.md) |
+
+- **Step and direction (R3) at the declared default.** Every adjacent step
+  measured is strictly decreasing at both corners, the segment boundary
+  included: the range branch's first step, 127 to 128, is 0.4 of the upper
+  band's step (23.0 kHz against 57.5 kHz at `tt`, 21.8 against 50.5 kHz at
+  `hh`), as it was at ngspice's defaults and refined. Within codes 86–128 at
+  `tt` the median step is 31.1 kHz and within 128–171, 49.6 kHz; at `hh`,
+  33.0 kHz over 0–128 and 43.3 kHz over 128–171. The largest step at either
+  corner is the upper band's first, 57.5 kHz at `tt`, under the 80 kHz
+  bound; over the same codes the sweeps at ngspice's defaults read 15 steps
+  over 80 kHz at `tt` and 3 at `hh`. The running-clock check holds for
+  every code (cycle over mean frequency 1.0000 to 1.0000) and VOH is at
+  least 1.846 V, VOL at most −0.021 V.
+- **Calibration.** Over 86–171 the default setting's eligible estimate at
+  `tt` is 139, the refined bracket's as well, residual 0.077 %; at `hh`
+  the default setting names 48 and the refined codes 47. The three (`tt`)
+  and five (`hh`) adjacent pairs measured at both settings all pass the
+  solver comparison (52.0 to 53.5 kHz at `tt`, 35.0 to 36.0 kHz at `hh`),
+  every shared code moving 22 to 32 ppm under refinement. The refined
+  setting holds 6 codes at `tt` and 7 at `hh`, and the §7.1 enclosures are
+  still missing.
+- **Still open at the declared settings.** `tt` 0–85 and 172–255, `hh`
+  172–255 and every `ll` stretch at the default setting (`ll` holds the
+  19-code subset of record `20261227-055153-af1357` only), the complete
+  refined sweeps at every corner, and the enclosures. The `hh` refined
+  bracket is the job `klt-sim-24161d193423` the fleet had failed at the
+  job ceiling, collected with `--attach`: 7 of its 8 codes ran, code 48 was
+  OOM-killed again. The `tt` bracket job `klt-sim-30b625f9b698`, reclaimed
+  by Spot, retained no unit.
+- **Fleet.** Submitted 07:42Z as one set of 18 members (the 16 open
+  stretches, then re-runs of the two recorded shards) with `--max-in-flight
+  6 --capacity-retries 3 --retry-interrupted 2 --wait-for-capacity 600`.
+  The fleet sat at or over its 224 vCPU budget throughout. Four members
+  finished and are recorded above, in 1846 to 2544 s on c7i.4xlarge and
+  c6i.4xlarge and 2721 to 3020 s on m6i.4xlarge. The `ll` 0–42 member hit
+  the 3600 s ceiling on an m6i.4xlarge with no unit retained: the fleet's
+  runner, klt 0.10.0, predates corner completion records (2am#9955), so a
+  mis-sized job costs its whole instance-hour. The `tt` 0–42 and `ll` 43–85
+  members were reclaimed by Spot twice each, and their third launches,
+  like the two 22-unit members `ll` 0–42 was re-staged as at 09:11Z, were
+  cancelled through `klt sim --cancel` seconds after they started
+  executing (this session cancelled nothing). Six members launched after
+  09:30Z were still running at 09:50Z and are not recorded; the two re-run
+  members never launched.
+
 **Fleet, 2026-12-27.** Submitted at 01:08Z as one `--batch-set
 --wait-for-capacity 600` of six members: the three default sweeps
 (`--hosts 2`, 128 units a shard) and the three refined subsets. The second
@@ -580,8 +640,12 @@ sized so that neither option clips it.
   refined subsets at all three passive points are strictly decreasing, with
   largest steps of 57.4, 66.6 and 50.6 kHz over 13 to 17 pairs each, while
   the complete default-setting sweeps are not monotone at `tt` and `ll` and
-  read 15 steps over 80 kHz at each. The complete refined sweep is not
-  recorded at any corner, so R3 is undecided for it.
+  read 15 steps over 80 kHz at each. At the declared default every adjacent
+  step of `hh` 0–171 and `tt` 86–171 is strictly decreasing, the largest
+  57.5 kHz, with none over 80 kHz (records `20261227-094722-907ee7` and
+  `20261227-094755-bbc908`); `ll` and the remaining `tt` and `hh` stretches
+  at that setting are open. The complete refined sweep is not recorded at
+  any corner, so R3 is undecided for it.
 - **ngspice's default tolerances do not converge on this bench (recorded).**
   On the complete default sweeps of 2026-12-27 the periods scatter 72 to
   91 ps rms a code (median per corner, up to 138 ps), 12 steps reverse at
@@ -599,12 +663,13 @@ sized so that neither option clips it.
   2026-12-27 are at ngspice's defaults and the three tolerances tightened;
   they place 139 at `tt`, 218 at `ll` and 48 at `hh` nearest 16 MHz among
   the codes measured, and 139, 218 and 47 by the complete default sweeps.
-  At the declared settings the first paired records cover the codes
-  bracketing 16 MHz only: four pairs at both settings, all strictly
-  decreasing with steps of 39 to 54 kHz and every code within 32 ppm
-  under refinement. The complete paired sweep that Section 6.3
-  needs before a `code_opt` is calibrated is open at every corner, as are
-  the independent enclosures.
+  At the declared settings `hh` holds codes 0–171 and `tt` 86–171 at the
+  default setting, every adjacent step strictly decreasing and none over
+  80 kHz, and `ll` the 19-code subset only; five (`hh`) and three (`tt`)
+  adjacent pairs measured at both settings pass the solver comparison with
+  every code within 32 ppm under refinement. The complete paired sweep
+  that Section 6.3 needs before a `code_opt` is calibrated is open at
+  every corner, as are the independent enclosures.
 - **Standby current after disable (recorded, met locally).** R10's
   proposed limit holds at the three codes measured on the committed
   netlist after the keepers were added; it is not yet shown at a

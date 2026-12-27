@@ -667,6 +667,25 @@ def cmd_klt_request(args: argparse.Namespace) -> int:
     return 0
 
 
+def _set_members(args: argparse.Namespace, corners: list, supply: dict | None) -> list:
+    """``(name, corner, supply axis)`` of each member of a set: one a
+    corner, or with ``--member-units N`` one per N rows of the supply axis, a
+    fleet job each, named ``<corner>-<first row>-<last row>``."""
+    size = args.member_units
+    if size is None:
+        return [(corner.name, corner, supply) for corner in corners]
+    if not supply:
+        raise ValueError("--member-units needs a supply sweep: pass --supply <source>=v1,v2,...")
+    if args.hosts not in (None, 1):
+        raise ValueError("--member-units stages single-job members: leave --hosts out or pass 1")
+    rows = len(next(iter(supply.values())))
+    return [
+        (f"{corner.name}-{first:03d}-{min(first + size, rows) - 1:03d}", corner,
+         {name: values[first:first + size] for name, values in supply.items()})
+        for corner in corners for first in range(0, rows, size)
+    ]
+
+
 def cmd_klt_set_request(args: argparse.Namespace) -> int:
     """Stage one ``klt sim`` request per selected corner of a testbench, for
     one ``--batch-set`` submission; run nothing.
@@ -674,7 +693,9 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
     Each corner's request is staged under ``--out/<corner>/`` and named after
     the corner, so the member directory ``klt sim --batch-set`` writes under
     its ``-o`` is that corner's name and ``osc-record`` finds the report at
-    ``<out>/out/<corner>/report.json``.
+    ``<out>/out/<corner>/report.json``. With ``--member-units N`` a corner
+    that sweeps supply is staged as one single-job member per N rows of the
+    axis instead (``klt_sim.merge_manifest`` merges their reports back).
     """
     grid = _klt_grid(args)
     if isinstance(grid, int):
@@ -689,13 +710,15 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
     out_root = absolute_path(args.out)
     staged = []
     try:
+        members = _set_members(args, corners, supply)
         out_root.mkdir(parents=True, exist_ok=False)
-        for corner in corners:
+        for name, corner, axis in members:
             staged.append(klt_sim.prepare(
-                tb, pdk, [corner], out_root / corner.name, pdk_revision=pins.get("pdk_version"),
-                request_name=corner.name, supply_v=supply, timeout_s=args.timeout_s,
+                tb, pdk, [corner], out_root / name, pdk_revision=pins.get("pdk_version"),
+                request_name=name, supply_v=axis, timeout_s=args.timeout_s,
                 job_timeout_s=args.job_timeout_s, mem_per_worker_mb=args.mem_per_worker_mb,
-                hosts=args.hosts, capacity_retries=args.capacity_retries, announce=False,
+                hosts=1 if args.member_units is not None else args.hosts,
+                capacity_retries=args.capacity_retries, announce=False,
                 solver=args.solver,
             ))
     except (OSError, ValueError) as exc:
@@ -705,9 +728,48 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
     print("  " + " ".join(klt_sim.set_command(
         [request for request, _, _ in staged], out_root / "out", out_root / "set-report.json",
         max_in_flight=args.max_in_flight)))
-    for (request, _, _), corner in zip(staged, corners):
-        print(f"request {corner.name}: {request}")
+    for request, _, _ in staged:
+        print(f"request {request.parent.name}: {request}")
         print(f"report will be at: {klt_sim.member_report(out_root / 'out', request)}")
+    return 0
+
+
+def cmd_klt_merge_request(args: argparse.Namespace) -> int:
+    """Stage the ``klt sim-merge`` of one corner's single-job members; run
+    nothing.
+
+    Writes the merge manifest and, as ``default-request.json``, the request
+    over the members' union into ``--out``, and prints the ``klt sim-merge``
+    line that writes the merged report there as ``klt-report.json``, the
+    file ``osc-record`` reads with its request and manifest beside it.
+    """
+    from . import oscrecord
+
+    out = absolute_path(args.out)
+    members = []
+    for text in args.reports:
+        report = absolute_path(text)
+        try:
+            members.append((oscrecord.staged_request(report), report))
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    try:
+        manifest = klt_sim.merge_manifest(members, relative_to=out)
+        request = klt_sim.merged_request([request for request, _ in members])
+        out.mkdir(parents=True, exist_ok=False)
+        klt_sim.write_request(manifest, out / klt_sim.MERGE_MANIFEST)
+        klt_sim.write_request(request, out / "default-request.json")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    manifest_path = out / klt_sim.MERGE_MANIFEST
+    report = out / klt_sim.MERGED_REPORT
+    print("run:")
+    print("  " + klt_sim.merge_command(manifest_path, [path for _, path in members], report))
+    print(f"merged report will be at: {report}")
+    print(f"then: python3 -m harness.cli osc-record {args.experiment} {report} --corners <corner> "
+          "--refined-report <refined report>")
     return 0
 
 
@@ -942,6 +1004,17 @@ def build_parser() -> argparse.ArgumentParser:
                             "malformed file)")
     p_klt.set_defaults(func=cmd_klt_request)
 
+    p_merge = sub.add_parser("klt-merge-request",
+                             help="stage the klt sim-merge of one corner's single-job members: the "
+                                  "manifest and the merged request (runs nothing)")
+    p_merge.add_argument("experiment")
+    p_merge.add_argument("reports", nargs="+",
+                         help="the members' klt sim reports, each beside its staged request")
+    p_merge.add_argument("--out", required=True,
+                         help="directory to stage in (it must not exist); the merged report "
+                              "lands in it as klt-report.json")
+    p_merge.set_defaults(func=cmd_klt_merge_request)
+
     p_set = sub.add_parser("klt-set-request",
                            help="stage one request per corner for one klt sim --batch-set "
                                 "submission (runs nothing)")
@@ -963,6 +1036,10 @@ def build_parser() -> argparse.ArgumentParser:
                        help="each unit's peak memory in MiB (as klt-request)")
     p_set.add_argument("--hosts", type=_int_at_least(1), default=None,
                        help="shard each member's units across this many fleet jobs")
+    p_set.add_argument("--member-units", type=_int_at_least(1), default=None,
+                       help="stage a supply sweep as one single-job member per N rows of the "
+                            "axis (named <corner>-<first>-<last>), so a --batch-set queues "
+                            "them member by member; klt-merge-request merges their reports")
     p_set.add_argument("--capacity-retries", type=_int_at_least(0), default=None,
                        help="as klt-request")
     p_set.add_argument("--max-in-flight", type=_int_at_least(1), default=1,

@@ -1027,6 +1027,41 @@ class CliTests(PdkTestCase):
                 self.assertIn("error:", stderr)
                 self.assertFalse(self.out.exists())
 
+    def test_klt_set_request_stages_a_supply_sweep_as_single_job_members(self):
+        axis = {"vvdd": ["1.8"] * 5, "vt0": ["0", "1.8", "0", "1.8", "0"], "vt1": ["0", "0", "1.8", "1.8", "0"]}
+        supply = ",".join(f"{name}={','.join(values)}" for name, values in axis.items())
+        out = self.tmp / "members"
+        rc, stdout, stderr = self.run_cli(
+            "klt-set-request", str(SIM / "oscillator-convergence"), "--corners", "tt", "--supply", supply,
+            "--member-units", "2", "--job-timeout-s", "3600", "--out", str(out),
+        )
+        self.assertEqual((rc, stderr), (0, ""))
+        members = sorted(path for path in out.iterdir() if path.is_dir())
+        self.assertEqual([path.name for path in members], ["tt-000-001", "tt-002-003", "tt-004-004"])
+        requests = []
+        for path in members:
+            request_path = path / f"{path.name}.request.json"
+            self.assertIn(str(request_path), stdout)
+            request = json.loads(request_path.read_text())
+            self.assertEqual(klt_sim.request_corner_names(request), ["tt"])
+            self.assertEqual(request["remote"], {"hosts": 1})
+            self.assertEqual(request["batch"], {"job_timeout_s": 3600.0})
+            requests.append(request)
+        self.assertEqual([r["corners"]["supply_v"]["vt0"] for r in requests], [[0.0, 1.8], [0.0, 1.8], [0.0]])
+        self.assertEqual(requests[1]["corners"]["supply_v"]["vt1"], [1.8, 1.8])
+        self.assertEqual(requests[2]["corners"]["supply_v"]["vvdd"], [1.8])
+        self.assertEqual(stdout.count(".request.json"), 6)
+        for extra, expected in ((["--hosts", "2"], "single-job members"), ([], "needs a supply sweep")):
+            with self.subTest(extra=extra):
+                rc, _, stderr = self.run_cli(
+                    "klt-set-request", str(SIM / "oscillator-convergence"), "--corners", "tt",
+                    *(["--supply", supply] if extra else []), "--member-units", "2", *extra,
+                    "--out", str(self.tmp / "refused"),
+                )
+                self.assertEqual((rc, stderr.strip()[:6]), (1, "error:"))
+                self.assertIn(expected, stderr)
+                self.assertFalse((self.tmp / "refused").exists())
+
     def test_probe_check_takes_a_selection_through_the_cli(self):
         names = ["sf_min_max", "sf_ll", "sf_hh", "sf", "lh"]
         p = self.variant_pdk()

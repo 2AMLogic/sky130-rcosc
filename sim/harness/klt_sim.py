@@ -37,6 +37,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -531,6 +532,118 @@ def write_request(request: Mapping, path: Path) -> Path:
         json.dump(request, fh, indent=2)
         fh.write("\n")
     return path
+
+
+#: The ``klt sim-merge`` manifest a staged merge keeps beside the merged
+#: report, and the merged report's own name (the one a record retains).
+MERGE_MANIFEST = "merge-manifest.json"
+MERGED_REPORT = "klt-report.json"
+
+
+def planned_supply(request: Mapping) -> dict[str, list[float]] | None:
+    """The ``corners.supply_v`` axis of ``request`` when it sweeps exactly one
+    process corner at one temperature, so a report's units line up with its
+    rows one to one; ``None`` for any other grid."""
+    corners = request.get("corners") or {}
+    supply = corners.get("supply_v") or {}
+    if (not supply or len(corners.get("process") or []) != 1
+            or len(corners.get("temperature_c") or []) != 1):
+        return None
+    return supply
+
+
+def merge_manifest(members: Sequence[tuple[Path, Path]], *, relative_to: Path) -> dict:
+    """The ``klt sim-merge`` manifest of ``members``, ``(request path, report
+    path)`` pairs: one grid that was submitted as several requests, each a
+    single-job shard, is recorded as one report over their union.
+
+    Each shard is named after its request file, pinned by the SHA-256 of its
+    bytes and carrying the ordered ``corner_id`` list of its report, which is
+    how ``klt sim-merge`` matches a report to its shard; the request path is
+    written relative to ``relative_to``, the directory the manifest lands in.
+    A report is refused rather than merged when it does not carry exactly its
+    request's units in order (each unit's process, supply row and temperature
+    checked against the request), or when two members hold the same corner.
+    """
+    shards, seen = [], set()
+    for request_path, report_path in members:
+        request_path, report_path = Path(request_path), Path(report_path)
+        request = json.loads(request_path.read_text())
+        report = read_report(report_path)
+        units = report["corners"]
+        supply = planned_supply(request)
+        if supply is None:
+            raise ValueError(f"{request_path}: a merge takes single-corner, single-temperature requests")
+        rows = len(next(iter(supply.values())))
+        if len(units) != rows:
+            raise ValueError(f"{report_path}: {len(units)} unit(s) for a request planning {rows}")
+        process = request["corners"]["process"][0]
+        process = process if isinstance(process, str) else process["name"]
+        for index, unit in enumerate(units):
+            if (unit.get("process") != process
+                    or unit.get("temperature_c") != request["corners"]["temperature_c"][0]
+                    or unit.get("supply_v") != {name: values[index] for name, values in supply.items()}):
+                raise ValueError(f"{report_path}: unit {index} is not row {index} of {request_path.name}")
+            if unit["corner_id"] in seen:
+                raise ValueError(f"{report_path}: {unit['corner_id']} is held by two members")
+            seen.add(unit["corner_id"])
+        shards.append({
+            "id": request_path.name[: -len(".request.json")] if request_path.name.endswith(".request.json")
+            else request_path.stem,
+            "request": os.path.relpath(request_path, relative_to),
+            "request_sha256": hashlib.sha256(request_path.read_bytes()).hexdigest(),
+            "corners": [unit["corner_id"] for unit in units],
+        })
+    return {"schema_version": 1, "shards": shards}
+
+
+def portable_request(path: Path) -> dict:
+    """The request at ``path`` with its own staging directory (the directory
+    it was staged in) as ``$REQUEST_DIR``, the form a retained request keeps
+    (:func:`cornerprobe.retain_report`); a request already in that form, or
+    naming nothing in its directory, is unchanged."""
+    path = Path(path)
+    text = path.read_text()
+    return json.loads(text.replace(str(path.parent.resolve()) + "/", "$REQUEST_DIR/"))
+
+
+def merged_request(requests: Sequence[Path]) -> dict:
+    """The request over the union of the member ``requests``, in their order:
+    the first member's request with the supply rows of every member
+    concatenated, submitted as one job a member. Members must agree on
+    everything but their supply rows and their ``remote`` sharding; each is
+    read with its own staging directory as ``$REQUEST_DIR``, as a retained
+    request has it, so a member staged elsewhere (or committed earlier)
+    compares equal. The merged request is written in that form."""
+    bodies = [portable_request(path) for path in requests]
+    first, *rest = bodies
+    if planned_supply(first) is None:
+        raise ValueError("a merge takes single-corner, single-temperature requests")
+
+    def apart(item: Mapping, keys: Sequence[str]) -> dict:
+        return {k: v for k, v in item.items() if k not in keys}
+
+    for body, path in zip(rest, requests[1:]):
+        if planned_supply(body) is None:
+            raise ValueError(f"{path}: a merge takes single-corner, single-temperature requests")
+        if (apart(body, ("corners", "remote")) != apart(first, ("corners", "remote"))
+                or apart(body["corners"], ("supply_v",)) != apart(first["corners"], ("supply_v",))):
+            raise ValueError(f"{path}: the member requests differ in more than their supply rows")
+    merged = json.loads(json.dumps(first))
+    supply = first["corners"]["supply_v"]
+    merged["corners"]["supply_v"] = {
+        name: [value for body in bodies for value in body["corners"]["supply_v"][name]] for name in supply}
+    merged["remote"] = {"hosts": sum((body.get("remote") or {}).get("hosts", 1) for body in bodies)}
+    return merged
+
+
+def merge_command(manifest: Path, report_paths: Sequence[Path], report: Path) -> str:
+    """The shell line that merges ``report_paths`` per ``manifest`` with
+    ``klt sim-merge`` into ``report``: the verb writes the merged report to
+    stdout, so the line redirects it there (``--format json`` or the refusal
+    is not the report)."""
+    return " ".join(["klt", "sim-merge", str(manifest), *map(str, report_paths), "--format", "json", ">",
+                     str(report)])
 
 
 def prepare(
