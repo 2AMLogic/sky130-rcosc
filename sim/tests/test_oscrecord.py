@@ -444,11 +444,22 @@ class MeasureFormsRequestTest(unittest.TestCase):
 class ConvergenceTest(unittest.TestCase):
     """The pairwise solver check of spec Section 7.1 (two settings, one pair)."""
 
+    #: The convergence bench as it stood on the keeper netlist (sha256
+    #: 8c6f6a20...), which the retained pair `runs/20261226-214227-976c3c`
+    #: was measured on. A report is only recorded against the bench that
+    #: produced it, so that bundle is replayed on this one, not on the
+    #: committed netlist.
+    RETAINED = SIM / "tests/fixtures/keeper-netlist/sim/oscillator-convergence"
+
     def setUp(self):
         self.bench = testbench.load(SIM / "oscillator-convergence")
+        self.retained_bench = testbench.load(self.RETAINED)
 
     def output_bench(self, experiment):
         return replace(self.bench, directory=Path(experiment) / "testbench")
+
+    def retained_output_bench(self, experiment):
+        return replace(self.retained_bench, directory=Path(experiment) / "testbench")
 
     def default_sweep(self):
         return {48: 20.55e6, 49: 20.50e6, 50: 20.478e6}
@@ -719,7 +730,7 @@ class ConvergenceTest(unittest.TestCase):
                     freq["value"] = len(intervals) / (times[-1] - times[0])
                 (home / name).write_text(json.dumps(body))
 
-            bench = self.output_bench(home / "oscillator-convergence")
+            bench = self.retained_output_bench(home / "oscillator-convergence")
             point = PvtPoint(Corner("ll", ("ll",)), 25, 1.8)
 
             def record(tb):
@@ -775,7 +786,7 @@ class ConvergenceTest(unittest.TestCase):
             (home / name).write_text(json.dumps(body))
         path, rec = oscrecord.record_convergence(
             home / "klt-report.json", home / "refined-klt-report.json",
-            self.output_bench(home / "oscillator-convergence"), full=False,
+            self.retained_output_bench(home / "oscillator-convergence"), full=False,
             point=PvtPoint(Corner("ll", ("ll",)), 25, 1.8))
         return path, rec
 

@@ -1,0 +1,1032 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 3,
+  "passed": 3,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 3,
+    "sim__corner__passed_count": 3,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "request",
+      "lines": [
+        "set numdgt=10"
+      ],
+      "sha256": "sha256:1991b38f07644710a81848f6b6dd7d4f62a6eb843e6eb9f486190cc126aff54a"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "3f26f919a9d01d8ea0c8a5819b3eb037be5b96970e944862a02c709e32bef9f0",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "3f26f919a9d01d8ea0c8a5819b3eb037be5b96970e944862a02c709e32bef9f0"
+      }
+    ],
+    "max_workers": 1,
+    "netlist_identity": "sha256:43c5223ef9b543a06dec4edeea001f169fe436ba30ba2bde8d83f2060e922e60",
+    "corner_section_libs": [
+      {
+        "name": "sky130.lib.spice",
+        "path": null,
+        "scope": "external",
+        "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      }
+    ],
+    "portable_artifacts": {
+      "substitutions": [
+        {
+          "token": "$CORNER_DIR",
+          "stands_for": "per-corner artifact directory"
+        },
+        {
+          "token": "$SECTION_LIB_DIR_0",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$REQUEST_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$ARTIFACTS_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$HOME",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        }
+      ]
+    },
+    "device_multiplier": {
+      "findings": [],
+      "note": "13 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XC_f1 (sky130_fd_pr__cap_mim_m3_1), XC_d1 (sky130_fd_pr__cap_mim_m3_1), XC_f2 (sky130_fd_pr__cap_mim_m3_1), XC_d2 (sky130_fd_pr__cap_mim_m3_1), XC_f3 (sky130_fd_pr__cap_mim_m3_1), +8 more. Their vendor-mult/m= pair was not cross-checked."
+    },
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 3,
+    "measurements_declared": 4,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"f_clk\"]/observation",
+      "measurement:[0,\"ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"n_rise\"]/observation",
+      "measurement:[0,\"ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"voh\"]/observation",
+      "measurement:[0,\"ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vol\"]/observation",
+      "measurement:[1,\"ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"f_clk\"]/observation",
+      "measurement:[1,\"ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"n_rise\"]/observation",
+      "measurement:[1,\"ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"voh\"]/observation",
+      "measurement:[1,\"ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"vol\"]/observation",
+      "measurement:[2,\"ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"f_clk\"]/observation",
+      "measurement:[2,\"ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"n_rise\"]/observation",
+      "measurement:[2,\"ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"voh\"]/observation",
+      "measurement:[2,\"ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"vol\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"f_clk\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"n_rise\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"voh\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vol\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"f_clk\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"n_rise\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"voh\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"vol\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"f_clk\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"n_rise\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"voh\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C\",\"vol\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev18+g5014065f81ae",
+    "klt_git_commit": "5014065f81aec0c0f7c5673f253fea4c9f5f1910",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@5014065f81aec0c0f7c5673f253fea4c9f5f1910",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:02Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:3f26f919a9d01d8ea0c8a5819b3eb037be5b96970e944862a02c709e32bef9f0",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "f_clk",
+      "unit": "Hz",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 20631318.78658863,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "value": 20544690.108366136
+      },
+      "max": {
+        "corner_id": "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 20631318.78658863
+      }
+    },
+    {
+      "name": "n_rise",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 41,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 41
+      },
+      "max": {
+        "corner_id": "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 41
+      }
+    },
+    {
+      "name": "voh",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.9354333582,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "value": 1.9342513141
+      },
+      "max": {
+        "corner_id": "ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "value": 1.9367094689
+      }
+    },
+    {
+      "name": "vol",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -0.1144071932,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "value": -0.1192651794
+      },
+      "max": {
+        "corner_id": "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": -0.1144071932
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+      "process": "ll",
+      "supply_v": {
+        "vvdd": 1.8,
+        "vt0": 1.8,
+        "vt1": 1.8,
+        "vt2": 1.8,
+        "vt3": 1.8,
+        "vt4": 1.8,
+        "vt5": 1.8,
+        "vt6": 1.8,
+        "vt7": 0.0
+      },
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 13.996,
+      "peak_rss_bytes": 297041920,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "f_clk",
+          "value": 20631318.78658863,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.0160991615879566e-06,
+              1.0646223318747258e-06,
+              1.11302437684155e-06,
+              1.1612660647440686e-06,
+              1.2094219096430773e-06,
+              1.257914799602267e-06,
+              1.3062343965945465e-06,
+              1.354777222294459e-06,
+              1.4032425624073612e-06,
+              1.4517582808228496e-06,
+              1.500155590266834e-06,
+              1.5486800906162434e-06,
+              1.5970359960456064e-06,
+              1.6454507083919218e-06,
+              1.6939097020195752e-06,
+              1.7423997580630874e-06,
+              1.791032022724595e-06,
+              1.8393478470447004e-06,
+              1.8877333187226499e-06,
+              1.936338080324486e-06,
+              1.984837927785417e-06,
+              2.0331876607180247e-06,
+              2.081655631136057e-06,
+              2.1302141945228057e-06,
+              2.178832257045803e-06,
+              2.227308227253415e-06,
+              2.2757453743261608e-06,
+              2.3243338334031438e-06,
+              2.372786527383214e-06,
+              2.4210737164343762e-06,
+              2.4696337629378623e-06,
+              2.518224465780365e-06,
+              2.5666654150673814e-06,
+              2.6152041457110546e-06,
+              2.6637078000876945e-06,
+              2.7121576414533964e-06,
+              2.7605765879894846e-06,
+              2.809197767997584e-06,
+              2.857771387581893e-06,
+              2.906401007875173e-06,
+              2.9548991197371158e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false,
+            "reductions": {
+              "period": {
+                "n": 40,
+                "mean": 4.846999895372898e-08,
+                "std": 1.090099796012369e-10,
+                "min": 4.815584489900873e-08,
+                "max": 4.863226466150752e-08
+              }
+            }
+          }
+        },
+        {
+          "name": "n_rise",
+          "value": 41,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.0160991615879566e-06,
+              1.0646223318747258e-06,
+              1.11302437684155e-06,
+              1.1612660647440686e-06,
+              1.2094219096430773e-06,
+              1.257914799602267e-06,
+              1.3062343965945465e-06,
+              1.354777222294459e-06,
+              1.4032425624073612e-06,
+              1.4517582808228496e-06,
+              1.500155590266834e-06,
+              1.5486800906162434e-06,
+              1.5970359960456064e-06,
+              1.6454507083919218e-06,
+              1.6939097020195752e-06,
+              1.7423997580630874e-06,
+              1.791032022724595e-06,
+              1.8393478470447004e-06,
+              1.8877333187226499e-06,
+              1.936338080324486e-06,
+              1.984837927785417e-06,
+              2.0331876607180247e-06,
+              2.081655631136057e-06,
+              2.1302141945228057e-06,
+              2.178832257045803e-06,
+              2.227308227253415e-06,
+              2.2757453743261608e-06,
+              2.3243338334031438e-06,
+              2.372786527383214e-06,
+              2.4210737164343762e-06,
+              2.4696337629378623e-06,
+              2.518224465780365e-06,
+              2.5666654150673814e-06,
+              2.6152041457110546e-06,
+              2.6637078000876945e-06,
+              2.7121576414533964e-06,
+              2.7605765879894846e-06,
+              2.809197767997584e-06,
+              2.857771387581893e-06,
+              2.906401007875173e-06,
+              2.9548991197371158e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "name": "voh",
+          "value": 1.9354333582,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vol",
+          "value": -0.1144071932,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/tmp/probe15/ll-127-128-129/out/ll_vt01p800_vt11p800_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/tmp/probe15/ll-127-128-129/out/ll_vt01p800_vt11p800_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+      "process": "ll",
+      "supply_v": {
+        "vvdd": 1.8,
+        "vt0": 0.0,
+        "vt1": 0.0,
+        "vt2": 0.0,
+        "vt3": 0.0,
+        "vt4": 0.0,
+        "vt5": 0.0,
+        "vt6": 0.0,
+        "vt7": 1.8
+      },
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 13.578,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "f_clk",
+          "value": 20603788.89158947,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.016983753466373e-06,
+              1.0655205139725831e-06,
+              1.1140571535443448e-06,
+              1.162483511204517e-06,
+              1.210741450814989e-06,
+              1.2592419423208788e-06,
+              1.307695504136876e-06,
+              1.356010377483456e-06,
+              1.4045195486648847e-06,
+              1.453049305353116e-06,
+              1.5017206067978936e-06,
+              1.5502516906404728e-06,
+              1.5988924498822251e-06,
+              1.647471731981952e-06,
+              1.6960315004194374e-06,
+              1.7444824651947005e-06,
+              1.7930537628485185e-06,
+              1.8415144060645151e-06,
+              1.8900439882389321e-06,
+              1.938743032317976e-06,
+              1.9873821953144713e-06,
+              2.0358859801471155e-06,
+              2.084480663334222e-06,
+              2.1330592483767365e-06,
+              2.181494018583291e-06,
+              2.229982305351787e-06,
+              2.2786701685228473e-06,
+              2.3273172160003845e-06,
+              2.375863126924615e-06,
+              2.424297443805893e-06,
+              2.4729372247695726e-06,
+              2.5214429616010707e-06,
+              2.5698144663244967e-06,
+              2.618432375764804e-06,
+              2.6670395855094454e-06,
+              2.7154971318732685e-06,
+              2.76409510199887e-06,
+              2.8126792936374854e-06,
+              2.861295600105022e-06,
+              2.9097577897687812e-06,
+              2.958374252586082e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false,
+            "reductions": {
+              "period": {
+                "n": 40,
+                "mean": 4.853476247799273e-08,
+                "std": 9.695647891653694e-11,
+                "min": 4.8257939610471916e-08,
+                "max": 4.8699044079044035e-08
+              }
+            }
+          }
+        },
+        {
+          "name": "n_rise",
+          "value": 41,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.016983753466373e-06,
+              1.0655205139725831e-06,
+              1.1140571535443448e-06,
+              1.162483511204517e-06,
+              1.210741450814989e-06,
+              1.2592419423208788e-06,
+              1.307695504136876e-06,
+              1.356010377483456e-06,
+              1.4045195486648847e-06,
+              1.453049305353116e-06,
+              1.5017206067978936e-06,
+              1.5502516906404728e-06,
+              1.5988924498822251e-06,
+              1.647471731981952e-06,
+              1.6960315004194374e-06,
+              1.7444824651947005e-06,
+              1.7930537628485185e-06,
+              1.8415144060645151e-06,
+              1.8900439882389321e-06,
+              1.938743032317976e-06,
+              1.9873821953144713e-06,
+              2.0358859801471155e-06,
+              2.084480663334222e-06,
+              2.1330592483767365e-06,
+              2.181494018583291e-06,
+              2.229982305351787e-06,
+              2.2786701685228473e-06,
+              2.3273172160003845e-06,
+              2.375863126924615e-06,
+              2.424297443805893e-06,
+              2.4729372247695726e-06,
+              2.5214429616010707e-06,
+              2.5698144663244967e-06,
+              2.618432375764804e-06,
+              2.6670395855094454e-06,
+              2.7154971318732685e-06,
+              2.76409510199887e-06,
+              2.8126792936374854e-06,
+              2.861295600105022e-06,
+              2.9097577897687812e-06,
+              2.958374252586082e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "name": "voh",
+          "value": 1.9342513141,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vol",
+          "value": -0.1192651794,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/tmp/probe15/ll-127-128-129/out/ll_vt00p000_vt10p000_vt20p000_vt30p000_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/tmp/probe15/ll-127-128-129/out/ll_vt00p000_vt10p000_vt20p000_vt30p000_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C/corner.cir"
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+      "process": "ll",
+      "supply_v": {
+        "vvdd": 1.8,
+        "vt0": 1.8,
+        "vt1": 0.0,
+        "vt2": 0.0,
+        "vt3": 0.0,
+        "vt4": 0.0,
+        "vt5": 0.0,
+        "vt6": 0.0,
+        "vt7": 1.8
+      },
+      "temperature_c": 25.0,
+      "status": "pass",
+      "runtime_s": 14.92,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "f_clk",
+          "value": 20544690.108366136,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.0189605082301012e-06,
+              1.0674427388674407e-06,
+              1.1162766677983465e-06,
+              1.1649689537292759e-06,
+              1.213648053391381e-06,
+              1.262114794550246e-06,
+              1.310668985383405e-06,
+              1.3593288741921003e-06,
+              1.408019928334706e-06,
+              1.4567552364607904e-06,
+              1.5055257632064276e-06,
+              1.5542740166734605e-06,
+              1.602900908829387e-06,
+              1.6517155908296574e-06,
+              1.7005642265394366e-06,
+              1.7492612767717877e-06,
+              1.7979012423186513e-06,
+              1.8466133926098217e-06,
+              1.895396731994356e-06,
+              1.9440865211860494e-06,
+              1.992676093570977e-06,
+              2.041397256141401e-06,
+              2.0899529092475078e-06,
+              2.138718877216616e-06,
+              2.187327530161282e-06,
+              2.2359330498868837e-06,
+              2.2845917244762745e-06,
+              2.333316861803848e-06,
+              2.3818469737509708e-06,
+              2.4305361331465354e-06,
+              2.4792638270528556e-06,
+              2.5280380546262944e-06,
+              2.5766648623155546e-06,
+              2.6252806956035e-06,
+              2.673998542429216e-06,
+              2.722617042537167e-06,
+              2.771227838442085e-06,
+              2.8199314570236373e-06,
+              2.86857748092574e-06,
+              2.9172939123241904e-06,
+              2.9659356044235133e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false,
+            "reductions": {
+              "period": {
+                "n": 40,
+                "mean": 4.86743774048353e-08,
+                "std": 8.711425041783111e-11,
+                "min": 4.8466741158865046e-08,
+                "max": 4.8848635709779294e-08
+              }
+            }
+          }
+        },
+        {
+          "name": "n_rise",
+          "value": 41,
+          "unit": null,
+          "status": "pass",
+          "margin": null,
+          "crossings": {
+            "times": [
+              1.0189605082301012e-06,
+              1.0674427388674407e-06,
+              1.1162766677983465e-06,
+              1.1649689537292759e-06,
+              1.213648053391381e-06,
+              1.262114794550246e-06,
+              1.310668985383405e-06,
+              1.3593288741921003e-06,
+              1.408019928334706e-06,
+              1.4567552364607904e-06,
+              1.5055257632064276e-06,
+              1.5542740166734605e-06,
+              1.602900908829387e-06,
+              1.6517155908296574e-06,
+              1.7005642265394366e-06,
+              1.7492612767717877e-06,
+              1.7979012423186513e-06,
+              1.8466133926098217e-06,
+              1.895396731994356e-06,
+              1.9440865211860494e-06,
+              1.992676093570977e-06,
+              2.041397256141401e-06,
+              2.0899529092475078e-06,
+              2.138718877216616e-06,
+              2.187327530161282e-06,
+              2.2359330498868837e-06,
+              2.2845917244762745e-06,
+              2.333316861803848e-06,
+              2.3818469737509708e-06,
+              2.4305361331465354e-06,
+              2.4792638270528556e-06,
+              2.5280380546262944e-06,
+              2.5766648623155546e-06,
+              2.6252806956035e-06,
+              2.673998542429216e-06,
+              2.722617042537167e-06,
+              2.771227838442085e-06,
+              2.8199314570236373e-06,
+              2.86857748092574e-06,
+              2.9172939123241904e-06,
+              2.9659356044235133e-06
+            ],
+            "edges": [
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise",
+              "rise"
+            ],
+            "truncated": false
+          }
+        },
+        {
+          "name": "voh",
+          "value": 1.9367094689,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "vol",
+          "value": -0.1153872266,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/tmp/probe15/ll-127-128-129/out/ll_vt01p800_vt10p000_vt20p000_vt30p000_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C/ngspice.log",
+        "raw": null,
+        "waveform": null,
+        "deck": "/tmp/probe15/ll-127-128-129/out/ll_vt01p800_vt10p000_vt20p000_vt30p000_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C/corner.cir"
+      },
+      "monte_carlo": null
+    }
+  ]
+}

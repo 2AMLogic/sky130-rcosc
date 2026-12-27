@@ -1,0 +1,78 @@
+{
+  "record_id": "20261227-000214-08153d",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: schematic-stage single-code startup, duty-cycle and supply-current readings. No spec row is signed off by this record.",
+  "status": "pass",
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1",
+      "body_sha256": "97e6c7fe0e7359657750b181f2bbb5d51a92e9d7a33d93cca0ce2c961c012a72"
+    },
+    "netlist_sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368"
+  },
+  "backend": "local",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368",
+    "remote": null
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev18+g5014065f81ae",
+    "klt_git_commit": "5014065f81aec0c0f7c5673f253fea4c9f5f1910",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:02Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "hh_25c_1.80v",
+  "units": [
+    {
+      "code": 54,
+      "status": "pass",
+      "f_clk_hz": 15813165.806022607,
+      "startup_s": 1.920010103407455e-07,
+      "duty_min": 0.4956676768271829,
+      "duty_max": 0.4988303090300371,
+      "i_active_a": 7.80885e-05,
+      "i_standby_max_a": 6.17058e-09,
+      "clk_standby_max_v": 1.5829e-07,
+      "voh_v": 1.9367039805,
+      "vol_v": -0.1153467879,
+      "comparisons": {
+        "R7_first_rise_le_2us": true,
+        "R8_duty_48_to_52pct": true,
+        "R9_active_le_120uA": true,
+        "R10_standby_le_200nA": true,
+        "R10_clk_below_0.1VDD": true,
+        "levels_0.1VDD_to_0.9VDD": true
+      }
+    }
+  ],
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "dc728886fcf042fa3daef8c569b9b7ee8dc82051",
+    "short": "dc72888",
+    "branch": "feature/issue-15",
+    "dirty": true
+  },
+  "report_redacted": true
+}

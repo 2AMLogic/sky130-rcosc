@@ -4,7 +4,7 @@
   "netlist_provenance": "schematic",
   "dut": {
     "path": "../../../design/rcosc.spice",
-    "sha256": "8c6f6a205502f033fb94c3b4e7fcef392954140a06297c894f58354cd90de19b"
+    "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1"
   },
   "description": "Timing-node ramp probe of design/rcosc.spice (issue #30): drive forced low or high, CAP ramped both ways, to read the network current and capacitance without the oscillation period.",
   "claim": "Characterization only: DC current and capacitance at the timing node. No spec row is signed off.",
