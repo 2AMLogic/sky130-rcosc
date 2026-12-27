@@ -46,9 +46,9 @@ arithmetic locates nearest 16 MHz, 140 at `tt`, 218 at `ll` and 54 at `hh`
 key pairs at `ll` at both settings in
 `oscillator-convergence/records/20261227-001822-4d1fe3`. Its complete
 default-setting Section 7.1 sweeps and refined subsets at all three corners
-(2026-12-27, batch fleet) are `oscillator-convergence/records/20261227-022610-e462b9`
-(`tt`), `20261227-024825-9925e7` (`ll`) and `20261227-024825-b3a879` (`hh`):
-the refined setting places 16 MHz nearest codes 139, 218 and 48.
+(2026-12-27, batch fleet) are in the [convergence records below](#experiments-oscillator-convergence).
+Among the codes measured at the refined setting, 139, 218 and 48 are nearest
+16 MHz at `tt`, `ll` and `hh`, respectively.
 
 ```sh
 # the three corners in one fleet submission, each a full 256-code sweep in
@@ -154,10 +154,14 @@ run must match the manifest's transient and options, and both transients must
 cover the entire grading window. The convergence experiment requires both reports.
 The two requests need not hold the same codes: the refined run may cover a
 subset of the default sweep's (the fleet admits the cheaper default shards
-more readily than the refined ones). The recorder then requires the same
-process sections, temperatures and models, and every refined unit to be a
-unit of the default request; the codes the two runs share are paired and the
-rest are listed on the record's `Coverage` line and under
+more readily than the refined ones). For the crossed supply axis, each
+named source and voltage in a row of the smaller request must match a row
+of the larger request. All other corner settings, models and exclusions
+must match. Explicit `corners.units` lists are compared in full. Shared
+codes must also have matching executed corners and supply voltages. Each
+setting's R3 direction and magnitude flags cover every adjacent pair it
+measured. The solver comparison uses only pairs measured at both settings.
+Codes present at one setting only appear on the record's `Coverage` line and under
 `convergence.codes_missing_from_*`. Each setting is graded by the codes it
 really holds: one with every code is a full sweep whatever `--subset` says,
 one without is graded as a spot check, and a record asked for a full sweep
@@ -172,10 +176,12 @@ failure. A straddling interval, changed edge count, or period change of
 0.05 % or more for either code leaves the comparison unresolved. Formal R3
 also requires independent frequency enclosures for each code. Until those
 exist, the formal pair verdict is `unresolved` and `R3_pairs_pass` is null.
-The JSON record keeps each setting's nearest-code estimate under
-`judge.point_estimates`. Different winners leave the combined calibration
-unresolved. Even matching estimates need independent frequency enclosures
-before §7.1 can establish the winner, its code margins and the R2/R5 grades.
+Under `judge.point_estimates`, each setting with measurements records
+`nearest_measured_code` and `nearest_measured_hz`, with ties going to the
+lower code. The separate `code_opt` field appears only when the sweep or
+spot check can select a calibration estimate. Even matching estimates
+need independent frequency enclosures before §7.1 can establish the
+winner, its code margins and the R2/R5 grades.
 The record's overall status is `fail` when a required comparison is ungraded.
 
 The committed records are two pairs, each one local unit per code and
@@ -214,11 +220,17 @@ codes and the codes bracketing 16 MHz, 19 at `tt` and `ll` and 23 at `hh`.
 Each is `fail` because the refined setting holds a subset and the default
 sweep is not converged (`design/design-notes.md`).
 
-| Corner | Codes default / refined | Nearest 16 MHz, default / refined | Largest refined step | Record |
+| Corner | Codes default / refined | Nearest measured code to 16 MHz, default / refined | Largest refined step measured | Regraded record |
 |---|---|---|---|---|
-| tt | 256 / 19 | none / 139 (15.9870 MHz) | 57.4 kHz | [20261227-022610-e462b9](oscillator-convergence/records/20261227-022610-e462b9.md) |
-| ll | 256 / 19 | none / 218 (16.0184 MHz) | 66.6 kHz | [20261227-024825-9925e7](oscillator-convergence/records/20261227-024825-9925e7.md) |
-| hh | 256 / 23 | 47 (16.0039 MHz) / 48 (15.9958 MHz) | 50.6 kHz | [20261227-024825-b3a879](oscillator-convergence/records/20261227-024825-b3a879.md) |
+| tt | 256 / 19 | 139 (15.9704 MHz) / 139 (15.9870 MHz) | 57.4 kHz | [20261227-031341-679412](oscillator-convergence/records/20261227-031341-679412.md) |
+| ll | 256 / 19 | 218 (16.0187 MHz) / 218 (16.0184 MHz) | 66.6 kHz | [20261227-031342-eeccab](oscillator-convergence/records/20261227-031342-eeccab.md) |
+| hh | 256 / 23 | 47 (16.0039 MHz) / 48 (15.9958 MHz) | 50.6 kHz | [20261227-031342-1d5f78](oscillator-convergence/records/20261227-031342-1d5f78.md) |
+
+These records replay the original fleet requests and reports. Default
+reversals at `tt` and `ll` withhold single-setting calibration estimates.
+At `hh` the default sweep selects 47 and the refined subset selects 48.
+All three corners still need full refined coverage and independent
+frequency enclosures for formal calibration.
 
 ```sh
 # the complete default sweeps: two shards of 128 units a corner
@@ -236,10 +248,12 @@ python3 -m harness.cli osc-record oscillator-convergence \
     --refined-report oscillator-convergence/_klt/refined-tt/report.json
 ```
 
-The fleet figures for the §7.1 bench are measured (2026-12-27, m6i.4xlarge,
-ngspice 47, one unit a worker on the 8-wide pool): a default-setting unit took
-a median 112 s (124 s at most) and a refined one 507 s (633 s at most), where
-the 3 µs sweep unit takes 17 to 24 s. A 128-unit default shard therefore runs
+On the §7.1 bench (2026-12-27, m6i.4xlarge, ngspice 47, 8 workers), the
+median `tt` runtime was 112 s per default unit and 507 s per refined unit.
+Across all three corners the medians ranged from 107 to 115 s default and
+495 to 525 s refined. The longest units took 125.33 s and 746.005 s,
+respectively, both at `ll`. The 3 µs sweep takes 17 to 24 s per unit.
+A 128-unit default shard therefore runs
 about 30 min once launched, so the staged default form is `--hosts 2
 --timeout-s 400 --job-timeout-s 3600` (two shards of 128, two launches a
 corner); the earlier four-shard form of 64 units each runs about 16 min a
@@ -268,22 +282,22 @@ The default setting is not converged on this bench, at `tt` as at `ll`. In
 the retained `tt` pair (`runs/20261226-213934-1af240`) its periods scatter by
 about 100 ps rms cycle to cycle while the refined run's agree to under 1 ps,
 and the two codes' mean periods move by 0.079 % and 0.245 % under refinement.
-The complete default sweep of 2026-12-27
-(`oscillator-convergence/records/20261227-022610-e462b9`) scatters 0.1 to
-123 ps rms a code and reads 12 reversed steps and 15 steps over 80 kHz that
-the refined setting does not show: its 19 refined codes move 0.003 to 0.41 %
-under refinement and are strictly decreasing there. The pair check sums both
-codes' changes into `solver delta`, so a default sweep at this setting cannot
-pass it whatever the step is. A local probe
-(`oscillator-convergence/runs/20261227-011648-local-probe-tt140`, one unit a
-setting at `tt`, code 140) separates the two refinements: halving the maximum
-timestep alone at `reltol` 1e-3 still scatters 23 ps rms and moves the mean
-0.24 % away from the refined period, while `reltol` 1e-4 alone at the 0.2 ns
-step holds 0.17 ps rms within 47 ppm of it at 90 % of the refined unit's
-cost. Steadiness is bought with the tolerance, not the step. Tightening the
-manifest's default setting is a bench decision with that fleet cost (a
-converged default unit costs about as much as today's refined one); it is not
-made here.
+The complete default `tt` sweep of 2026-12-27 has 0.1 to 123.5 ps rms
+period scatter per code, 12 reversed steps and 15 steps over 80 kHz. Of
+those 12 reversals, only code 0 to 1 was measured at both settings. Its
+frequency change was +38.2 kHz default and −49.0 kHz refined. From code
+1 to 2 the changes were −132.5 and −48.7 kHz. All 13 refined adjacent
+pairs decreased and met the 80 kHz bound. The 19 shared codes' mean periods
+moved by 0.003 to 0.412 %, and none of the paired solver comparisons passed.
+
+In the [local probe at `tt`, code 140](oscillator-convergence/runs/20261227-011648-local-probe-tt140/),
+halving the maximum timestep alone left 22.8 ps rms period scatter and a
+mean period 0.24 % from the fully refined run. At the original 0.2 ns step,
+changing `reltol` (1e-3 to 1e-4), `vntol` (1e-6 to 1e-7) and `chgtol`
+(1e-14 to 1e-17) together gave 0.17 ps rms scatter and a mean within
+47 ppm of the fully refined run at 90 % of its runtime. This probe
+measured their combined effect at one code. A default/refined campaign
+at `reltol` 1e-4 and 1e-5 needs verification with its chosen absolute tolerances.
 
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 

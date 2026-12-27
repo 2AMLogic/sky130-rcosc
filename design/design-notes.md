@@ -326,19 +326,19 @@ convergence records under `sim/oscillator-convergence/records/`, each
 `fail`: the refined setting holds a subset, and the default one is not
 converged.
 
-| Corner | Codes, default / refined | Default setting | Refined setting | Code nearest 16 MHz, default / refined | Record |
+| Corner | Codes, default / refined | Default sweep | Refined adjacent pairs measured | Nearest measured code to 16 MHz, default / refined | Regraded record |
 |---|---|---|---|---|---|
-| tt | 256 / 19 | 21.395 to 11.577 MHz; 12 reversed steps (to +38.2 kHz) and 15 over 80 kHz (to 132.5 kHz); not monotone | strictly decreasing; largest step 57.4 kHz (128 to 129) | none / 139 (15.9870 MHz, residual 0.081 %) | `20261227-022610-e462b9` |
-| tt_ll (fast passives) | 256 / 19 | 26.031 to 14.678 MHz; 16 reversed steps (to +27.8 kHz) and 15 over 80 kHz (to 211.1 kHz); not monotone | strictly decreasing; largest step 66.6 kHz (128 to 129) | none / 218 (16.0184 MHz, 0.115 %) | `20261227-024825-9925e7` |
-| tt_hh (slow passives) | 256 / 23 | 17.920 to 9.280 MHz; monotone, 3 steps over 80 kHz (85.0 to 90.8 kHz) | strictly decreasing; largest step 50.6 kHz (128 to 129) | 47 (16.0039 MHz, 0.025 %) / 48 (15.9958 MHz, 0.026 %) | `20261227-024825-b3a879` |
+| tt | 256 / 19 | 11.577–21.433 MHz, 12 reversals (up to +38.2 kHz), 15 steps over 80 kHz (up to 132.5 kHz) | all decreasing, largest 57.4 kHz (128 to 129) | 139 (15.9704 MHz, 0.185 %) / 139 (15.9870 MHz, 0.081 %) | [tt record](../sim/oscillator-convergence/records/20261227-031341-679412.md) |
+| tt_ll (fast passives) | 256 / 19 | 14.678–26.031 MHz, 16 reversals (up to +27.8 kHz), 15 steps over 80 kHz (up to 211.1 kHz) | all decreasing, largest 66.6 kHz (128 to 129) | 218 (16.0187 MHz, 0.117 %) / 218 (16.0184 MHz, 0.115 %) | [ll record](../sim/oscillator-convergence/records/20261227-031342-eeccab.md) |
+| tt_hh (slow passives) | 256 / 23 | 9.280–17.920 MHz, monotone, 3 steps over 80 kHz (85.0 to 90.8 kHz) | all decreasing, largest 50.6 kHz (128 to 129) | 47 (16.0039 MHz, 0.025 %) / 48 (15.9958 MHz, 0.026 %) | [hh record](../sim/oscillator-convergence/records/20261227-031342-1d5f78.md) |
 
-- **Reference span (R4).** The complete `tt` default sweep reaches 11.577 to
-  21.395 MHz, inside R4's 12.0 to 20.64 MHz with about 3.6 % below and 3.7 %
-  above, and 16 MHz falls between codes 138 and 139 with every other code on
-  its side of the target: 139 unused codes at the low end and 116 at the
-  high end. At `ll` the target falls between 218 and 219 (219 / 36 unused)
-  and at `hh` between 47 and 48 (48 / 207): interior at both passive
-  extremes at tt MOS, no clip.
+- **Reference span (R4).** The complete `tt` default sweep ranges from
+  11.577 MHz at code 255 to 21.433 MHz at code 1, spanning the proposed
+  12.0–20.64 MHz interval. The default sweeps bracket 16 MHz at 138–139
+  (`tt`), 218–219 (`ll`) and 47–48 (`hh`). Counting codes below and above
+  the nearest measured default code gives 139 / 116, 218 / 37 and 47 / 208,
+  respectively. The nearest measured refined codes have the same margins
+  at `tt` and `ll`. At `hh` refined code 48 has 48 below and 207 above.
 - **Step and direction (R3).** At the refined setting every adjacent pair
   measured is strictly decreasing at all three corners (13, 13 and 17
   pairs); the largest step is 66.6 kHz at `ll`, the upper band's first, and
@@ -347,20 +347,22 @@ converged.
   read the same steps as the record above, to 0.1 kHz. At the default
   setting the sweeps scatter: 72 to 91 ps rms a code (median per corner, up
   to 138 ps), and 41 of the 61 refined codes move 0.05 % or more under
-  refinement. No paired solver comparison passes at `tt`; two each do at
-  `ll` and `hh`; the rest are unresolved. A reversal pairs with an overshoot
-  on the next step (code 0 to 1 reads +38.2 kHz and 1 to 2 −132.5 kHz at
-  `tt`, against +49.0 and +48.7 kHz refined): the solver's code-dependent
-  bias, not the bank.
-- **Calibration.** The refined estimates name 139 at `tt`, 218 at `ll` and 48
-  at `hh`, each from an adjacent bracket, all interior, with residuals of
-  0.026 to 0.115 %. Only `hh` calibrates at the default setting (47, 0.025 %),
-  and it names the neighbouring code, so the two settings disagree there by
-  one code. The combined calibration is unresolved at all three corners, and
-  Section 7.1's independent enclosures are still missing.
+  refinement. Of the shared pairs, none passes the solver comparison at
+  `tt` and two each pass at `ll` and `hh`. Only one of the 12 default
+  `tt` reversals had both endpoints rerun. From code 0 to 1,
+  `f(1) − f(0)` was +38.2 kHz default and −49.0 kHz refined. From 1 to 2,
+  the corresponding changes were −132.5 and −48.7 kHz. The other 11
+  reversals still lack a paired measurement.
+- **Calibration.** The table minimizes the absolute frequency error among
+  the codes measured at each setting. The default `tt` and `ll` reversals
+  prevent the monotonicity check from accepting a calibration estimate.
+  At `hh` the eligible default estimate is 47. The refined subsets give
+  adjacent-bracket estimates of 139, 218 and 48, respectively. Formal
+  calibration remains unresolved at every corner pending full refined
+  coverage and the independent frequency enclosures required by §7.1.
 - **Levels and running clock.** VOH at least 1.846 V and VOL at most −0.021 V
   on every unit; the running-clock check holds at both settings at all three
-  corners (cycle over mean frequency 0.9925 to 1.0075 at the default
+  corners (cycle over mean frequency 0.9889 to 1.0092 at the default
   setting, 1.0000 to 1.0000 refined).
 
 **Which refinement steadies the bench (local probe, not a record).** Four
@@ -368,20 +370,22 @@ single units at `tt`, code 140, one solver setting each, on the dispatch
 worker under ngspice 47; requests and reports retained under
 `sim/oscillator-convergence/runs/20261227-011648-local-probe-tt140/`:
 
-| Setting | Period rms | `CLK_OUT` | Runtime |
+| Tolerance set and maximum timestep | Period rms | `CLK_OUT` | Runtime |
 |---|---:|---:|---:|
-| manifest default: reltol 1e-3, 0.2 ns step | 45.1 ps | 15.931685 MHz | 408 s |
-| refined: reltol 1e-4, 0.1 ns step | 0.12 ps | 15.933902 MHz | 1755 s |
-| reltol 1e-3, 0.1 ns step | 22.8 ps | 15.895220 MHz | 606 s |
-| reltol 1e-4, 0.2 ns step | 0.17 ps | 15.934645 MHz | 1580 s |
+| Default tolerances, 0.2 ns | 45.1 ps | 15.931685 MHz | 408 s |
+| Refined tolerances, 0.1 ns | 0.12 ps | 15.933902 MHz | 1755 s |
+| Default tolerances, 0.1 ns | 22.8 ps | 15.895220 MHz | 606 s |
+| Refined tolerances, 0.2 ns | 0.17 ps | 15.934645 MHz | 1580 s |
 
-Halving the maximum timestep alone leaves the scatter and moves the mean
-0.24 % further from the refined period; tightening `reltol` alone at the
-0.2 ns step is as steady as the refined run and within 47 ppm of it, at 90 %
-of its cost. Steadiness is bought with the tolerance, not the step, so a
-converged default unit costs about what the refined one does today. The
-manifest's default setting is a bench decision with that fleet cost; it is
-not changed here.
+At code 140 the refined tolerance set changed `reltol` from 1e-3 to 1e-4,
+`vntol` from 1e-6 to 1e-7 and `chgtol` from 1e-14 to 1e-17 together.
+`abstol` was 1e-12 throughout. With the default tolerances, halving the
+maximum timestep left 22.8 ps of period scatter and a mean period 0.24 %
+from the fully refined run. At the original 0.2 ns step the three tighter
+tolerances brought the scatter to 0.17 ps and the mean within 47 ppm of
+the fully refined run, at 90 % of its runtime. A campaign using `reltol`
+1e-4 by default and 1e-5 for refinement still needs a paired convergence
+check with its chosen absolute tolerances.
 
 **Fleet, 2026-12-27.** Submitted at 01:08Z as one `--batch-set
 --wait-for-capacity 600` of six members: the three default sweeps
@@ -460,15 +464,15 @@ sized so that neither option clips it.
   (median per corner, up to 138 ps), 12 steps reverse at `tt` and 16 at `ll`,
   and 41 of the 61 codes rerun refined move 0.05 % or more, so no paired
   solver comparison passes at `tt` and two each do at `ll` and `hh`. The
-  local probe above shows that `reltol`, not the maximum step, buys the
-  steadiness, at the refined unit's cost. The manifest's default setting is
-  unchanged; a default sweep at it cannot meet Section 7.1 on this bench.
+  local probe at `tt` code 140 shows a reduction in scatter when the three
+  tolerances are tightened together at the default maximum timestep. The
+  recorded default sweeps fail the §7.1 comparison.
 - **No complete refined sweep of the committed netlist.** The three complete
   default-setting sweeps and the refined subsets (19, 19 and 23 codes) of
   2026-12-27 are the Section 7.1 records of the revised bank. The refined
-  setting names 139 at `tt`, 218 at `ll` and 48 at `hh` as the codes nearest
-  16 MHz, each from an adjacent bracket; the default setting names none at
-  `tt` and `ll` and 47 at `hh`. The complete refined sweep that Section 6.3
+  subsets place 139 at `tt`, 218 at `ll` and 48 at `hh` nearest 16 MHz
+  among the codes measured. The complete default sweeps place 139, 218 and
+  47 nearest. The complete refined sweep that Section 6.3
   needs before a `code_opt` is calibrated is open at every corner, as are
   the independent enclosures.
 - **Standby current after disable (recorded, met locally).** R10's
