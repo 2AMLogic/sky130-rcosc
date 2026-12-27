@@ -941,12 +941,15 @@ class ConvergenceTest(unittest.TestCase):
         sim = Path(__file__).resolve().parents[1]
         retained = testbench.load(sim / "tests/fixtures/ngspice-default-bench/sim/oscillator-convergence")
         self.assertEqual(retained.options, ())
-        self.assertEqual(retained.dut["sha256"], self.bench.dut["sha256"])
         bundle = sim / "oscillator-convergence/runs/20261227-022610-e462b9"
+        # The retained bench is the one the sweep ran, whatever the live DUT becomes.
+        recorded = json.loads((bundle / "klt-report.json").read_text())["environment"]["netlist_sha256"]
+        self.assertEqual(retained.netlist_sha256, recorded)
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "default solver options differ"):
                 oscrecord.record_convergence(bundle / "klt-report.json", bundle / "refined-klt-report.json",
-                                             self.bench, full=False, point=POINT)
+                                             replace(retained, options=self.bench.options),
+                                             full=False, point=POINT)
             _, replay = oscrecord.record_convergence(
                 bundle / "klt-report.json", bundle / "refined-klt-report.json",
                 replace(retained, directory=Path(tmp) / "experiment" / "testbench"),

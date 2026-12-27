@@ -408,9 +408,10 @@ three tolerances tightened with the 0.1 ns step.
 Neither tolerance alone steadies the periods: `reltol` 1e-4 alone leaves
 19.6 ps rms and `chgtol` 1e-17 alone 40.3 ps, against 0.22 ps for the
 three together. Gear order 2 at ngspice's defaults is worse than
-trapezoidal (84 ps rms, the mean 0.85 % above the refined reading) at
-3.4 times the default unit's runtime, so the scatter is not
-trapezoidal ringing. At code 138 the mean is within 0.05 % of the
+trapezoidal (84 ps rms, the mean 0.85 % above the refined reading) and
+ran 1387 s. Switching to Gear therefore did not cure the scatter at this
+point; the probe does not identify what causes the trapezoidal run's
+scatter. At code 138 the mean is within 0.05 % of the
 refined reading at every trapezoidal setting tried, ngspice's defaults
 included (-0.013 %), so this one code does not discriminate the mean;
 the complete default sweeps do (0.003 to 0.412 %). Each tolerance alone
@@ -434,11 +435,14 @@ defaults, so a complete default sweep is six shards of 43 codes a corner
 (`--hosts 6`) instead of two of 128. A refined unit at `reltol` 1e-5
 took 1417 and 1441 s in its first two units at `tt` (`klt-sim-1e382f7ecfdb`,
 codes 138 and 140), with 0.007 ps rms period scatter and the means 27 and
-25 ppm below the declared default's. Such a unit peaks near 8 GiB. In
+25 ppm below the declared default's. Shard sizing here assumes about
+8 GiB for such a unit. In
 the eight-code brackets, five units were OOM-killed in each 32 GiB job
 and two in the 64 GiB job. The six surviving `tt` units took 1858 to
 1893 s each, so two rounds of that duration exceed the 3600 s job limit
-before overhead. Set `mem_per_worker_mb` to 8000 and size refined jobs
+before overhead. No report records a unit's peak memory, so the 8 GiB
+is a planning assumption drawn from those OOM kills, not a per-process
+measurement. Set `mem_per_worker_mb` to 8000 and size refined jobs
 for one round, with up to three codes on 32 GiB or seven on guaranteed
 64 GiB. The eight-code bracket uses three shards of 3, 3 and 2 codes
 when the fleet can assign either instance size. At the declared default
@@ -474,9 +478,10 @@ records each contain two passing comparisons at the previous settings.
 The two shards are the first complete 43-code stretches at the
 declared default. At `tt` (129 to 171) the 42 adjacent pairs are
 strictly decreasing, the largest 57.1 kHz (129 to 130) and the smallest
-43.4 kHz (170 to 171); at `hh` (43 to 85) the largest is 36.4 kHz,
-against 15 steps over 80 kHz in each 256-code sweep at ngspice's
-defaults.
+43.4 kHz (170 to 171); at `hh` (43 to 85) the largest is 36.4 kHz.
+Over the same spans the 256-code sweeps at ngspice's defaults have no
+step over 80 kHz at `tt` and one at `hh`; over all 255 adjacent pairs
+they have 15 at `tt`, 15 at `ll` and 3 at `hh`.
 
 The formal pair verdicts stay `unresolved` pending the Section 7.1
 enclosures. The complete sweeps at the declared settings, and so the

@@ -287,13 +287,15 @@ a default unit took a median 362 s at `tt`, 374 s at `ll` and 348 s at
 code. At ngspice's defaults, on m6i.4xlarge the same day, the medians
 were 107 to 115 s and the refined units (the three tolerances at the 0.1
 ns step) 495 to 525 s. At `reltol` 1e-5 the first two `tt` units took
-1417 and 1441 s (`klt-sim-1e382f7ecfdb`). In the later eight-code brackets,
-each unit peaked near 8 GiB and the hosts OOM-killed five units each at
-`ll` and `hh` on 32 GiB and two at `tt` on 64 GiB. The six surviving `tt`
+1417 and 1441 s (`klt-sim-1e382f7ecfdb`). In the later eight-code brackets
+the hosts OOM-killed five units each at `ll` and `hh` on 32 GiB and two
+at `tt` on 64 GiB. The six surviving `tt`
 units took 1858 to 1893 s each. Two rounds at that pace exceed the fleet's
 3600 s job limit before overhead.
 
-Use `--mem-per-worker-mb 8000` to limit concurrency and size each refined
+No report records a unit's peak memory, so the 8000 MiB used here is a
+planning assumption drawn from those OOM kills, not a per-process
+measurement. Use `--mem-per-worker-mb 8000` to limit concurrency and size each refined
 shard for a single round. Allow at most three codes per job when the fleet
 can assign a 32 GiB instance, or seven if every job is guaranteed 64 GiB.
 A 256-code refined sweep then takes 86 or 37 shards per corner, respectively.
