@@ -576,12 +576,19 @@ class ConvergenceTest(unittest.TestCase):
             default = json.loads(self.staged(tmp, "default").read_text())
             refined = json.loads(self.staged(tmp, "refined").read_text())
             self.assertEqual(default["analysis"]["args"], "0.05n 21.015u 0 0.2n")
-            self.assertNotIn("ngspice_options", default["options"])
+            self.assertEqual(default["options"]["ngspice_options"], {
+                "reltol": 1e-4, "vntol": 1e-7, "chgtol": 1e-17})
             self.assertEqual(refined["analysis"]["args"], "0.05n 21.015u 0 0.1n")
-            self.assertEqual(refined["options"]["ngspice_options"], {
-                "reltol": 1e-4, "abstol": 1e-12, "vntol": 1e-7, "chgtol": 1e-17})
+            refined_options = refined["options"]["ngspice_options"]
+            self.assertEqual(refined_options["reltol"], 1e-5)
+            self.assertEqual(refined_options["abstol"], 1e-12)
+            self.assertEqual(refined_options["vntol"], 1e-8)
+            default_chgtol = default["options"]["ngspice_options"]["chgtol"]
+            self.assertAlmostEqual(refined_options["chgtol"] / default_chgtol, 1e-3, delta=1e-15)
             settings = oscrecord.check_refinement(default, refined)
-            self.assertEqual(settings["default"]["reltol"], 1e-3)
+            self.assertEqual(settings["default"]["reltol"], 1e-4)
+            self.assertEqual(settings["default"]["chgtol"], 1e-17)
+            self.assertEqual(settings["refined"]["reltol"], 1e-5)
             self.assertAlmostEqual(settings["refined"]["tmax_s"], 1e-10)
             self.assertAlmostEqual(settings["default"]["tmax_s"], 2e-10)
             with self.assertRaises(ValueError):
@@ -902,7 +909,8 @@ class ConvergenceTest(unittest.TestCase):
             self.assertEqual(rec["status"], "fail")
             self.assertIn("R4_interior_code", rec["judge"]["ungraded"])
             self.assertEqual(rec["convergence"]["pair_verdicts"], ["unresolved"])
-            self.assertEqual(rec["solver_settings"]["refined"]["reltol"], 1e-4)
+            self.assertEqual(rec["solver_settings"]["refined"]["reltol"], 1e-5)
+            self.assertEqual(rec["solver_settings"]["default"]["reltol"], 1e-4)
             kept = sorted(p.name for p in (Path(tmp) / "experiment" / "runs" / rec["record_id"]).iterdir())
             self.assertEqual(kept, ["default-request.json", "klt-report.json", "refined-klt-report.json",
                                     "refined-request.json"])
@@ -925,6 +933,32 @@ class ConvergenceTest(unittest.TestCase):
             self.assertEqual(rec["convergence"]["pairs"][0]["solver_verdict"], "pass")
             self.assertEqual(rec["convergence"]["pair_verdicts"], ["unresolved"])
             self.assertEqual([c["n_rise_default"] for c in rec["convergence"]["codes"]], [443, 442])
+
+    def test_the_ngspice_default_records_replay_on_the_retained_bench_only(self):
+        """The sweeps of 2026-12-27 ran at ngspice's own tolerances; the
+        committed bench declares tighter ones, so they replay against the
+        retained copy of that bench (``tests/fixtures/ngspice-default-bench``)."""
+        sim = Path(__file__).resolve().parents[1]
+        retained = testbench.load(sim / "tests/fixtures/ngspice-default-bench/sim/oscillator-convergence")
+        self.assertEqual(retained.options, ())
+        bundle = sim / "oscillator-convergence/runs/20261227-022610-e462b9"
+        # The retained bench is the one the sweep ran, whatever the live DUT becomes.
+        recorded = json.loads((bundle / "klt-report.json").read_text())["environment"]["netlist_sha256"]
+        self.assertEqual(retained.netlist_sha256, recorded)
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "default solver options differ"):
+                oscrecord.record_convergence(bundle / "klt-report.json", bundle / "refined-klt-report.json",
+                                             replace(retained, options=self.bench.options),
+                                             full=False, point=POINT)
+            _, replay = oscrecord.record_convergence(
+                bundle / "klt-report.json", bundle / "refined-klt-report.json",
+                replace(retained, directory=Path(tmp) / "experiment" / "testbench"),
+                full=False, point=POINT)
+        self.assertEqual(replay["status"], "fail")
+        self.assertEqual(replay["solver_settings"]["default"]["reltol"], 1e-3)
+        self.assertEqual(replay["solver_settings"]["default"]["chgtol"], 1e-14)
+        self.assertEqual(replay["solver_settings"]["refined"]["chgtol"], 1e-17)
+        self.assertEqual(replay["convergence"]["codes_measured"], 19)
 
     def test_a_run_that_is_not_the_refinement_is_refused(self):
         default = report(unit(48, f_clk=20.55e6, voh=1.9, vol=-0.1), unit(49, f_clk=20.50e6, voh=1.9, vol=-0.1))

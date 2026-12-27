@@ -1,0 +1,598 @@
+{
+  "record_id": "20261227-055153-af1357",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: a schematic-stage record of f(code) with the declared trim direction s = -1 (more code, more timing capacitance, lower frequency). No spec row is signed off by this record.",
+  "status": "fail",
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1",
+      "body_sha256": "97e6c7fe0e7359657750b181f2bbb5d51a92e9d7a33d93cca0ce2c961c012a72"
+    },
+    "netlist_sha256": "ec72933658506b1da86c2fdbd74d4cce449e2e36e6d789359cadc59835763a82"
+  },
+  "backend": "batch",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "ec72933658506b1da86c2fdbd74d4cce449e2e36e6d789359cadc59835763a82",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-0b8daff2cf11",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "c7i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 1203,
+      "client_submitted_at": "2026-12-27T05:10:08.333023Z",
+      "client_launched_at": "2026-12-27T05:11:23.019985Z",
+      "client_status_terminal_at": "2026-12-27T05:31:54.021332Z",
+      "client_collected_at": "2026-12-27T05:31:55.343932Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0,
+        "attempts": 0
+      },
+      "requested_max_workers": null,
+      "worker_max_workers": 8,
+      "runner_netlist_closure": [
+        {
+          "sha256": "ec72933658506b1da86c2fdbd74d4cce449e2e36e6d789359cadc59835763a82"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev85+g51dc5dd792de",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "crossings_value_from",
+          "measurements[].expr",
+          "corners.process[].sections[]",
+          "options.ngspice_init",
+          "options.ngspice_options",
+          "analysis_overrides"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set numdgt=10",
+            "* measurements sha256=a7efe18419b3d5c51829aa2e857045cdb69770f8676de848e365117f42dfa103"
+          ],
+          "sha256": "sha256:9355feb7527bcbd1729f27088b234ebbec27a7a3a90fc86e72a488cbf7a1807f"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": null,
+      "runner_corner_section_libs": [
+        {
+          "name": "sky130.lib.spice",
+          "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+        }
+      ],
+      "runner_osdi_preload": null,
+      "corner_ids": [
+        "ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "ll/vt0=0.000_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=0.000_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=0.000_vt1=0.000_vt2=0.000_vt3=1.800_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=0.000_vt2=0.000_vt3=1.800_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=0.000_vt1=1.800_vt2=0.000_vt3=1.800_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=1.800_vt2=0.000_vt3=1.800_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=0.000_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=0.000_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "ll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=1.800_vvdd=1.800V/25C"
+      ],
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "unit_count": 19,
+        "per_unit_timeout_s": 1500.0,
+        "overhead_s": 0.0,
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 19,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "no_models_lib"
+      },
+      "corner_section_libs_comparison": {
+        "status": "match"
+      }
+    }
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev85+g51dc5dd792de",
+    "klt_git_commit": "51dc5dd792de2ee638ae29dc8d14c0d8f4a7fc34",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:02Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "ll_25c_1.80v",
+  "judge": {
+    "point_estimates": {
+      "default": {
+        "corner_id": "ll_25c_1.80v",
+        "codes_measured": 19,
+        "full_sweep": false,
+        "reference_sweep": false,
+        "f_min_hz": 14687575.246279012,
+        "f_max_hz": 26087277.52733276,
+        "code_at_f_min": 255,
+        "code_at_f_max": 0,
+        "headroom_low_hz": -2687575.2462790124,
+        "declared_direction": -1,
+        "observed_direction": -1,
+        "strictly_monotone": true,
+        "max_abs_step_hz": 66689.80699621141,
+        "comparisons": {
+          "R3_direction": true,
+          "R3_step_le_80k": true,
+          "R4_interior_code": true,
+          "R5_within_0.5pct": true,
+          "sweep_complete": false
+        },
+        "spot_check": {
+          "code_opt_range": null,
+          "clip_end": null,
+          "note": null,
+          "code_opt": 218,
+          "interior": true
+        },
+        "code_opt": 218,
+        "residual": 0.0012038847809106024,
+        "nearest_measured_code": 218,
+        "nearest_measured_hz": 16019262.156494569
+      },
+      "refined": {
+        "corner_id": "ll_25c_1.80v",
+        "codes_measured": 3,
+        "full_sweep": false,
+        "reference_sweep": false,
+        "f_min_hz": 15901386.73210643,
+        "f_max_hz": 16018751.049497535,
+        "code_at_f_min": 221,
+        "code_at_f_max": 218,
+        "headroom_low_hz": -3901386.7321064305,
+        "declared_direction": -1,
+        "observed_direction": -1,
+        "strictly_monotone": true,
+        "max_abs_step_hz": 39327.62710548192,
+        "comparisons": {
+          "R3_direction": true,
+          "R3_step_le_80k": true,
+          "R4_interior_code": true,
+          "R5_within_0.5pct": true,
+          "sweep_complete": false
+        },
+        "spot_check": {
+          "code_opt_range": null,
+          "clip_end": null,
+          "note": null,
+          "code_opt": 218,
+          "interior": true
+        },
+        "code_opt": 218,
+        "residual": 0.0011719405935959326,
+        "nearest_measured_code": 218,
+        "nearest_measured_hz": 16018751.049497535
+      }
+    },
+    "calibration_status": "unresolved",
+    "calibration_reason": "the point estimates agree but independent frequency enclosures are missing",
+    "comparisons": {
+      "same_codes_both_settings": false,
+      "solver_converged_le_0.05pct": true,
+      "R3_pairs_pass": null,
+      "R3_direction_default": true,
+      "R3_step_le_80k_default": true,
+      "R3_direction_refined": true,
+      "R3_step_le_80k_refined": true,
+      "R4_interior_code": null,
+      "R5_within_0.5pct": null,
+      "sweep_complete": false,
+      "levels_0.1VDD_to_0.9VDD": true,
+      "running_clock_7_1": true
+    },
+    "ungraded": [
+      "R3_pairs_pass",
+      "R4_interior_code",
+      "R5_within_0.5pct"
+    ],
+    "voh_min_v": 1.8464365996,
+    "vol_max_v": -0.02102948642
+  },
+  "convergence": {
+    "codes_measured": 3,
+    "codes_missing_from_default": [],
+    "codes_missing_from_refined": [
+      0,
+      1,
+      2,
+      63,
+      64,
+      127,
+      128,
+      129,
+      191,
+      192,
+      215,
+      216,
+      217,
+      220,
+      222,
+      255
+    ],
+    "max_abs_period_change": 3.190679444697489e-05,
+    "codes": [
+      {
+        "code": 218,
+        "f_default_hz": 16019262.156494569,
+        "f_refined_hz": 16018751.049497535,
+        "n_rise_default": 256,
+        "n_rise_refined": 256,
+        "period_change": 3.190679444697489e-05,
+        "converged": true
+      },
+      {
+        "code": 219,
+        "f_default_hz": 15979901.756026926,
+        "f_refined_hz": 15979423.422392054,
+        "n_rise_default": 255,
+        "n_rise_refined": 255,
+        "period_change": 2.9934348832743112e-05,
+        "converged": true
+      },
+      {
+        "code": 221,
+        "f_default_hz": 15901798.609617835,
+        "f_refined_hz": 15901386.73210643,
+        "n_rise_default": 255,
+        "n_rise_refined": 255,
+        "period_change": 2.5901986936323886e-05,
+        "converged": true
+      }
+    ],
+    "pairs": [
+      {
+        "codes": [
+          218,
+          219
+        ],
+        "step_default_hz": 39360.400467643514,
+        "step_refined_hz": 39327.62710548192,
+        "solver_delta_hz": 989.4406319055706,
+        "solver_verdict": "pass",
+        "u_hz": null,
+        "verdict": "unresolved"
+      }
+    ],
+    "pair_verdicts": [
+      "unresolved"
+    ],
+    "comparisons": {
+      "same_codes_both_settings": false,
+      "solver_converged_le_0.05pct": true,
+      "R3_pairs_pass": null,
+      "R3_direction_default": true,
+      "R3_step_le_80k_default": true,
+      "R3_direction_refined": true,
+      "R3_step_le_80k_refined": true
+    }
+  },
+  "solver_settings": {
+    "default": {
+      "reltol": 0.0001,
+      "abstol": 1e-12,
+      "vntol": 1e-07,
+      "chgtol": 1e-17,
+      "tmax_s": 2.0000000000000003e-10,
+      "analysis": "tran 0.05n 21.015u 0 0.2n"
+    },
+    "refined": {
+      "reltol": 1e-05,
+      "abstol": 1e-12,
+      "vntol": 1e-08,
+      "chgtol": 1.0000000000000001e-20,
+      "tmax_s": 1.0000000000000002e-10,
+      "analysis": "tran 0.05n 21.015u 0 0.1n"
+    }
+  },
+  "running_clock": {
+    "default": {
+      "0": {
+        "start_gap_s": 3.754616557647763e-08,
+        "end_gap_s": 1.5983392494926682e-08,
+        "t_max_s": 4.0350380672896244e-08,
+        "cycle_over_mean_min": 0.9999897243703153,
+        "cycle_over_mean_max": 1.0000103577809718,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "1": {
+        "start_gap_s": 9.42889653315056e-09,
+        "end_gap_s": 1.0549045186883501e-08,
+        "t_max_s": 4.0435278487550524e-08,
+        "cycle_over_mean_min": 0.9999876159070178,
+        "cycle_over_mean_max": 1.0000109173604763,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "2": {
+        "start_gap_s": 1.966185180128194e-08,
+        "end_gap_s": 5.21132110834849e-09,
+        "t_max_s": 4.052029632743277e-08,
+        "cycle_over_mean_min": 0.9999830351751134,
+        "cycle_over_mean_max": 1.0000104761434918,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "63": {
+        "start_gap_s": 3.0526121498251203e-08,
+        "end_gap_s": 8.902636661267465e-09,
+        "t_max_s": 4.565380790000138e-08,
+        "cycle_over_mean_min": 0.9999859893866159,
+        "cycle_over_mean_max": 1.0000093473430198,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "64": {
+        "start_gap_s": 3.874243077015043e-08,
+        "end_gap_s": 1.7230152708414865e-08,
+        "t_max_s": 4.5730754098727773e-08,
+        "cycle_over_mean_min": 0.9999847571607559,
+        "cycle_over_mean_max": 1.0000074668009313,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "127": {
+        "start_gap_s": 1.9151001935321932e-08,
+        "end_gap_s": 2.204517577272363e-09,
+        "t_max_s": 5.0968562936163985e-08,
+        "cycle_over_mean_min": 0.9999856818018549,
+        "cycle_over_mean_max": 1.0000104683122502,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "128": {
+        "start_gap_s": 2.460714684139936e-08,
+        "end_gap_s": 2.7137566164018006e-08,
+        "t_max_s": 5.10262527179478e-08,
+        "cycle_over_mean_min": 0.999989533947601,
+        "cycle_over_mean_max": 1.0000094901305945,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "129": {
+        "start_gap_s": 4.046628146226553e-08,
+        "end_gap_s": 8.186103926025831e-09,
+        "t_max_s": 5.119174459118007e-08,
+        "cycle_over_mean_min": 0.9999907620512459,
+        "cycle_over_mean_max": 1.0000081678267054,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "191": {
+        "start_gap_s": 2.3454911506456552e-08,
+        "end_gap_s": 7.076435987386803e-09,
+        "t_max_s": 6.135024453517542e-08,
+        "cycle_over_mean_min": 0.9999918848207972,
+        "cycle_over_mean_max": 1.0000120298086599,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "192": {
+        "start_gap_s": 3.491063931584633e-08,
+        "end_gap_s": 1.6403664253083404e-08,
+        "t_max_s": 6.149483592223279e-08,
+        "cycle_over_mean_min": 0.9999935828583304,
+        "cycle_over_mean_max": 1.0000062151091302,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "215": {
+        "start_gap_s": 1.0155960097899898e-08,
+        "end_gap_s": 3.062157376779596e-09,
+        "t_max_s": 6.522554827631711e-08,
+        "cycle_over_mean_min": 0.9999936207009479,
+        "cycle_over_mean_max": 1.0000090010671554,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "216": {
+        "start_gap_s": 2.223949408488613e-08,
+        "end_gap_s": 1.3558101208298654e-08,
+        "t_max_s": 6.538686219417087e-08,
+        "cycle_over_mean_min": 0.9999928790066639,
+        "cycle_over_mean_max": 1.0000056618783484,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "217": {
+        "start_gap_s": 3.435366183328092e-08,
+        "end_gap_s": 2.4236322551387065e-08,
+        "t_max_s": 6.554856091947095e-08,
+        "cycle_over_mean_min": 0.9999892154705241,
+        "cycle_over_mean_max": 1.000006411553832,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "218": {
+        "start_gap_s": 4.647311300343438e-08,
+        "end_gap_s": 3.519072963383712e-08,
+        "t_max_s": 6.571036597466556e-08,
+        "cycle_over_mean_min": 0.9999900336680397,
+        "cycle_over_mean_max": 1.000007365222415,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "219": {
+        "start_gap_s": 5.8595930971138535e-08,
+        "end_gap_s": 4.643776210509187e-08,
+        "t_max_s": 6.587221842902516e-08,
+        "cycle_over_mean_min": 0.9999921668861479,
+        "cycle_over_mean_max": 1.0000066183594456,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "220": {
+        "start_gap_s": 7.979583978325508e-09,
+        "end_gap_s": 5.799815056659429e-08,
+        "t_max_s": 6.603407486719884e-08,
+        "cycle_over_mean_min": 0.9999933687381591,
+        "cycle_over_mean_max": 1.0000074916797053,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "221": {
+        "start_gap_s": 1.9932277810454354e-08,
+        "end_gap_s": 7.031826339756069e-09,
+        "t_max_s": 6.619575588831244e-08,
+        "cycle_over_mean_min": 0.999994938015335,
+        "cycle_over_mean_max": 1.0000066556713674,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "222": {
+        "start_gap_s": 3.187396712834558e-08,
+        "end_gap_s": 1.918321767967296e-08,
+        "t_max_s": 6.635715754188469e-08,
+        "cycle_over_mean_min": 0.9999922489066022,
+        "cycle_over_mean_max": 1.000006160903914,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "255": {
+        "start_gap_s": 1.6189796492495226e-08,
+        "end_gap_s": 5.197693107663695e-08,
+        "t_max_s": 7.166816586788516e-08,
+        "cycle_over_mean_min": 0.9999921173769913,
+        "cycle_over_mean_max": 1.0000076460961345,
+        "cycles_outside_band": 0,
+        "running": true
+      }
+    },
+    "refined": {
+      "218": {
+        "start_gap_s": 4.662679563494141e-08,
+        "end_gap_s": 3.4529143922617714e-08,
+        "t_max_s": 6.571246258180575e-08,
+        "cycle_over_mean_min": 0.9999997070974775,
+        "cycle_over_mean_max": 1.0000004734760615,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "219": {
+        "start_gap_s": 5.87400194494293e-08,
+        "end_gap_s": 4.5817868160685186e-08,
+        "t_max_s": 6.587419027099e-08,
+        "cycle_over_mean_min": 0.999999736769203,
+        "cycle_over_mean_max": 1.000000342444183,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "221": {
+        "start_gap_s": 2.0066096998261224e-08,
+        "end_gap_s": 6.4842737848402724e-09,
+        "t_max_s": 6.61974704899167e-08,
+        "cycle_over_mean_min": 0.9999996617861493,
+        "cycle_over_mean_max": 1.0000003260756372,
+        "cycles_outside_band": 0,
+        "running": true
+      }
+    }
+  },
+  "report_problems": [
+    "refined: 5 unit(s) are 'error' (engine_killed): ngspice was killed by SIGKILL (not by the harness timeout) -- reported memory kill: the host's cgroup oom_kill counter rose by 5 during the run (an OOM kill occurred on this host/cgroup; the counter does not name this unit); pool width 8, host memory 29.8 GiB available of 30.8 GiB; last output:\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\nBatch mode\nComments and warnings go to log-file: /var/tmp/eda-job-klt-sim-1e13b7005f38/outputs/artifacts/ll_vt01p800_vt11p800_vt21p800_vt30p000_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_25C/ngspice.log",
+    "refined: 5 unit(s) carry no f_clk reading (first 'll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=0.000_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C')",
+    "refined: 5 unit(s) carry no voh reading (first 'll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=0.000_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C')",
+    "refined: 5 unit(s) carry no vol reading (first 'll/vt0=1.800_vt1=1.800_vt2=1.800_vt3=0.000_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C')"
+  ],
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "929aefc8372a2dfd736117be8660e5b85f289d62",
+    "short": "929aefc",
+    "branch": "feature/issue-15",
+    "dirty": true
+  },
+  "report_redacted": true
+}

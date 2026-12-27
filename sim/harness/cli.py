@@ -656,8 +656,8 @@ def cmd_klt_request(args: argparse.Namespace) -> int:
         request_path, report_path, _ = klt_sim.prepare(
             tb, pdk, corners, out_dir, pdk_revision=pins.get("pdk_version"),
             backend=args.backend, supply_v=supply, timeout_s=args.timeout_s,
-            job_timeout_s=args.job_timeout_s, hosts=args.hosts,
-            capacity_retries=args.capacity_retries, solver=args.solver,
+            job_timeout_s=args.job_timeout_s, mem_per_worker_mb=args.mem_per_worker_mb,
+            hosts=args.hosts, capacity_retries=args.capacity_retries, solver=args.solver,
         )
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -694,8 +694,9 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
             staged.append(klt_sim.prepare(
                 tb, pdk, [corner], out_root / corner.name, pdk_revision=pins.get("pdk_version"),
                 request_name=corner.name, supply_v=supply, timeout_s=args.timeout_s,
-                job_timeout_s=args.job_timeout_s, hosts=args.hosts,
-                capacity_retries=args.capacity_retries, announce=False, solver=args.solver,
+                job_timeout_s=args.job_timeout_s, mem_per_worker_mb=args.mem_per_worker_mb,
+                hosts=args.hosts, capacity_retries=args.capacity_retries, announce=False,
+                solver=args.solver,
             ))
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -923,6 +924,10 @@ def build_parser() -> argparse.ArgumentParser:
                             "replaces the serial bound (--timeout-s times a job's unit count) "
                             "in the ceiling check and the job's own timeout, so a grid runs as "
                             "fewer, longer jobs while --timeout-s stays the per-unit budget")
+    p_klt.add_argument("--mem-per-worker-mb", type=float, default=None,
+                       help="each unit's peak memory in MiB (options.mem_per_worker_mb): the "
+                            "worker pool is narrowed to what the instance holds, so a wide "
+                            "pool of memory-heavy units is not OOM-killed")
     p_klt.add_argument("--hosts", type=_int_at_least(1), default=None,
                        help="shard the units across this many fleet jobs (remote.hosts), so "
                             "each job's bound is --timeout-s times its own unit count")
@@ -954,6 +959,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="engine budget per corner in seconds (as klt-request)")
     p_set.add_argument("--job-timeout-s", type=float, default=None,
                        help="stated whole-job wall bound in seconds (as klt-request)")
+    p_set.add_argument("--mem-per-worker-mb", type=float, default=None,
+                       help="each unit's peak memory in MiB (as klt-request)")
     p_set.add_argument("--hosts", type=_int_at_least(1), default=None,
                        help="shard each member's units across this many fleet jobs")
     p_set.add_argument("--capacity-retries", type=_int_at_least(0), default=None,

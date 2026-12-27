@@ -1,0 +1,72 @@
+{
+  "name": "oscillator-convergence",
+  "netlist": "code_sweep.spice",
+  "description": "CLK_OUT frequency at the TRIM codes given of design/rcosc.spice at tt MOS with nominal, fast or slow passives, 25 C and 1.80 V, 20 fF load, on the grading window of spec Section 7.1: [5 us, 21 us] after the EN rising 50 % crossing (15 ns), the stop time H declared as 21 us. Staged twice per corner, at the default solver settings (`klt-request --solver default`) and at the Section 7.1 refinement (`--solver refined`: reltol tenfold tighter, maximum timestep halved); `osc-record --refined-report` judges every adjacent pair at both settings. Schematic-stage.",
+  "claim": "Characterization only: a schematic-stage record of f(code) with the declared trim direction s = -1 (more code, more timing capacitance, lower frequency). No spec row is signed off by this record.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 1.8,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    25
+  ],
+  "corners": [
+    "tt",
+    "ll",
+    "hh"
+  ],
+  "analyses": [
+    "tran 0.05n 21.015u 0 0.2n"
+  ],
+  "measure": {
+    "voh": "vecmax(tran1.v(clk_out))",
+    "vol": "vecmin(tran1.v(clk_out))"
+  },
+  "measure_forms": [
+    {
+      "name": "f_clk",
+      "unit": "Hz",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "5.015u",
+        "to": "21.015u",
+        "max": 1024,
+        "reduce": [
+          "period"
+        ],
+        "value_from": "frequency"
+      }
+    },
+    {
+      "name": "n_rise",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "5.015u",
+        "to": "21.015u",
+        "max": 1024
+      }
+    }
+  ],
+  "dut": {
+    "path": "../../../design/rcosc.spice",
+    "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated",
+    "extra": {
+      "stage": "schematic",
+      "signoff": "none",
+      "declared_trim_direction": "-1 (frequency decreases with the code)",
+      "units": "f_clk in Hz, the mean frequency of the complete CLK_OUT periods between rising 0.9 V crossings in [5.015, 21.015] us; n_rise counts those crossings"
+    },
+    "notes": [
+      "Code k sets TRIMi = bit i of k; the direction is declared before the sweep: s = -1, frequency strictly decreases with the code.",
+      "Grading window [5 us, 21 us] after the EN 50 % crossing (spec Section 7.1); H = 21 us.",
+      "Schematic-stage record: it claims no spec-row signoff (spec/target-spec.md is Status: proposed)."
+    ]
+  }
+}

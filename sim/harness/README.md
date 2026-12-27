@@ -218,7 +218,10 @@ klt sim --batch-set ...                 # the command klt-set-request prints
   3). `--job-timeout-s` sets `batch.job_timeout_s`, a stated whole-job
   bound that replaces the serial one in the ceiling check and the job's
   own timeout, so a grid may run as fewer, longer jobs (one fleet launch
-  each) while `--timeout-s` stays the per-unit budget. `klt-set-request`
+  each) while `--timeout-s` stays the per-unit budget. `--mem-per-worker-mb`
+  sets `options.mem_per_worker_mb`, each unit's peak memory, so the worker
+  pool is narrowed to what the instance holds (a wide pool of memory-heavy
+  units is otherwise OOM-killed). `klt-set-request`
   stages one request per corner, named after the
   corner, and prints the `--batch-set` command that runs them in sequence
   (`--max-in-flight`, default 1) with the same capacity wait; each member's

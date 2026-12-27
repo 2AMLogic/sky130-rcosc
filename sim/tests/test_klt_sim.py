@@ -237,6 +237,15 @@ class BuildRequestTests(PdkTestCase):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "job_timeout_s"):
                 self.build(["tt"], job_timeout_s=bad)
 
+    def test_a_declared_unit_footprint_narrows_the_worker_pool(self):
+        self.assertNotIn("mem_per_worker_mb", self.build(["tt"])["options"])
+        request = self.build(["tt"], timeout_s=60, mem_per_worker_mb=6000)
+        self.assertEqual(request["options"]["mem_per_worker_mb"], 6000)
+        self.assertEqual(request["options"]["timeout_s"], 60)
+        for bad in (0, -1, "6000", True, float("nan")):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "mem_per_worker_mb"):
+                self.build(["tt"], mem_per_worker_mb=bad)
+
     def test_a_design_include_becomes_the_model_parameter_file(self):
         pdk_with_include = dataclasses.replace(
             self.pdk, design_include_rel="libs.tech/ngspice/design.spice"
@@ -955,6 +964,22 @@ class CliTests(PdkTestCase):
         )
         self.assertEqual(rc, 1)
         self.assertIn("job_timeout_s", stderr)
+
+    def test_klt_request_declares_a_unit_footprint_for_the_worker_pool(self):
+        out = self.tmp / "footprint"
+        rc, _, stderr = self.run_cli(
+            "klt-request", str(self.experiment), "--out", str(out), "--timeout-s", "60",
+            "--mem-per-worker-mb", "6000",
+        )
+        self.assertEqual((rc, stderr), (0, ""))
+        request = json.loads((out / "pdk-corner-probes.request.json").read_text())
+        self.assertEqual(request["options"]["mem_per_worker_mb"], 6000.0)
+        self.assertNotIn("batch", request)
+        rc, _, stderr = self.run_cli(
+            "klt-request", str(self.experiment), "--out", str(self.tmp / "bad"), "--mem-per-worker-mb", "0"
+        )
+        self.assertEqual(rc, 1)
+        self.assertIn("mem_per_worker_mb", stderr)
 
     def staged_members(self, out: Path, *selection: str) -> dict:
         """``{member directory: corner names its request holds}`` of one
