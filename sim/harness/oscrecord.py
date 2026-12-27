@@ -20,7 +20,7 @@ import hashlib
 import json
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from . import klt_sim
@@ -322,6 +322,23 @@ def check_refinement(default: Mapping, refined: Mapping) -> dict:
     return {"default": before, "refined": after}
 
 
+def same_grid(default: Mapping, refined: Mapping) -> bool:
+    """Whether the ``corners`` of two requests name one grid: the same process
+    sections and temperatures, and the supply points of one request all among
+    the other's. A refined rerun may cover a subset of the codes; the codes
+    the two runs share are paired and the rest are named as missing."""
+    def parts(corners):
+        process = {json.dumps(entry, sort_keys=True) for entry in (corners or {}).get("process") or []}
+        supplies = (corners or {}).get("supply_v") or {}
+        rows = set(zip(*(supplies[name] for name in sorted(supplies)))) if supplies else {()}
+        return process, set((corners or {}).get("temperature_c") or []), rows
+
+    default_process, default_temperatures, default_rows = parts(default)
+    refined_process, refined_temperatures, refined_rows = parts(refined)
+    return (default_process == refined_process and default_temperatures == refined_temperatures
+            and (refined_rows <= default_rows or default_rows <= refined_rows))
+
+
 def unit_jobs(report: Mapping) -> list[tuple[str, Mapping]]:
     """``(corner_id, job)`` for every passing unit of a batch report: the fleet
     job whose worker produced it. A shard that never launched is a ``null``
@@ -526,6 +543,17 @@ def worst_levels(units: list[dict]) -> tuple[float | None, float | None]:
 
 def _khz(step_hz: float | None) -> str:
     return "n/a" if step_hz is None else f"{step_hz / 1e3:.1f} kHz"
+
+
+def _ranges(codes: Sequence[int]) -> str:
+    """``0-8, 10, 12-137``: the codes of a sorted list as inclusive ranges."""
+    out: list[list[int]] = []
+    for code in codes:
+        if out and out[-1][1] == code - 1:
+            out[-1][1] = code
+        else:
+            out.append([code, code])
+    return ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in out) or "none"
 
 
 def _stem(report_path: Path) -> str:
@@ -852,8 +880,21 @@ def _paired_sweep_verdict(default_codes: dict[int, float], refined_codes: dict[i
                           units: list[dict], point: PvtPoint, *, full: bool) -> dict:
     """Record each solver's estimate while grading only what the pair establishes."""
     reference = point.corner.name == REFERENCE_CORNER
-    estimates = {setting: judge(codes, point, full=full, reference=reference) if codes else {}
-                 for setting, codes in (("default", default_codes), ("refined", refined_codes))}
+
+    def estimate(codes):
+        """One setting's point estimate, graded by the codes it really holds: a
+        setting that holds every code is a full sweep whatever --subset says,
+        one that lacks some is graded as a subset, and a run asked for a full
+        sweep records that it is incomplete."""
+        if not codes:
+            return {}
+        complete = sorted(codes) == list(range(1 << TRIM_BITS))
+        result = judge(codes, point, full=complete, reference=reference)
+        if full:
+            result["comparisons"]["sweep_complete"] = complete
+        return result
+
+    estimates = {setting: estimate(codes) for setting, codes in (("default", default_codes), ("refined", refined_codes))}
     # §7.1 requires both the same winner and independently bounded frequencies.
     # A single-setting calibration, residual or end-code margin belongs only in estimates.
     winners = [estimates[setting].get("code_opt") for setting in ("default", "refined")]
@@ -921,7 +962,7 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
     if any(report["environment"].get(k) != refined_report["environment"].get(k) for k in fields):
         raise ValueError("the two solver settings ran different simulator builds")
     if (source["provenance"]["executed_model_digests"] != refined_source["provenance"]["executed_model_digests"]
-            or default_request.get("corners") != refined_request.get("corners")
+            or not same_grid(default_request.get("corners"), refined_request.get("corners"))
             or default_request.get("models") != refined_request.get("models")):
         raise ValueError("the two solver settings did not use the same corners and models")
     verify_execution(report, default_request)
@@ -982,6 +1023,10 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         f"- Largest mean-period change under refinement: {'n/a' if change is None else f'{change * 100:.4f} %'} "
         f"(bound {MAX_PERIOD_CHANGE * 100:.2f} %)\n"
     )
+    if check["codes_missing_from_default"] or check["codes_missing_from_refined"]:
+        head += (f"- Coverage: codes measured at the refined setting only: "
+                 f"{_ranges(check['codes_missing_from_default'])}; at the default setting only: "
+                 f"{_ranges(check['codes_missing_from_refined'])}\n")
     if supersedes:
         head += f"- Supersedes [{supersedes[0]}]({supersedes[0]}.md). {supersedes[1]}\n"
     head += (f"- Default and refined point-estimate winners are "
