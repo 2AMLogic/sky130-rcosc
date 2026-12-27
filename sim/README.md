@@ -249,8 +249,8 @@ batch fleet) pair each corner's declared-default subset with the
 `reltol` 1e-5 run of the codes bracketing 16 MHz. Each is `fail`:
 neither setting holds a complete sweep, and the refined jobs lost units
 to OOM kills. Every code measured at both settings moved 22 to 32 ppm
-under refinement, and every pair measured at both settings passes the
-solver comparison.
+under refinement. Four distinct adjacent pairs pass the solver comparison
+at the declared settings.
 
 | Corner | Codes, default / refined | Pairs at both settings | Step, default / refined | Nearest measured code to 16 MHz, default / refined | Record |
 |---|---|---|---|---|---|
@@ -267,12 +267,13 @@ python3 -m harness.cli klt-set-request oscillator-convergence --corners tt,ll,hh
     --hosts 6 --timeout-s 1200 --job-timeout-s 3600 --capacity-retries 3 \
     --supply "$(cat oscillator/testbench/supply_codes.txt)" \
     --out "$PWD/oscillator-convergence/_klt/sweep-3corners"
-# the refined codes bracketing 16 MHz at one corner: six codes on a 32 GiB
-# instance, fourteen on a 64 GiB one (two rounds of the narrowed pool; a
-# refined unit takes about 1430 s and peaks near 8 GiB)
-python3 -m harness.cli klt-request oscillator-convergence --corners tt --solver refined --hosts 1 \
+# the eight refined codes bracketing 16 MHz at tt, split 3, 3, 2 so each
+# shard fits one round even on a 32 GiB instance
+TT136_143=$(jq -r '.corners.supply_v | to_entries | map("\(.key)=\(.value | join(","))") | join(",")' \
+    oscillator-convergence/runs/20261227-055547-f45f72/refined-request.json)
+python3 -m harness.cli klt-request oscillator-convergence --corners tt --solver refined --hosts 3 \
     --timeout-s 3500 --job-timeout-s 3600 --mem-per-worker-mb 8000 \
-    --supply "<eight codes' vvdd=...,vt0=..., ... axis>" \
+    --supply "$TT136_143" \
     --out "$PWD/oscillator-convergence/_klt/refined-tt"
 # run the printed commands, then one record a corner (no --subset: the record names what is missing)
 python3 -m harness.cli osc-record oscillator-convergence \
@@ -285,21 +286,19 @@ a default unit took a median 362 s at `tt`, 374 s at `ll` and 348 s at
 `hh`, the longest 552 s (`ll`); the periods scatter 0.12 to 0.27 ps rms a
 code. At ngspice's defaults, on m6i.4xlarge the same day, the medians
 were 107 to 115 s and the refined units (the three tolerances at the 0.1
-ns step) 495 to 525 s. A refined unit at `reltol` 1e-5 took 1417 and
-1441 s in its first two units at `tt` (`klt-sim-1e382f7ecfdb`), so with
-the pool narrowed below, a refined job holds six codes on a 32 GiB
-instance (two rounds of three) or fourteen on a 64 GiB one (two rounds
-of seven), and a complete refined sweep is about 15 h on one 64 GiB
-instance a corner. Eight such
-units wide fit no fleet instance: on `c6i.4xlarge` (32 GiB) five of the
-eight units of each of the `ll` and `hh` bracket jobs were OOM-killed,
-and on `m6i.4xlarge` (64 GiB) two of the `tt` job's eight
-(`engine_killed`, the host's `oom_kill` counter rising), so a `reltol`
-1e-5 unit peaks near 8 GiB. Pass `--mem-per-worker-mb 8000`
-(`options.mem_per_worker_mb`) so the pool narrows to the instance's
-memory: three wide on 32 GiB, seven on 64 GiB. Six
-43-unit default shards run in six rounds, about 35 min each, against the
-fleet's 3600 s ceiling. The 3 µs sweep takes 17 to 24 s per unit.
+ns step) 495 to 525 s. At `reltol` 1e-5 the first two `tt` units took
+1417 and 1441 s (`klt-sim-1e382f7ecfdb`). In the later eight-code brackets,
+each unit peaked near 8 GiB and the hosts OOM-killed five units each at
+`ll` and `hh` on 32 GiB and two at `tt` on 64 GiB. The six surviving `tt`
+units took 1858 to 1893 s each. Two rounds at that pace exceed the fleet's
+3600 s job limit before overhead.
+
+Use `--mem-per-worker-mb 8000` to limit concurrency and size each refined
+shard for a single round. Allow at most three codes per job when the fleet
+can assign a 32 GiB instance, or seven if every job is guaranteed 64 GiB.
+A 256-code refined sweep then takes 86 or 37 shards per corner, respectively.
+Each of the six 43-unit default shards runs in six rounds, about 35 min,
+against the fleet's 3600 s ceiling. The 3 µs sweep takes 17 to 24 s per unit.
 
 Capacity is rationed per launch, and a `--batch-set` member whose shard the
 fleet never launches is left pending in S3, holding a reservation, while the

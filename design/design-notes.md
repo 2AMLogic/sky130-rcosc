@@ -434,13 +434,15 @@ defaults, so a complete default sweep is six shards of 43 codes a corner
 (`--hosts 6`) instead of two of 128. A refined unit at `reltol` 1e-5
 took 1417 and 1441 s in its first two units at `tt` (`klt-sim-1e382f7ecfdb`,
 codes 138 and 140), with 0.007 ps rms period scatter and the means 27 and
-25 ppm below the declared default's. Such a unit peaks near 8 GiB: run
-eight wide it was OOM-killed five times on a 32 GiB instance and twice
-on a 64 GiB one, so a refined job declares `mem_per_worker_mb` 8000 and
-holds six codes on 32 GiB or fourteen on 64 GiB, and a complete refined
-sweep is about 15 h on one 64 GiB instance a corner. At the
-declared default the
-periods scatter 0.12 to 0.27 ps rms a code over the 61 codes run, and
+25 ppm below the declared default's. Such a unit peaks near 8 GiB. In
+the eight-code brackets, five units were OOM-killed in each 32 GiB job
+and two in the 64 GiB job. The six surviving `tt` units took 1858 to
+1893 s each, so two rounds of that duration exceed the 3600 s job limit
+before overhead. Set `mem_per_worker_mb` to 8000 and size refined jobs
+for one round, with up to three codes on 32 GiB or seven on guaranteed
+64 GiB. The eight-code bracket uses three shards of 3, 3 and 2 codes
+when the fleet can assign either instance size. At the declared default
+the periods scatter 0.12 to 0.27 ps rms a code over the 61 codes run, and
 each code reads 4 to 117 ppm above the earlier refined reading of the
 same tolerances at the 0.1 ns step (ngspice's defaults read 2149 ppm
 below to 4118 ppm above it), so halving the step at these tolerances
@@ -455,8 +457,11 @@ holds a complete sweep, and each refined job lost units to OOM kills
 (above), so the `hh` record holds no adjacent pair. Every code measured
 at both settings moved 22 to 32 ppm under refinement with its
 rising-edge count unchanged, the running-clock check holds for every
-code at both settings, and every adjacent pair measured at both settings
-passes the paired solver comparison: the first passes on this bench.
+code at both settings, and all four distinct adjacent pairs measured at
+both settings pass the solver comparison at the newly declared settings.
+The earlier [`ll`](../sim/oscillator-convergence/records/20261227-031342-eeccab.md)
+and [`hh`](../sim/oscillator-convergence/records/20261227-031342-1d5f78.md)
+records each contain two passing comparisons at the previous settings.
 
 | Corner | Codes, default / refined | Pairs at both settings | Step, default / refined | Nearest 16 MHz, default / refined | Record |
 |---|---|---|---|---|---|

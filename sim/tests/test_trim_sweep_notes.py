@@ -29,6 +29,17 @@ def frequencies(record):
 
 
 class TrimSweepNotesTest(unittest.TestCase):
+    def test_local_tolerance_probe_summary_matches_reported_simulator(self):
+        bundle = ROOT / "sim/oscillator-convergence/runs/20261227-050800-local-probe-tt138-tolerances"
+        summary = json.loads((bundle / "summary.json").read_text())
+        reports = {path.parent.name: path for path in bundle.glob("*/report.json")}
+        self.assertEqual(summary["units"].keys(), reports.keys())
+        for name, path in reports.items():
+            with self.subTest(unit=name):
+                report = json.loads(path.read_text())
+                self.assertEqual(summary["units"][name]["binary_sha256"],
+                                 report["environment"]["engine_build"]["binary_sha256"])
+
     def test_table_counts_measured_adjacent_steps(self):
         design_notes = (ROOT / "design/design-notes.md").read_text()
         for record_id in SWEEP_RECORDS:

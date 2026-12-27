@@ -583,7 +583,8 @@ class ConvergenceTest(unittest.TestCase):
             self.assertEqual(refined_options["reltol"], 1e-5)
             self.assertEqual(refined_options["abstol"], 1e-12)
             self.assertEqual(refined_options["vntol"], 1e-8)
-            self.assertAlmostEqual(refined_options["chgtol"], 1e-20)
+            default_chgtol = default["options"]["ngspice_options"]["chgtol"]
+            self.assertAlmostEqual(refined_options["chgtol"] / default_chgtol, 1e-3, delta=1e-15)
             settings = oscrecord.check_refinement(default, refined)
             self.assertEqual(settings["default"]["reltol"], 1e-4)
             self.assertEqual(settings["default"]["chgtol"], 1e-17)
