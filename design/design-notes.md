@@ -196,6 +196,20 @@ arithmetic) lie within this bench's scatter of equal steps. The Section
 7.1 sweeps at both solver settings on this netlist and the calibrated code
 at each passive point remain open; the sweeps and timing records above are
 of the two earlier netlists.
+
+Timing readings of the revised netlist at the code its arithmetic locates
+nearest 16 MHz at each passive corner (one local `klt sim` unit each, 25 C,
+1.80 V, 20 fF; `sim/oscillator-timing/records/`); every timing comparison
+holds, R10's proposed 200 nA standby limit included:
+
+| Corner | Code | Reading | Record |
+|---|---|---|---|
+| tt | 140 | `CLK_OUT` 15.939 MHz; first rise 150 ns after `EN`; duty 49.6 to 49.9 %; active 86.4 uA; standby 6.3 nA | `20261226-235135-792e34` |
+| tt_ll (fast passives) | 218 | `CLK_OUT` 16.013 MHz; first rise 111 ns; duty 49.5 to 49.9 %; active 97.8 uA; standby 7.1 nA | `20261227-000214-479505` |
+| tt_hh (slow passives) | 54 | `CLK_OUT` 15.813 MHz; first rise 192 ns; duty 49.6 to 49.9 %; active 78.1 uA; standby 6.2 nA | `20261227-000214-08153d` |
+
+At `hh` the nearest code is lower than 54 (the fine step there is about
+30 kHz); the sweeps will name it.
 - **Interior code (R4).** The reference span reaches 9.385 to 23.121 MHz
   (12.0 to 20.64 MHz proposed), and the passive extremes put the code
   nearest 16 MHz at 182 (`ll`, by inspection) and 82 (`hh`, calibrated),
