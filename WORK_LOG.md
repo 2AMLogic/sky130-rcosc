@@ -10,6 +10,24 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #50**: sim: complete default sweeps at tt, ll and hh at the declared settings; 30 us standby check (part of #15)
+- **PR #49**: sim: default Section 7.1 sweeps as single-job members, merged per corner; tt 86-171 and hh 0-171 at the declared default (part of #15)
+- **PR #48**: sim: declare a converged default for the Section 7.1 bench and record the first paired runs at those settings (part of #15)
+- **PR #47**: sim: Section 7.1 default sweeps and refined subsets at tt, ll and hh on the fleet; pair a default sweep with a refined subset (part of #15)
+- **PR #46**: design: halve the trim bank's upper-band step and place the range inside R4; Section 7.1 key pairs at ll (part of #15)
+
+### 2026-12-26
+
+- **PR #45**: design: keep the low comparator's outputs in standby; sim: Section 7.1 convergence bench (part of #15)
+- **PR #44**: sim: record the full ll code sweep after its resume (issue #15)
+- **PR #43**: sim: record the tt, ll and hh trim code sweeps and the code-142 timing readings (issue #15)
+- **PR #42**: refactor(sim): grade KLT reports against the shared target constants
+- **PR #40**: fix(sim): refuse a non-finite calibration point in trim.calibrate
+- **Issue #41** (closed): Use shared oscillator target constants when grading KLT reports
+- **Issue #39** (closed): trim.calibrate accepts any sweep when the calibration point is NaN
+
 ### 2026-12-25
 
 - **PR #37**: Derive and qualify the R11 transient-noise stimulus (issue #31)
