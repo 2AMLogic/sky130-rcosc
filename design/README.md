@@ -10,4 +10,4 @@ Schematics (xschem) of the trimmed 16 MHz relaxation RC oscillator.
 | `rcosc.spice` | The netlisted DUT (flat, 189 elements). |
 | `design-notes.md` | Topology, sizing, trim arithmetic, TC position and the headroom estimate at the passive extremes. |
 
-Regenerate after any change: `python3 design/gen_rcosc.py && ./design/netlist.sh`.
+Regenerate after any change: `python3 design/gen_rcosc.py && ./design/netlist.sh`. The header text record carries its number fields on its own line: written without them, xschem reads on into the next record for them and `klt netlist` refuses the schematic (`sim/tests/test_schematic_records.py`).
