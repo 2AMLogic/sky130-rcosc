@@ -1,0 +1,203 @@
+{
+  "record_id": "20261227-154012-5104bc",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: schematic-stage single-code startup, duty-cycle and supply-current readings. No spec row is signed off by this record.",
+  "status": "pass",
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1",
+      "body_sha256": "97e6c7fe0e7359657750b181f2bbb5d51a92e9d7a33d93cca0ce2c961c012a72"
+    },
+    "netlist_sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368"
+  },
+  "backend": "batch",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-93769d517903",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 70,
+      "client_submitted_at": "2026-12-27T15:25:12.246230Z",
+      "client_launched_at": "2026-12-27T15:32:36.115742Z",
+      "client_status_terminal_at": "2026-12-27T15:34:14.940068Z",
+      "client_collected_at": "2026-12-27T15:34:16.418027Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 268.52,
+        "attempts": 4
+      },
+      "requested_max_workers": null,
+      "worker_max_workers": 8,
+      "runner_netlist_closure": [
+        {
+          "sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev890+g7f510ae0cc2a",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "crossings_value_from",
+          "measurements[].expr",
+          "corners.process[].sections[]",
+          "options.ngspice_init"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set numdgt=10"
+          ],
+          "sha256": "sha256:1991b38f07644710a81848f6b6dd7d4f62a6eb843e6eb9f486190cc126aff54a"
+        },
+        "threads_per_worker": null,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": null,
+      "runner_corner_section_libs": [
+        {
+          "name": "sky130.lib.spice",
+          "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+        }
+      ],
+      "runner_osdi_preload": null,
+      "corner_ids": [
+        "hh/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C"
+      ],
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 1,
+        "job_unit_count": 1,
+        "per_unit_timeout_s": 1800.0,
+        "overhead_s": 120.0,
+        "job_bound_s": 1920.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 1,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "no_models_lib"
+      },
+      "corner_section_libs_comparison": {
+        "status": "match"
+      }
+    }
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev890+g7f510ae0cc2a",
+    "klt_git_commit": "7f510ae0cc2a12e3ebf0d8e7bf0e272eac5e2bd1",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:51Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "hh_25c_1.80v",
+  "units": [
+    {
+      "code": 48,
+      "status": "pass",
+      "f_clk_hz": 16020318.14081539,
+      "startup_s": 1.9174455770321624e-07,
+      "duty_min": 0.4959742625045272,
+      "duty_max": 0.49843291097816583,
+      "i_active_a": 7.82169e-05,
+      "i_standby_max_a": 5.74509e-09,
+      "i_standby_first_a": 5.74509e-09,
+      "i_standby_last_a": 5.73326e-09,
+      "i_standby_windows": 39,
+      "i_standby_peak_a": 5.81597e-09,
+      "clk_standby_max_v": 1.5829e-07,
+      "voh_v": 1.9363303668,
+      "vol_v": -0.1114887231,
+      "comparisons": {
+        "R7_first_rise_le_2us": true,
+        "R8_duty_48_to_52pct": true,
+        "R9_active_le_120uA": true,
+        "R10_standby_le_200nA": true,
+        "R10_peak_le_200nA": true,
+        "R10_clk_below_0.1VDD": true,
+        "levels_0.1VDD_to_0.9VDD": true
+      }
+    }
+  ],
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "7ecb9ac553ce5c573df06b6f25169e29e3a66a35",
+    "short": "7ecb9ac",
+    "branch": "feature/issue-15",
+    "dirty": true
+  },
+  "report_redacted": true
+}

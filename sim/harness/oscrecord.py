@@ -767,12 +767,104 @@ def timing_of(unit: dict, vdd: float) -> dict:
     return out
 
 
+def current_readings(unit: Mapping) -> dict[str, float]:
+    """``{name: DUT draw in A}`` for every current window a timing-bench unit
+    carries: ``i_active``, each ``i_standby_<n>`` window and the standby
+    peak, the supply source's sign flipped to the DUT's draw."""
+    out = {}
+    for m in unit.get("measurements") or []:
+        name = str(m.get("name")).split(".")[-1]
+        if name == "i_active" or (name.startswith("i_standby_") and m.get("value") is not None):
+            if m.get("value") is not None:
+                out[name] = -float(m["value"])
+    return out
+
+
+def numerical_check(default: Mapping, refined: Mapping, settings: Mapping) -> dict:
+    """Spec Section 7.3's numerical check of the current integrals: for every
+    code measured at both solver settings, each current window's mean at the
+    previous setting, at the refined one and their absolute difference
+    ``dI``. ``settings`` is :func:`check_refinement`'s account of the two
+    requests. The charge bound ``q`` that turns ``dI`` into the margin
+    ``u = dI + q/D`` is not derived here, so the check stays ``unresolved``."""
+    before, after = settings["default"], settings["refined"]
+    previous = {code_of(str(u["corner_id"])): u for u in default.get("corners", []) if u.get("status") == "pass"}
+    rerun = {code_of(str(u["corner_id"])): u for u in refined.get("corners", []) if u.get("status") == "pass"}
+    codes = {}
+    for code in sorted(previous.keys() & rerun.keys()):
+        windows = {}
+        old, new = current_readings(previous[code]), current_readings(rerun[code])
+        for name in sorted(old.keys() & new.keys(), key=lambda n: (n != "i_active", n)):
+            windows[name] = {"previous_a": old[name], "refined_a": new[name], "dI_a": abs(new[name] - old[name])}
+        f_old, f_new = reading(previous[code], "f_clk"), reading(rerun[code], "f_clk")
+        codes[code] = {
+            "windows": windows,
+            "f_previous_hz": f_old, "f_refined_hz": f_new,
+            "dF_hz": None if f_old is None or f_new is None else abs(f_new - f_old),
+            "max_standby_dI_a": max((w["dI_a"] for n, w in windows.items() if n.startswith("i_standby_")),
+                                    default=None),
+        }
+    return {
+        "solver_settings": {"default": before, "refined": after},
+        "codes": codes,
+        "codes_missing_from_refined": sorted(previous.keys() - rerun.keys()),
+        "codes_missing_from_default": sorted(rerun.keys() - previous.keys()),
+        "charge_bound_q_c": None,
+        "margin_u_a": None,
+        "status": "unresolved",
+        "reason": "the charge bound q on each refined window's net charge is not derived, so the "
+                  "margin u = dI + q/D and the Section 7.3 grade stay unresolved",
+    }
+
+
+def _timing_markdown(stem: str, status: str, backend: str, point: PvtPoint, units: list[dict],
+                     numerical: dict | None) -> str:
+    rows = "\n".join(f"| {u['code']} | {key} | {value} |" for u in units
+                     for key, value in u.items() if key not in ("code", "comparisons"))
+    held = "\n".join(f"| {u['code']} | {k} | {v} |" for u in units
+                     for k, v in u["comparisons"].items())
+    text = (
+        f"# Oscillator timing record {stem}\n\n"
+        f"Schematic-stage characterization of design/rcosc.spice; it claims no spec-row signoff.\n\n"
+        f"- Status: **{status}** ({backend})\n- Corner: `{point.corner_id}`\n\n"
+        f"| Code | Reading | Value |\n|---|---|---|\n{rows}\n\n"
+        f"| Code | Comparison (proposed target) | Holds |\n|---|---|---|\n{held}\n"
+    )
+    if numerical is None:
+        return text
+    settings = numerical["solver_settings"]
+    text += (
+        f"\n## Numerical check of the current integrals (spec Section 7.3)\n\n"
+        f"- Status: **{numerical['status']}**: {numerical['reason']}.\n"
+        f"- Previous setting: reltol {settings['default']['reltol']:g}, abstol {settings['default']['abstol']:g}, "
+        f"chgtol {settings['default']['chgtol']:g}, maximum timestep {settings['default']['tmax_s'] * 1e9:.3g} ns; "
+        f"refined: reltol {settings['refined']['reltol']:g}, abstol {settings['refined']['abstol']:g}, "
+        f"chgtol {settings['refined']['chgtol']:g}, maximum timestep {settings['refined']['tmax_s'] * 1e9:.3g} ns\n"
+    )
+    for code, entry in numerical["codes"].items():
+        text += (f"\nCode {code}: `CLK_OUT` {entry['f_previous_hz'] / 1e6:.4f} MHz previous, "
+                 f"{entry['f_refined_hz'] / 1e6:.4f} MHz refined ({(entry['dF_hz'] or 0) / 1e3:.2f} kHz); "
+                 f"largest standby `dI` {entry['max_standby_dI_a'] * 1e12:.3f} pA\n\n"
+                 "| Window | Previous mean (DUT draw) | Refined mean (DUT draw) | dI |\n|---|---:|---:|---:|\n")
+        text += "\n".join(
+            f"| {name} | {w['previous_a'] * 1e12:.4f} pA | {w['refined_a'] * 1e12:.4f} pA | {w['dI_a'] * 1e12:.4f} pA |"
+            for name, w in entry["windows"].items()) + "\n"
+    return text
+
+
 def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
                   backend: str | None = None, claim: str, extra: dict | None = None,
-                  judged_by: dict | None = None) -> tuple[Path, dict]:
+                  judged_by: dict | None = None,
+                  refined_report_path: Path | None = None) -> tuple[Path, dict]:
     """Write the append-only record of a timing-bench report. A unit that did
     not pass or lacks a reading makes the record ``fail``. ``judged_by``, when
-    given, is kept as the record's own account of the harness that judged it."""
+    given, is kept as the record's own account of the harness that judged it.
+
+    ``refined_report_path`` is the same bench rerun at a refined solver
+    setting (``klt-request --solver refined-currents``): the record then
+    carries spec Section 7.3's numerical check of every current window the
+    two runs share (:func:`numerical_check`), the refined report and request
+    retained beside the default ones."""
     report = json.loads(Path(report_path).read_text())
     source = provenance_of(report, point, backend, extra=extra)
     backend = source["backend"]
@@ -781,6 +873,30 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
              for u in units)
     status = "error" if not units else ("pass" if ok else "fail")
     stem = _stem(report_path)
+    companions = {}
+    numerical = None
+    if refined_report_path is not None:
+        refined_report = json.loads(Path(refined_report_path).read_text())
+        provenance_of(refined_report, point, backend, extra=extra)
+        default_request_path = staged_request(report_path)
+        refined_request_path = staged_request(refined_report_path)
+        default_request = json.loads(default_request_path.read_text())
+        refined_request = json.loads(refined_request_path.read_text())
+        if default_request["measurements"] != refined_request["measurements"]:
+            raise ValueError("the measurement definitions or grading window differ between settings")
+        settings = check_refinement(default_request, refined_request)
+        verify_execution(report, default_request)
+        verify_execution(refined_report, refined_request)
+        if any(report["environment"].get(k) != refined_report["environment"].get(k)
+               for k in (("engine_version",) if backend == "batch"
+                         else ("engine_version", "engine_build", "threads_per_worker"))):
+            raise ValueError("the two solver settings ran different simulator builds")
+        if backend == "batch" and len({worker_identity(*pair) for body in (report, refined_report)
+                                       for pair in unit_jobs(body)}) > 1:
+            raise ValueError("the workers that ran the two solver settings differ in simulator build or threads")
+        numerical = numerical_check(report, refined_report, settings)
+        companions = {"refined-klt-report.json": Path(refined_report_path),
+                      "refined-request.json": refined_request_path}
     rec = {
         "record_id": stem,
         "stage": "schematic",
@@ -790,20 +906,11 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
         **source,
         "corner": point.corner_id,
         "units": units,
+        **({"numerical_check": numerical} if numerical is not None else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
-    records = _store(report_path, experiment_dir, rec)
-    rows = "\n".join(f"| {u['code']} | {key} | {value} |" for u in units
-                     for key, value in u.items() if key not in ("code", "comparisons"))
-    held = "\n".join(f"| {u['code']} | {k} | {v} |" for u in units
-                     for k, v in u["comparisons"].items())
-    (records / f"{stem}.md").write_text(
-        f"# Oscillator timing record {stem}\n\n"
-        f"Schematic-stage characterization of design/rcosc.spice; it claims no spec-row signoff.\n\n"
-        f"- Status: **{status}** ({backend})\n- Corner: `{point.corner_id}`\n\n"
-        f"| Code | Reading | Value |\n|---|---|---|\n{rows}\n\n"
-        f"| Code | Comparison (proposed target) | Holds |\n|---|---|---|\n{held}\n"
-    )
+    records = _store(report_path, experiment_dir, rec, companions=companions)
+    (records / f"{stem}.md").write_text(_timing_markdown(stem, status, backend, point, units, numerical))
     return records / f"{stem}.json", rec
 
 
@@ -972,6 +1079,18 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
     return records / f"{stem}.json", rec
 
 
+def merged_manifest(report_path: Path, setting: str = "default") -> Path | None:
+    """The ``klt sim-merge`` manifest beside a merged report of ``setting``,
+    or ``None`` when none is there: the one a fresh merge stages
+    (``merge-manifest.json``) or, for the refined setting, the retained copy
+    a record keeps under its own name (``refined-merge-manifest.json``), so
+    a bundle replays with each setting's own manifest."""
+    here = Path(report_path).parent
+    names = ("refined-" + klt_sim.MERGE_MANIFEST, klt_sim.MERGE_MANIFEST) if setting == "refined" \
+        else (klt_sim.MERGE_MANIFEST,)
+    return next((here / name for name in names if (here / name).is_file()), None)
+
+
 def staged_request(report_path: Path) -> Path:
     """The ``klt sim`` request a report came from: the one staged beside it
     (a single request writes ``<name>.request.json`` next to its report), or
@@ -1064,13 +1183,22 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
     refined_source = provenance_of(refined_report, point, source["backend"], extra=extra)
     requests = {"default-request.json": staged_request(report_path),
                 "refined-request.json": staged_request(refined_report_path)}
-    # A default run submitted as several single-job members is recorded as
-    # the report `klt sim-merge` wrote over them; its manifest stays beside it.
+    # A run submitted as several single-job members is recorded as the report
+    # `klt sim-merge` wrote over them; its manifest stays beside it, at either
+    # solver setting (the refined one under its own retained name).
     manifest = report_path.parent / klt_sim.MERGE_MANIFEST
     if "merge" in report and not manifest.is_file():
         raise ValueError(f"a merged report needs its {klt_sim.MERGE_MANIFEST} beside it")
+    refined_manifest = merged_manifest(refined_report_path, "refined")
+    if "merge" in refined_report and refined_manifest is None:
+        raise ValueError(f"a merged refined report needs its {klt_sim.MERGE_MANIFEST} beside it")
+    if "merge" in report and "merge" in refined_report and manifest == refined_manifest:
+        raise ValueError("the merged default and refined reports each need their own manifest: "
+                         "stage the two merges in separate directories")
     companions = {**requests, "refined-klt-report.json": refined_report_path,
-                  **({klt_sim.MERGE_MANIFEST: manifest} if manifest.is_file() else {})}
+                  **({klt_sim.MERGE_MANIFEST: manifest} if manifest.is_file() else {}),
+                  **({"refined-" + klt_sim.MERGE_MANIFEST: refined_manifest}
+                     if refined_manifest is not None else {})}
     default_request, refined_request = (json.loads(path.read_text()) for path in requests.values())
     if default_request["measurements"] != refined_request["measurements"]:
         raise ValueError("the measurement definitions or grading window differ between settings")
@@ -1138,6 +1266,7 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         "running_clock": running,
         "report_problems": problems,
         **({"merge": report["merge"]} if "merge" in report else {}),
+        **({"refined_merge": refined_report["merge"]} if "merge" in refined_report else {}),
         **({"fleet": unrun} if unrun else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
@@ -1194,7 +1323,10 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         f"{'full sweep' if full else 'subset'} requested"
         + (f"; the default setting is {len(fleet_jobs(report))} fleet job(s) in "
            f"{report['merge']['shard_count']} shard(s) merged by `klt sim-merge`"
-           if "merge" in report else "") + "\n"
+           if "merge" in report else "")
+        + (f"; the refined setting is {len(fleet_jobs(refined_report))} fleet job(s) in "
+           f"{refined_report['merge']['shard_count']} shard(s) merged by `klt sim-merge`"
+           if "merge" in refined_report else "") + "\n"
         + head
         + f"\n| Comparison (proposed target) | Holds |\n|---|---|\n{comparisons}\n\n"
         f"| Code | f default (MHz) | f refined (MHz) | rises default | rises refined | period change (%) |\n|---|---|---|---|---|---|\n{rows}\n\n"

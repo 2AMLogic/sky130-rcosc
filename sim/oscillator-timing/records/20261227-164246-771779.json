@@ -1,0 +1,447 @@
+{
+  "record_id": "20261227-164246-771779",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: schematic-stage single-code startup, duty-cycle and supply-current readings. No spec row is signed off by this record.",
+  "status": "pass",
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1",
+      "body_sha256": "97e6c7fe0e7359657750b181f2bbb5d51a92e9d7a33d93cca0ce2c961c012a72"
+    },
+    "netlist_sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368"
+  },
+  "backend": "batch",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-1d9fdef34e07",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 125,
+      "client_submitted_at": "2026-12-27T16:10:38.129933Z",
+      "client_launched_at": "2026-12-27T16:11:36.201517Z",
+      "client_status_terminal_at": "2026-12-27T16:14:14.662295Z",
+      "client_collected_at": "2026-12-27T16:14:16.423186Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0,
+        "attempts": 0
+      },
+      "requested_max_workers": null,
+      "worker_max_workers": 8,
+      "runner_netlist_closure": [
+        {
+          "sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev890+g7f510ae0cc2a",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "crossings_value_from",
+          "measurements[].expr",
+          "corners.process[].sections[]",
+          "options.ngspice_init",
+          "analysis_overrides"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set numdgt=10",
+            "* measurements sha256=b2412461380ba506424eb7eb8bd0600878949d399331293e4198826f64d42008"
+          ],
+          "sha256": "sha256:a8c4c3fa332247e5660739e21a6f8bed4600b3daf6eda7649a325085426352bc"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": null,
+      "runner_corner_section_libs": [
+        {
+          "name": "sky130.lib.spice",
+          "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+        }
+      ],
+      "runner_osdi_preload": null,
+      "corner_ids": [
+        "ll/vt0=0.000_vt1=1.800_vt2=0.000_vt3=1.800_vt4=1.800_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C"
+      ],
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 1,
+        "job_unit_count": 1,
+        "per_unit_timeout_s": 1800.0,
+        "overhead_s": 120.0,
+        "job_bound_s": 1920.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 1,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "no_models_lib"
+      },
+      "corner_section_libs_comparison": {
+        "status": "match"
+      }
+    }
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev890+g7f510ae0cc2a",
+    "klt_git_commit": "7f510ae0cc2a12e3ebf0d8e7bf0e272eac5e2bd1",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:51Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "ll_25c_1.80v",
+  "units": [
+    {
+      "code": 218,
+      "status": "pass",
+      "f_clk_hz": 16012818.470927231,
+      "startup_s": 1.1069398492457668e-07,
+      "duty_min": 0.49491122581793023,
+      "duty_max": 0.4988301648023159,
+      "i_active_a": 9.78419e-05,
+      "i_standby_max_a": 7.1197e-09,
+      "i_standby_first_a": 7.1197e-09,
+      "i_standby_last_a": 7.10797e-09,
+      "i_standby_windows": 39,
+      "i_standby_peak_a": 7.26376e-09,
+      "clk_standby_max_v": 1.5829e-07,
+      "voh_v": 1.938373894,
+      "vol_v": -0.1132875052,
+      "comparisons": {
+        "R7_first_rise_le_2us": true,
+        "R8_duty_48_to_52pct": true,
+        "R9_active_le_120uA": true,
+        "R10_standby_le_200nA": true,
+        "R10_peak_le_200nA": true,
+        "R10_clk_below_0.1VDD": true,
+        "levels_0.1VDD_to_0.9VDD": true
+      }
+    }
+  ],
+  "numerical_check": {
+    "solver_settings": {
+      "default": {
+        "reltol": 0.001,
+        "abstol": 1e-12,
+        "vntol": 1e-06,
+        "chgtol": 1e-14,
+        "tmax_s": 2.0000000000000003e-10,
+        "analysis": "tran 0.05n 33.1u 0 0.2n"
+      },
+      "refined": {
+        "reltol": 0.0001,
+        "abstol": 1e-13,
+        "vntol": 1e-06,
+        "chgtol": 1e-15,
+        "tmax_s": 1.0000000000000002e-10,
+        "analysis": "tran 0.05n 33.1u 0 0.1n"
+      }
+    },
+    "codes": {
+      "218": {
+        "windows": {
+          "i_active": {
+            "previous_a": 9.78419e-05,
+            "refined_a": 9.76533e-05,
+            "dI_a": 1.8859999999999342e-07
+          },
+          "i_standby_00": {
+            "previous_a": 7.1197e-09,
+            "refined_a": 7.11971e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_01": {
+            "previous_a": 7.11883e-09,
+            "refined_a": 7.11884e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_02": {
+            "previous_a": 7.11804e-09,
+            "refined_a": 7.11805e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_03": {
+            "previous_a": 7.11732e-09,
+            "refined_a": 7.11732e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_04": {
+            "previous_a": 7.11666e-09,
+            "refined_a": 7.11666e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_05": {
+            "previous_a": 7.11605e-09,
+            "refined_a": 7.11605e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_06": {
+            "previous_a": 7.11549e-09,
+            "refined_a": 7.1155e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_07": {
+            "previous_a": 7.11498e-09,
+            "refined_a": 7.11499e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_08": {
+            "previous_a": 7.1145e-09,
+            "refined_a": 7.11451e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_09": {
+            "previous_a": 7.11404e-09,
+            "refined_a": 7.11406e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_10": {
+            "previous_a": 7.11362e-09,
+            "refined_a": 7.11366e-09,
+            "dI_a": 4.000000000034314e-14
+          },
+          "i_standby_11": {
+            "previous_a": 7.11324e-09,
+            "refined_a": 7.11328e-09,
+            "dI_a": 3.999999999951596e-14
+          },
+          "i_standby_12": {
+            "previous_a": 7.11289e-09,
+            "refined_a": 7.11291e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_13": {
+            "previous_a": 7.11255e-09,
+            "refined_a": 7.11257e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_14": {
+            "previous_a": 7.11223e-09,
+            "refined_a": 7.11225e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_15": {
+            "previous_a": 7.11192e-09,
+            "refined_a": 7.11194e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_16": {
+            "previous_a": 7.11163e-09,
+            "refined_a": 7.11166e-09,
+            "dI_a": 3.000000000046415e-14
+          },
+          "i_standby_17": {
+            "previous_a": 7.11137e-09,
+            "refined_a": 7.11139e-09,
+            "dI_a": 2.000000000058516e-14
+          },
+          "i_standby_18": {
+            "previous_a": 7.11112e-09,
+            "refined_a": 7.11114e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_19": {
+            "previous_a": 7.11088e-09,
+            "refined_a": 7.1109e-09,
+            "dI_a": 2.000000000058516e-14
+          },
+          "i_standby_20": {
+            "previous_a": 7.11066e-09,
+            "refined_a": 7.11067e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_21": {
+            "previous_a": 7.11044e-09,
+            "refined_a": 7.11046e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_22": {
+            "previous_a": 7.11023e-09,
+            "refined_a": 7.11025e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_23": {
+            "previous_a": 7.11004e-09,
+            "refined_a": 7.11006e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_24": {
+            "previous_a": 7.10987e-09,
+            "refined_a": 7.10987e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_25": {
+            "previous_a": 7.10969e-09,
+            "refined_a": 7.1097e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_26": {
+            "previous_a": 7.10952e-09,
+            "refined_a": 7.10952e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_27": {
+            "previous_a": 7.10936e-09,
+            "refined_a": 7.10936e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_28": {
+            "previous_a": 7.10921e-09,
+            "refined_a": 7.10921e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_29": {
+            "previous_a": 7.10906e-09,
+            "refined_a": 7.10906e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_30": {
+            "previous_a": 7.10892e-09,
+            "refined_a": 7.10892e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_31": {
+            "previous_a": 7.10878e-09,
+            "refined_a": 7.10878e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_32": {
+            "previous_a": 7.10864e-09,
+            "refined_a": 7.10865e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_33": {
+            "previous_a": 7.10852e-09,
+            "refined_a": 7.10852e-09,
+            "dI_a": 0.0
+          },
+          "i_standby_34": {
+            "previous_a": 7.10839e-09,
+            "refined_a": 7.10841e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_35": {
+            "previous_a": 7.10827e-09,
+            "refined_a": 7.10829e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_36": {
+            "previous_a": 7.10816e-09,
+            "refined_a": 7.10818e-09,
+            "dI_a": 1.999999999975798e-14
+          },
+          "i_standby_37": {
+            "previous_a": 7.10806e-09,
+            "refined_a": 7.10807e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_38": {
+            "previous_a": 7.10797e-09,
+            "refined_a": 7.10796e-09,
+            "dI_a": 9.99999999987899e-15
+          },
+          "i_standby_peak": {
+            "previous_a": 7.26376e-09,
+            "refined_a": 7.12086e-09,
+            "dI_a": 1.429000000000004e-10
+          }
+        },
+        "f_previous_hz": 16012818.470927231,
+        "f_refined_hz": 16022552.497215332,
+        "dF_hz": 9734.02628810145,
+        "max_standby_dI_a": 1.429000000000004e-10
+      }
+    },
+    "codes_missing_from_refined": [],
+    "codes_missing_from_default": [],
+    "charge_bound_q_c": null,
+    "margin_u_a": null,
+    "status": "unresolved",
+    "reason": "the charge bound q on each refined window's net charge is not derived, so the margin u = dI + q/D and the Section 7.3 grade stay unresolved"
+  },
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "7ecb9ac553ce5c573df06b6f25169e29e3a66a35",
+    "short": "7ecb9ac",
+    "branch": "feature/issue-15",
+    "dirty": true
+  },
+  "report_redacted": true
+}

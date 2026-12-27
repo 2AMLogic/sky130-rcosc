@@ -98,9 +98,40 @@ is the peak DUT draw). Every sliding window's mean is at most that peak, and
 a window starting between two measured starts differs from the measured one
 at the earlier start by at most 0.5 µs times the standby peak-to-peak current,
 so the two readings bound the windows the bench does not measure. `CLK_OUT`
-is read over the whole interval. Section 7.3's refined rerun and charge bound
-are not run; the records are characterization at ngspice's default
-tolerances.
+is read over the whole interval. The records are characterization at
+ngspice's default tolerances; Section 7.3's charge bound is not derived.
+
+Section 7.3's numerical check of the current integrals (2026-12-27) reruns
+the bench with `--solver refined-currents`: `reltol`, `abstol` and `chgtol`
+tenfold tighter (1e-4, 1e-13, 1e-15) and the maximum timestep halved
+(0.1 ns), `vntol` as it was. `osc-record --timing --refined-report <report>`
+then checks that the rerun is the refinement of the default request (same
+measurements, deck, transient with half the step, `reltol` tenfold tighter,
+one simulator build) and records, for every code at both settings, each
+current window's mean at the previous setting, at the refined one and
+`dI`: the active window, every standby window and the standby peak. Both
+runs are staged with a `--solver`, so the transient and the measurement
+stamp are echoed per unit and the record can verify them. Both are also
+staged with `--threads-per-worker 1`: klt pins a unit's OpenMP thread count
+only for the units that would share their host, and the one unit of a
+timing job keeps the worker's ambient setting, so its report carries no
+pin and the record cannot verify the thread setting the two runs executed
+with (it refuses such a pair). The charge bound `q` that turns `dI` into
+the margin `u = dI + q/D` is not derived, so the check is recorded
+`unresolved` whatever `dI` reads.
+
+```sh
+# the three Section 7.1 codes at both settings, one fleet job a unit
+python3 -m harness.cli klt-set-request oscillator-timing --corners tt --codes 139 \
+    --solver default --threads-per-worker 1 --timeout-s 1800 --capacity-retries 3 \
+    --supply "$(cat oscillator/testbench/supply_codes.txt)" --out "$PWD/oscillator-timing/_klt/s73b/default/tt-139"
+python3 -m harness.cli klt-set-request oscillator-timing --corners tt --codes 139 \
+    --solver refined-currents --threads-per-worker 1 --timeout-s 1800 --capacity-retries 3 \
+    --supply "$(cat oscillator/testbench/supply_codes.txt)" --out "$PWD/oscillator-timing/_klt/s73b/currents/tt-139"
+# run the printed commands, then:
+python3 -m harness.cli osc-record oscillator-timing oscillator-timing/_klt/s73b/default/out/tt/report.json \
+    --timing --corners tt --refined-report oscillator-timing/_klt/s73b/currents/out/tt/report.json
+```
 
 `--timeout-s 60` is about three times the 17 to 19 s a code-sweep unit took
 on the fleet's ngspice 47 (22 s on a local run). A job's units run together
@@ -440,6 +471,69 @@ must sit inside the checkout, or the collected report records its deck as a
 `external`, and `klt sim-merge` refuses the mixed shards. `--resume` on a
 member's directory does not follow a set's receipt: it submitted the two
 members again, and those duplicate jobs were cancelled.
+
+### The refined sweeps as single-job members (`--solver refined`)
+
+A refined unit takes 1400 to 1900 s and about 10 GiB (the eight-code
+brackets were OOM-killed above), so the refined sweeps are staged as
+single-job members with `--mem-per-worker-mb 10000`. That narrows the
+worker pool to five on the m6i.4xlarge the fleet assigns (64 GiB; the
+`tt` 148–153 member reports `worker_max_workers` 5), so a five-code member
+is one round of five workers, about 1900 s. A six-code member runs its
+sixth code alone in a second round: `tt` 148–153 took 3499 s for six codes
+of 1727 to 1796 s each, 100 s under the fleet's 3600 s ceiling, and a
+member of nine or more codes runs past it and is lost. Stage five codes a
+member, then; a member the fleet places on a 32 GiB instance runs two
+rounds and is lost too.
+`--codes` orders the members by what they bring: the codes nearest 16 MHz
+at each corner first (and the codes an earlier bracket lost), then outward.
+The members are merged per corner as the default ones are, with
+`klt-merge-request --as refined`, which writes the merged report and request
+under the refined names `osc-record --refined-report` reads; an earlier
+merged refined report stands as one shard of a later merge like a default
+one. Both merges are staged in separate directories, each with its own
+`merge-manifest.json`, which the recorder checks and retains (the refined
+one as `refined-merge-manifest.json`).
+
+```sh
+# tt's refined sweep, five codes a member, the codes nearest 16 MHz first
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt --solver refined \
+    --member-units 5 --mem-per-worker-mb 10000 --timeout-s 3500 --job-timeout-s 3600 \
+    --capacity-retries 3 --supply "$(cat oscillator/testbench/supply_codes.txt)" \
+    --codes 137-141,135-136,142-143,132-134,144-146,... --out "$PWD/oscillator-convergence/_klt/refined-members/tt"
+# run the printed `klt sim --batch-set ... --wait-for-capacity 600` over the
+# members in priority order (corner by corner in turn), then per corner:
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/_klt/refined-members/out2/tt-154-159/report.json ... \
+    --as refined --out "$PWD/oscillator-convergence/_klt/refined-members/merged-tt"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    <the corner's merged default klt-report.json> --corners tt \
+    --refined-report oscillator-convergence/_klt/refined-members/merged-tt/refined-klt-report.json
+```
+
+Stage the members under one root (`<root>/<corner>/<member>/`) and submit
+with `-o <root>/out` (or `out2` for a second set over the same members), so
+`klt-merge-request` finds each member's request beside the `out/` tree. A
+set may mark a member `not_launched` whose job the fleet then launches
+(`klt-sim-db430f9d6351`, 2026-12-27: `allocation_confirmed` in its
+`batch-receipt.json`, `running` by `--job-status`); collect such a member
+with `klt sim <request> --backend batch --attach <job id>` and include its
+report in the merge like any member's. Collect a job whose client is gone
+the same way, into the tree `klt sim` would have written (`-o <root>/out/
+<member>` for a set member, the request's own directory for a single
+request): `osc-record` and `klt-merge-request` find a report's request
+beside its `out/` tree or beside the report, and refuse one collected
+elsewhere (`no staged request beside`). A submission the client abandoned
+before the fleet launched it stays `pending` in S3 and holds a launch
+reservation; cancel it (`klt sim --cancel <job id>`) before staging it
+again.
+
+A six-code member was a coin flip at the ceiling on 2026-12-27: of the
+fifteen the earlier session submitted, five came home (3389 to 3582 s) and
+nine were killed at 3600 to 3624 s with every unit lost and nothing
+recovered, the tenth never launched. The five-code members that replaced
+them ran 1921 to 2002 s, one round.
 
 ngspice's default tolerances do not converge on this bench, at `tt` as at
 `ll`. In the retained `tt` pair (`runs/20261226-213934-1af240`) its

@@ -690,6 +690,7 @@ def cmd_klt_request(args: argparse.Namespace) -> int:
             tb, pdk, corners, out_dir, pdk_revision=pins.get("pdk_version"),
             backend=args.backend, supply_v=supply, timeout_s=args.timeout_s,
             job_timeout_s=args.job_timeout_s, mem_per_worker_mb=args.mem_per_worker_mb,
+            threads_per_worker=args.threads_per_worker,
             hosts=args.hosts, capacity_retries=args.capacity_retries, solver=args.solver,
         )
     except (OSError, ValueError) as exc:
@@ -755,6 +756,7 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
                 tb, pdk, [corner], out_root / name, pdk_revision=pins.get("pdk_version"),
                 request_name=name, supply_v=axis, timeout_s=args.timeout_s,
                 job_timeout_s=args.job_timeout_s, mem_per_worker_mb=args.mem_per_worker_mb,
+                threads_per_worker=args.threads_per_worker,
                 hosts=1 if args.member_units is not None else args.hosts,
                 capacity_retries=args.capacity_retries, announce=False,
                 solver=args.solver,
@@ -780,6 +782,10 @@ def cmd_klt_merge_request(args: argparse.Namespace) -> int:
     over the members' union into ``--out``, and prints the ``klt sim-merge``
     line that writes the merged report there as ``klt-report.json``, the
     file ``osc-record`` reads with its request and manifest beside it.
+    ``--as refined`` names both after the refined setting instead
+    (``refined-request.json``, ``refined-klt-report.json``), the form
+    ``osc-record --refined-report`` reads, so a corner's refined members
+    merge into one report the way its default ones do.
     """
     from . import oscrecord
 
@@ -792,22 +798,27 @@ def cmd_klt_merge_request(args: argparse.Namespace) -> int:
         except ValueError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
+    request_name, report_name = klt_sim.MERGE_NAMES[args.as_setting]
     try:
         manifest = klt_sim.merge_manifest(members, relative_to=out)
         request = klt_sim.merged_request([request for request, _ in members])
         out.mkdir(parents=True, exist_ok=False)
         klt_sim.write_request(manifest, out / klt_sim.MERGE_MANIFEST)
-        klt_sim.write_request(request, out / "default-request.json")
+        klt_sim.write_request(request, out / request_name)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     manifest_path = out / klt_sim.MERGE_MANIFEST
-    report = out / klt_sim.MERGED_REPORT
+    report = out / report_name
     print("run:")
     print("  " + klt_sim.merge_command(manifest_path, [path for _, path in members], report))
     print(f"merged report will be at: {report}")
-    print(f"then: python3 -m harness.cli osc-record {args.experiment} {report} --corners <corner> "
-          "--refined-report <refined report>")
+    if args.as_setting == "refined":
+        print(f"then: python3 -m harness.cli osc-record {args.experiment} <the corner's default report> "
+              f"--corners <corner> --refined-report {report}")
+    else:
+        print(f"then: python3 -m harness.cli osc-record {args.experiment} {report} --corners <corner> "
+              "--refined-report <refined report>")
     return 0
 
 
@@ -861,8 +872,10 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
             raise ValueError(f"{tb.experiment} has no osc-record mode")
         if args.timing != (mode == "timing"):
             raise ValueError("oscillator-timing requires --timing, which applies only to that experiment")
-        if bool(args.refined_report) != (mode == "convergence"):
-            raise ValueError("oscillator-convergence requires --refined-report, which applies only to that experiment")
+        if args.refined_report and mode == "sweep":
+            raise ValueError("--refined-report applies to the convergence and timing experiments only")
+        if args.refined_report is None and mode == "convergence":
+            raise ValueError("oscillator-convergence requires --refined-report")
         if args.set_report and mode != "sweep":
             raise ValueError("--set-report is supported only for a single oscillator code-sweep report")
         if args.supersedes and mode != "convergence":
@@ -882,7 +895,9 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
         else:
             common.update(claim=tb.claim, extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256})
             if mode == "timing":
-                path, rec = oscrecord.record_timing(report, tb.experiment_dir, **common)
+                path, rec = oscrecord.record_timing(
+                    report, tb.experiment_dir, refined_report_path=(
+                        absolute_path(args.refined_report) if args.refined_report else None), **common)
             else:
                 path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset,
                                              set_report=absolute_path(args.set_report) if args.set_report else None,
@@ -1028,6 +1043,10 @@ def build_parser() -> argparse.ArgumentParser:
                        help="each unit's peak memory in MiB (options.mem_per_worker_mb): the "
                             "worker pool is narrowed to what the instance holds, so a wide "
                             "pool of memory-heavy units is not OOM-killed")
+    p_klt.add_argument("--threads-per-worker", type=_int_at_least(1), default=None,
+                       help="pin every unit's OpenMP thread count (options.threads_per_worker, "
+                            "set num_threads=N); unset, a lone worker keeps the ambient setting "
+                            "and its report carries no pin to verify")
     p_klt.add_argument("--hosts", type=_int_at_least(1), default=None,
                        help="shard the units across this many fleet jobs (remote.hosts), so "
                             "each job's bound is --timeout-s times its own unit count")
@@ -1036,7 +1055,9 @@ def build_parser() -> argparse.ArgumentParser:
                             "first (batch.capacity_retries; klt sim's sharded default is 3)")
     p_klt.add_argument("--solver", choices=klt_sim.SOLVERS,
                        help="'refined' stages the spec Section 7.1 solver-convergence rerun of the request: "
-                            "reltol tenfold tighter and the maximum timestep halved")
+                            "reltol tenfold tighter and the maximum timestep halved; 'refined-currents' stages "
+                            "the Section 7.3 numerical rerun of the current transients: reltol, abstol and "
+                            "chgtol tenfold tighter and the maximum timestep halved")
     p_klt.add_argument("--allow-toolchain-drift", action="store_true",
                        help="stage despite PDK drift (the pins are not relaxed for a "
                             "malformed file)")
@@ -1053,7 +1074,11 @@ def build_parser() -> argparse.ArgumentParser:
                          help="the members' klt sim reports, each beside its staged request")
     p_merge.add_argument("--out", required=True,
                          help="directory to stage in (it must not exist); the merged report "
-                              "lands in it as klt-report.json")
+                              "lands in it as klt-report.json, or as refined-klt-report.json "
+                              "with --as refined")
+    p_merge.add_argument("--as", dest="as_setting", choices=("default", "refined"), default="default",
+                         help="which solver setting the members ran at, so the merged request and "
+                              "report take the names osc-record reads for it (default: default)")
     p_merge.set_defaults(func=cmd_klt_merge_request)
 
     p_set = sub.add_parser("klt-set-request",
@@ -1075,6 +1100,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="stated whole-job wall bound in seconds (as klt-request)")
     p_set.add_argument("--mem-per-worker-mb", type=float, default=None,
                        help="each unit's peak memory in MiB (as klt-request)")
+    p_set.add_argument("--threads-per-worker", type=_int_at_least(1), default=None,
+                       help="pin every unit's OpenMP thread count (as klt-request)")
     p_set.add_argument("--hosts", type=_int_at_least(1), default=None,
                        help="shard each member's units across this many fleet jobs")
     p_set.add_argument("--member-units", type=_int_at_least(1), default=None,
@@ -1110,7 +1137,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_osc.add_argument("--refined-report", default=None,
                        help="the report of the sweep's refined rerun (klt-request --solver refined) of the "
                             "same corner: judge every adjacent pair at both settings (spec Section 7.1) "
-                            "and write one convergence record")
+                            "and write one convergence record; with --timing, the report of the bench's "
+                            "refined-currents rerun, whose current windows the record compares (Section 7.3)")
     p_osc.add_argument("--supersedes", nargs=2, metavar=("RECORD_ID", "REASON"),
                        help="identify the earlier convergence record this record corrects and explain why")
     p_osc.add_argument("--set-report", default=None,
