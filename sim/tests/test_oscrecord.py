@@ -509,13 +509,15 @@ class ConvergenceTest(unittest.TestCase):
         self.assertEqual(check["pairs"][0]["solver_verdict"], "unresolved")
         self.assertFalse(check["comparisons"]["R3_direction_refined"])
 
-    def test_codes_missing_from_one_setting_are_named_and_grade_nothing(self):
+    def test_one_sided_pair_grades_only_the_setting_that_measured_it(self):
         check = oscrecord.convergence({48: 20.55e6}, {48: 20.57e6, 49: 20.5e6})
         self.assertEqual(check["codes_missing_from_default"], [49])
         self.assertFalse(check["comparisons"]["same_codes_both_settings"])
         self.assertEqual(check["pairs"], [])
         self.assertIsNone(check["comparisons"]["R3_pairs_pass"])
-        self.assertIsNone(check["comparisons"]["R3_direction_refined"])
+        self.assertIsNone(check["comparisons"]["R3_direction_default"])
+        self.assertIs(check["comparisons"]["R3_direction_refined"], True)
+        self.assertIs(check["comparisons"]["R3_step_le_80k_refined"], True)
 
     def test_pair_verdict_boundaries(self):
         self.assertEqual(oscrecord.pair_verdict(80e3, 0), "pass")
@@ -1013,6 +1015,82 @@ class ConvergenceTest(unittest.TestCase):
         self.assertFalse(oscrecord.same_grid({**tt, "temperature_c": [25]}, {**tt, "temperature_c": [-40]}))
         self.assertEqual(oscrecord._ranges([0, 1, 2, 5, 9, 10, 255]), "0-2, 5, 9-10, 255")
         self.assertEqual(oscrecord._ranges([]), "none")
+
+    def test_unpaired_violations_grade_the_whole_sweep_and_leave_the_shared_pair_intact(self):
+        whole = sweep(range(256))
+        whole[5] = whole[4] + 10_000  # a reversal followed by a step over 80 kHz
+        whole[140] += 25_000
+        whole[141] += 25_000  # a tie for nearest measured code
+        subset = {c: whole[c] for c in (140, 141)}
+        with tempfile.TemporaryDirectory() as tmp:
+            path, rec = self.subset_pair(Path(tmp), whole, subset, full=True)
+            for comparisons in (rec["convergence"]["comparisons"], rec["judge"]["comparisons"]):
+                for field in ("R3_direction", "R3_step_le_80k"):
+                    self.assertIs(comparisons[field + "_default"], False)
+                    self.assertIs(comparisons[field + "_refined"], True)
+            pair, = rec["convergence"]["pairs"]
+            self.assertEqual((pair["codes"], pair["solver_verdict"]), ([140, 141], "pass"))
+            estimate = rec["judge"]["point_estimates"]["default"]
+            self.assertEqual(estimate["nearest_measured_code"], 140)
+            self.assertEqual(estimate["nearest_measured_hz"], 16.025e6)
+            self.assertNotIn("code_opt", estimate)
+            self.assertEqual(rec["judge"]["calibration_status"], "unresolved")
+            self.assertIn("Nearest measured", path.with_suffix(".md").read_text())
+
+    def test_r3_step_magnitude_is_independent_of_direction(self):
+        values = {0: 16e6, 1: 16.01e6}
+        comparisons = oscrecord.convergence(values, values)["comparisons"]
+        self.assertIs(comparisons["R3_direction_default"], False)
+        self.assertIs(comparisons["R3_step_le_80k_default"], True)
+
+    def test_grid_containment_keeps_source_names_rows_and_other_corner_axes(self):
+        grid = {"process": ["tt"], "temperature_c": [25], "params": {"load": [20e-15]},
+                "supply_v": {"vvdd": [1.8, 1.8], "vt0": [0, 1.8]}}
+        subset = {**grid, "supply_v": {"vt0": [1.8], "vvdd": [1.8]}}
+        self.assertTrue(oscrecord.same_grid(grid, subset))
+        for change in ({"supply_v": {"vt1": [1.8], "vvdd": [1.8]}},
+                       {"supply_v": {"vt0": [1.7], "vvdd": [1.8]}},
+                       {"supply_v": {"vt0": [1.8], "vvdd": [1.8, 1.7]}},
+                       {"supply_v": {"vt0": [], "vvdd": []}},
+                       {"params": {"load": [25e-15]}}):
+            with self.subTest(change=change):
+                self.assertFalse(oscrecord.same_grid(grid, {**subset, **change}))
+        explicit = {"units": [{"process": "tt", "temperature_c": 25, "supply_v": {"vvdd": 1.8}}]}
+        self.assertTrue(oscrecord.same_grid(explicit, copy.deepcopy(explicit)))
+        self.assertFalse(oscrecord.same_grid(explicit, {**explicit, **subset}))
+        self.assertFalse(oscrecord.same_grid({"units": []}, {"units": []}))
+
+    def test_distinct_explicit_unit_stimuli_cannot_produce_a_solver_pass(self):
+        codes = (48, 49)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            paths = []
+            for setting, high in (("default", 1.8), ("refined", 1.7)):
+                units = []
+                body = report(*(unit(c, f_clk=hz, voh=1.8, vol=0) for c, hz in sweep(codes).items()))
+                for code, row in zip(codes, body["corners"]):
+                    rails = {name: values[0] for name, values in self.code_supply([code]).items()}
+                    rails["vt4"] = high
+                    units.append({"process": "tt", "temperature_c": 25, "supply_v": rails})
+                    row.update(supply_v=rails, corner_id=row["corner_id"].replace("vt4=1.800", f"vt4={high:.3f}"))
+                paths.append(self.write_run(home / setting, setting, body))
+                req_path = home / setting / f"{setting}.request.json"
+                req = json.loads(req_path.read_text())
+                req["corners"] = {"units": units}
+                req_path.write_text(json.dumps(req))
+            def record_pair():
+                return oscrecord.record_convergence(*paths, self.output_bench(home / "experiment"),
+                                                    point=POINT, full=False)
+
+            with self.assertRaisesRegex(ValueError, "same corners and models"):
+                record_pair()
+            # Even matching staged requests cannot vouch for different executed voltages.
+            original = json.loads((home / "default/default.request.json").read_text())
+            req["corners"] = original["corners"]
+            req_path.write_text(json.dumps(req))
+            with self.assertRaisesRegex(ValueError, "different executed stimuli"):
+                record_pair()
+            self.assertFalse((home / "experiment" / "records").exists())
 
 
 class BatchSetCommandTest(unittest.TestCase):
