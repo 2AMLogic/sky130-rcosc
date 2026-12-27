@@ -303,8 +303,10 @@ shard on a c7i.4xlarge) and refused every other launch
 (`batch_no_capacity`, limit `shared_vcpu_budget`: 96 vCPU in use and 128
 to 160 reserved of 224, the oldest reservation 46 h old). The refined `ll`
 key codes ran (370 to 560 s a unit) and, with the default rerun of the
-same eleven codes, gave the paired record above; the pending `tt` and `hh`
-jobs were cancelled so they hold no capacity. The default-only shards
+same eleven codes, gave the paired record above; the `hh` default key codes
+ran as well (11 units, 230 s on an m6i.4xlarge) but have no refined
+partner, and every job still pending at the end was cancelled so it holds
+no capacity. The default-only shards
 are not recorded: the paired recorder wants both settings' requests to
 carry the same corners, and a default sweep paired with a refined subset
 of it is refused ("the two solver settings did not use the same corners
