@@ -282,6 +282,50 @@ stays below 0.2 uV. These readings are at ngspice's default tolerances;
 Section 7.3's refined rerun and its charge bound are not run, and the
 transient ends at 33.1 us, so standby beyond that is unmeasured.
 
+**The same three codes on the fleet, with Section 7.3's numerical check of
+the current integrals (2026-12-27, batch fleet, one unit each, schematic
+stage, append-only).** Each code ran twice as its own fleet job on an
+m6i.4xlarge with the thread count pinned to one: the bench at ngspice's
+defaults (`reltol` 1e-3, `abstol` 1e-12, `chgtol` 1e-14, 0.2 ns maximum
+step) and again at `--solver refined-currents` (`reltol`, `abstol` and
+`chgtol` tenfold tighter, the step halved), as the spec's numerical check
+asks. `osc-record --timing --refined-report` keeps every current window's
+two means and their difference. Three records under
+`sim/oscillator-timing/records/`, each `pass` on the bench's comparisons:
+
+| Corner | Code | `CLK_OUT` default / refined (change) | First rise after `EN` | Duty | Active current | `dI` active | Standby first / last window | Largest standby-window `dI` | Standby peak / peak `dI` | Record |
+|---|---|---|---:|---|---:|---:|---|---:|---|---|
+| tt | 139 | 15.9837 / 16.0012 MHz (+17.49 kHz, +0.109 %) | 149 ns | 49.57 to 49.84 % | 86.31 uA | 69.3 nA (0.080 %) | 6.758 / 6.748 nA | 1.74 pA | 6.85 nA / 90.88 pA | `20261227-171200-266e01` |
+| tt_ll (fast passives) | 218 | 16.0128 / 16.0226 MHz (+9.73 kHz, +0.061 %) | 111 ns | 49.49 to 49.88 % | 97.84 uA | 188.6 nA (0.193 %) | 7.120 / 7.108 nA | 0.04 pA | 7.26 nA / 142.90 pA | `20261227-164246-771779` |
+| tt_hh (slow passives) | 48 | 16.0203 / 16.0276 MHz (+7.28 kHz, +0.045 %) | 192 ns | 49.60 to 49.84 % | 78.22 uA | 121.7 nA (0.156 %) | 5.745 / 5.733 nA | 0.39 pA | 5.82 nA / 69.57 pA | `20261227-171200-c3d447` |
+
+- **Standby windows.** Every one of the 39 windows at both settings reads
+  at most 7.12 nA, under the proposed 200 nA limit by a factor of 28, and
+  the refinement moves a window mean by at most 1.74 pA; the standby peak
+  moves by 143 pA at most (a single-sample reading, 6.85 to 6.76 nA at
+  `tt`). `CLK_OUT` stays at most 0.16 uV over 13.03 to 33.03 us, a
+  20 us measurement interval within the 30 us standby run, at both
+  settings. The sliding-window and peak readings of the local runs stand.
+- **Active current and frequency.** `dI` covers one fixed 1 to 3 us
+  window, not the three settled, period-aligned R9 windows, which are
+  outstanding. That window moves by 0.08 to
+  0.19 % of its reading under the refinement, far inside the 1 % margin
+  the spec asks of `u`, but `CLK_OUT` moves by 0.045 to 0.109 %, and at
+  `tt` the refined-currents reading of code 139 (16.0012 MHz) sits 863 ppm
+  above the Section 7.1 refined reading of the same code (15.9874 MHz,
+  `reltol` 1e-5 with `vntol` and `chgtol` tightened instead of `abstol`).
+  The two refinements are not the same setting, and the current bench
+  says nothing about period stability; which tolerance moves the mean is
+  for the Section 7.1 records to settle, not this one.
+- **What stays open.** The check is recorded `unresolved` at every code:
+  the charge bound `q` behind the margin `u = dI + q/D` is not derived,
+  the settling bound `r` of R9 is not established, and the 30 us
+  transient still ends at 33.1 us, so the sustained-standby bound is
+  unmeasured. The earlier fleet readings of the same three codes
+  (`20261227-154012-a2b2c7`, `20261227-154012-af8004`,
+  `20261227-154012-5104bc`) ran without the thread pin and without the
+  rerun; they stand as the unpinned default-setting readings.
+
 **Solver convergence (spec Section 7.1).** Both pairs were rerun on the
 keeper netlist at 25 °C and 1.80 V, with 20 fF on `CLK_OUT`. The signed
 step is `f(code) − f(code + 1)`. Each entry uses every complete period in
@@ -665,6 +709,61 @@ free. The refined subsets were then submitted on their own (`--hosts 1
 shards and submitted only codes 128 to 255, in two 64-unit shards each,
 which ran from 02:25 to 02:42Z. Every unit ran: 768 default and 61 refined.
 
+**The refined sweeps as five-code members (2026-12-27, batch fleet,
+schematic stage, append-only).** The earlier six-code members settled the
+sizing: with `mem_per_worker_mb` 10000 the fleet's m6i.4xlarge runs a pool
+of five, so a six-code member spends a second round on one code. Of the
+fifteen submitted at 15:25Z to 15:45Z, five came home (3389 to 3582 s),
+nine were killed at the 3600 s ceiling (3605 to 3624 s) with every unit
+lost and nothing recovered, and the four-code `tt` 0–3 never launched
+(`batch_poll_timeout`; cancelled). The remaining codes were staged as
+members of five codes or fewer (`--member-units 5`, the earlier subsets
+excluded so no two members hold a code), ordered outward from each
+corner's code nearest 16 MHz, and submitted in two `--batch-set` clients
+(three and two in flight). A five-code member ran 1862 to 2024 s, one
+round, its units 1659 to 1984 s. The fleet was oversubscribed throughout
+(20 to 50 launches waiting on the 640 vCPU budget), and two timing jobs
+were refused through their 600 s wait before a resubmission was admitted.
+Each corner's complete members are merged by `klt sim-merge --as refined`
+into one refined report and recorded against the corner's complete default
+sweep. Three convergence records under `sim/oscillator-convergence/records/`,
+each `fail` only because the refined setting holds a subset:
+
+| Corner | Codes at the refined setting (fleet jobs) | Adjacent steps there | Largest step | Nearest 16 MHz, default / refined | Period change | Record |
+|---|---|---|---|---|---|---|
+| tt | 108–117, 137–153, 160–170 (7) | 35, all strictly decreasing; 33 pairs `pass`, 2 `unresolved` | 53.9 kHz (137→138) | 139 (15.9877 / 15.9874 MHz, −0.077 / −0.079 %) | 0.0035 % | [20261227-182753-b3d4b9](../sim/oscillator-convergence/records/20261227-182753-b3d4b9.md) |
+| tt_hh (slow passives) | 28–32, 45–68 (6) | 27, all strictly decreasing, every pair `pass` | 39.1 kHz (28→29) | 48 (15.9966 / 15.9962 MHz, −0.022 / −0.024 %) | 0.0029 % | [20261227-182730-9e9cdd](../sim/oscillator-convergence/records/20261227-182730-9e9cdd.md) |
+| tt_ll (fast passives) | 205–209, 216–224 (3) | 12, all strictly decreasing; 10 pairs `pass`, 2 `unresolved` | 42.1 kHz (205→206) | 218 (16.0193 / 16.0188 MHz, +0.120 / +0.117 %) | 0.0036 % | [20261227-182754-eb57ba](../sim/oscillator-convergence/records/20261227-182754-eb57ba.md) |
+
+- **Direction and step at the refined setting (R3).** Every adjacent step
+  of every stretch is strictly decreasing at both settings, the largest
+  53.9 kHz at `tt` (the range branch's first step, 137 to 138), 42.1 kHz
+  at `ll` and 39.1 kHz at `hh`, all under 80 kHz with the solver interval
+  of about 0.6 to 1.2 kHz beside them. The running-clock check holds for
+  every refined code.
+- **Pairs left `unresolved` by an edge count.** At `tt` the pairs 115–116
+  and 116–117, and at `ll` 207–208 and 208–209, count one rising edge
+  differently at the two settings (272 against 271, 263 against 262): a
+  boundary period of the 16 us window falls in at one setting and out at
+  the other. The mean periods agree within 0.0036 %, so the pair is
+  unresolved on the edge-count check alone, as the recorder is built to
+  show.
+- **Calibration.** At all three corners the two settings now name the same
+  interior code nearest 16 MHz: 139 at `tt`, 48 at `hh` and 218 at `ll`
+  (`hh`'s earlier refined subset had named 47 because code 48 had been
+  OOM-killed). The largest mean-period change under refinement is 0.0036 %
+  (bound 0.05 %). Formal calibration stays unresolved: the independent
+  enclosures of Section 7.1 are missing, and the refined setting holds 38
+  of 256 codes at `tt`, 29 at `hh` and 14 at `ll`.
+- **Held out.** The one-code members `tt` 136 and `ll` 215 ran and passed
+  (872 and 855 s a unit, half the pooled time: a lone worker keeps the
+  host's ambient thread setting) but their workers reported no thread pin,
+  so the recorder cannot verify the setting they ran with and they are not
+  merged; both codes are absent from the refined stretches above and need a
+  rerun with `--threads-per-worker 1`. Two members (`tt` 105–107, `ll`
+  231–233) were still running when the records were taken; the remaining
+  members are staged but not submitted.
+
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and
@@ -740,25 +839,34 @@ sized so that neither option clips it.
   since 2026-12-27, with `reltol` 1e-5 as its refinement, and the sweeps
   are retaken at those settings. The recorded sweeps at ngspice's
   defaults fail the §7.1 comparison and stay as that setting's records.
-- **No paired sweep at the declared settings.** The three default-setting
-  sweeps at the declared settings are complete (2026-12-27, batch fleet):
-  every adjacent step strictly decreasing and under 80 kHz at `tt`, `ll`
-  and `hh`, 139, 218 and 48 nearest 16 MHz (15.9877, 16.0193 and
-  15.9966 MHz). The refined setting holds 6, 3 and 7 codes at `tt`, `ll`
-  and `hh`, each adjacent pair measured at both settings passing the solver
-  comparison with every shared code within 32 ppm under refinement. The
-  `tt` and `ll` point estimates agree at both settings, `hh` names 48 and
-  47; the complete refined sweeps that Section 6.3 needs before a
-  `code_opt` is calibrated are open at every corner, as are the
-  independent enclosures.
-- **Standby current after disable (recorded, met locally over 30 us).**
+- **No complete paired sweep at the declared settings.** The three
+  default-setting sweeps at the declared settings are complete (2026-12-27,
+  batch fleet): every adjacent step strictly decreasing and under 80 kHz at
+  `tt`, `ll` and `hh`, 139, 218 and 48 nearest 16 MHz (15.9877, 16.0193 and
+  15.9966 MHz). The refined setting holds 38, 14 and 29 codes at `tt`, `ll`
+  and `hh` (records `20261227-182753-b3d4b9`, `20261227-182754-eb57ba` and
+  `20261227-182730-9e9cdd`). Of the 35, 12 and 27 adjacent pairs measured at
+  both settings, 33, 10 and 27 pass the solver comparison and the rest are
+  `unresolved` on an edge count; every shared code moves under 36 ppm under
+  refinement. All three corners name the same nearest code at both settings.
+  The complete refined sweeps that Section 6.3 needs before a `code_opt` is
+  calibrated are open at every corner, as are the independent enclosures.
+- **Standby current after disable (recorded, met over a 30 us standby).**
   R10's proposed limit holds at the three codes measured on the committed
   netlist after the keepers were added, and at the Section 7.1 codes
   (`tt` 139, `ll` 218, `hh` 48) over 39 half-overlapping one-microsecond
-  windows spanning 10 to 30 us after disable, with the standby peak within
-  0.15 nA of the largest window mean. It is not yet shown at a calibrated
-  code (`code_opt` is not calibrated), the fleet has not run it, Section
-  7.3's refined rerun is not run, and standby beyond 33.1 us is unmeasured.
+  windows spanning 13.03 to 33.03 us, both locally (default setting) and
+  on the fleet (default and refined-currents settings). It is not yet shown at a calibrated
+  code (`code_opt` is not calibrated), Section 7.3's charge bound is not
+  derived, so that check is `unresolved`, and standby beyond 33.1 us is
+  unmeasured.
+- **Retained requests of two earlier records.** The `refined-request.json`
+  retained by `20261227-094722-907ee7` and `20261227-125012-97eee4` plans
+  codes 44 to 51, while the refined report beside it holds 45 to 52. The
+  records take each code from the report's own units, but their refined
+  provenance is wrong and `osc-record` now refuses to replay either bundle.
+  Both are kept as written; `20261227-182730-9e9cdd` is the current `hh`
+  record.
 - **Trim monotonicity remains open (R3).** On the previous netlist, the
   [1, 3] µs sweep showed one reversed step at `tt` (48 to 49, +6.4 kHz)
   and four at `ll` (up to +20 kHz). The two pairs rechecked on the keeper

@@ -15,6 +15,7 @@ and ``error`` when the report could not be read as a code sweep.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import hashlib
 import json
@@ -25,10 +26,11 @@ from pathlib import Path
 
 from . import klt_sim
 from .cornerprobe import executed_model_digests, retain_report
-from .corners import PvtPoint
+from .corners import Corner, CornerLibrary, PvtPoint
+from .pdk import SIM_DIR, _load_config
 from .report import record_exists
 from .targets import DUTY_MAX, DUTY_MIN, STARTUP_MAX_S, TARGET_FREQUENCY_HZ
-from .testbench import Testbench
+from .testbench import Testbench, load
 from .trim import TrimSweep, NonMonotoneTrim, calibrate, check_monotonicity
 
 #: Proposed target numbers the record compares against (spec Section 4,
@@ -70,12 +72,6 @@ def reading(unit: dict, name: str) -> float | None:
 _LABEL_RE = re.compile(r"^([^/]+)/.*vvdd=([\d.]+)V.*/(-?[\d.]+)C$")
 
 
-def _leaves(value) -> list:
-    """The leaves of a list a report holds a shard deep, as ``klt sim-merge``
-    nests them when one shard of a merge is itself a merged report."""
-    return [leaf for item in value for leaf in (_leaves(item) if isinstance(item, list) else [item])]
-
-
 def provenance_of(report: dict, point: PvtPoint, backend: str | None, *, extra: dict | None = None) -> dict:
     """What a record says about the run, read from the report itself.
 
@@ -92,7 +88,7 @@ def provenance_of(report: dict, point: PvtPoint, backend: str | None, *, extra: 
             # `klt sim-merge` writes one digest a shard (nested when a shard is
             # itself a merged report); every shard must have simulated the
             # selected DUT.
-            leaves = _leaves(digests)
+            leaves = klt_sim.shard_leaves(digests)
             matched = "merge" in report and bool(leaves) and all(d == expected for d in leaves)
         else:
             matched = expected == digests
@@ -313,28 +309,35 @@ def solver_settings(request: Mapping) -> dict:
     return settings
 
 
-def check_refinement(default: Mapping, refined: Mapping) -> dict:
-    """``{"default": ..., "refined": ...}`` solver settings of two staged
-    requests, or ``ValueError`` when the second is not the Section 7.1 rerun
-    of the first: the same transient (step, stop, start and ``uic``) with its
-    maximum timestep at most half, and ``reltol`` tenfold tighter."""
+def check_refinement(default: Mapping, refined: Mapping, *, solver: str = "refined") -> dict:
+    """Check the §7.1 convergence rerun or the §7.3 current rerun.
+
+    Section 7.1 allows a tighter ceiling and reltol. Section 7.3 prescribes
+    the exact changes staged by refined-currents, including unchanged vntol.
+    """
     before, after = solver_settings(default), solver_settings(refined)
-
-    def run(settings):
-        tran = klt_sim.parse_tran(settings["analysis"].partition(" ")[2])
-        return tran.tstep, tran.tstop, tran.tstart, tran.uic
-
-    if run(before) != run(after) or after["tmax_s"] > before["tmax_s"] / 2 * (1 + 1e-9):
+    currents = solver == "refined-currents"
+    section = "7.3" if currents else "7.1"
+    original = klt_sim.parse_tran(default["analysis"]["args"])
+    rerun = klt_sim.parse_tran(refined["analysis"]["args"])
+    half_step = original.tmax / 2
+    if (original != dataclasses.replace(rerun, tmax=original.tmax)
+            or rerun.tmax > half_step * (1 + 1e-9)
+            or (currents and not math.isclose(rerun.tmax, half_step))):
         raise ValueError(
-            f"the refined run is not the Section 7.1 rerun of the default one: "
+            f"the refined run is not the Section {section} rerun of the default one: "
             f"{before['analysis']!r} against {after['analysis']!r}"
         )
-    if after["reltol"] > before["reltol"] / 10 * (1 + 1e-9):
-        raise ValueError(
-            f"the refined run's reltol {after['reltol']:g} is not tenfold tighter than {before['reltol']:g}"
-        )
+    divisors = klt_sim.REFINEMENTS[solver]
+    for key in klt_sim.NGSPICE_DEFAULTS:
+        target = before[key] / divisors.get(key, 1)
+        if (currents and not math.isclose(after[key], target)) or (
+                key == "reltol" and after[key] > target * (1 + 1e-9)):
+            raise ValueError(f"Section {section} requires {key} {target:g}, got {after[key]:g}")
     original_options, refined_options = default.get("options") or {}, refined.get("options") or {}
-    if any(original_options.get(k) != refined_options.get(k) for k in ("ngspice_init", "threads_per_worker")):
+    pins = (original_options.get("threads_per_worker"), refined_options.get("threads_per_worker"))
+    if (original_options.get("ngspice_init") != refined_options.get("ngspice_init")
+            or (pins[0] != pins[1] and (currents or None not in pins))):
         raise ValueError("the solver runs use different initialization or thread settings")
     default_opts = original_options.get("ngspice_options", {})
     refined_opts = refined_options.get("ngspice_options", {})
@@ -398,54 +401,39 @@ def _reported_stimuli(report: Mapping) -> dict:
             for unit in report["corners"] if unit.get("status") == "pass"}
 
 
-def fleet_jobs(report: Mapping) -> list[Mapping | None]:
-    """The fleet job blocks of a batch report in shard order, ``None`` for a
-    shard that never launched or ran locally: the single-job block, the
-    ``fleet[]`` of a sharded run, or the per-shard ``remote`` list ``klt
-    sim-merge`` writes (each entry a job block, a shard run's ``fleet[]``,
-    ``None``, or the same list of a merged report standing as one shard)."""
-    remote = (report.get("environment") or {}).get("remote") or {}
-    out = []
-    for entry in _leaves(remote if isinstance(remote, list) else [remote]):
-        if isinstance(entry, Mapping) and "fleet" in entry:
-            out.extend(entry["fleet"])
+def pdk_config() -> dict:
+    """``sim/pdk.json`` (and its local override); no PDK install is needed."""
+    return _load_config(SIM_DIR)
+
+
+def verify_corner_models(request: Mapping, corner: Corner) -> None:
+    """The request must read ``corner``'s own model sections: its name alone
+    does not say what ran. The PDK's library and variant are ``sim/pdk.json``'s."""
+    config = pdk_config()
+    library = config["model_lib"]
+    models = request.get("models") or {}
+    if (models.get("lib") != library
+            or models.get("pdk") != (config.get("variant") or config.get("default_variant"))):
+        raise ValueError(f"the request's model library is not the configured {library}")
+    entries = (request.get("corners") or {}).get("process") or []
+    expected = list(zip(corner.sections, corner.libraries or (None,) * len(corner.sections)))
+    sections = entries[0].get("sections") if len(entries) == 1 and isinstance(entries[0], Mapping) else None
+    matches = (sections is not None and entries[0].get("name") == corner.name
+               and len(sections) == len(expected))
+    for got, (section, source) in zip(sections or [], expected):
+        lib = str(got.get("lib"))
+        if isinstance(source, CornerLibrary):
+            # written beside the request, wherever that was staged
+            same = Path(lib).name == source.filename
         else:
-            out.append(entry)
-    return out
+            same = lib == (source or library)
+        matches = matches and got.get("section") == section and same
+    if not matches:
+        raise ValueError(f"the request's model sections and libraries are not corner {corner.name!r}'s")
 
 
-def unit_jobs(report: Mapping) -> list[tuple[str, Mapping]]:
-    """``(corner_id, job)`` for every passing unit of a batch report: the fleet
-    job whose worker produced it. A shard that never launched is a ``null``
-    entry of ``remote.fleet``; its units did not pass and need no job."""
-    remote = (report.get("environment") or {}).get("remote") or {}
-    passing = [u["corner_id"] for u in report["corners"] if u.get("status") == "pass"]
-    if not isinstance(remote, list) and "fleet" not in remote:  # the single-job (unsharded) form
-        return [(corner_id, remote) for corner_id in passing]
-    jobs = [job for job in fleet_jobs(report) if job is not None]
-    out = []
-    for corner_id in passing:
-        owners = [job for job in jobs if corner_id in (job.get("corner_ids") or [])]
-        if len(owners) != 1:
-            raise ValueError(f"cannot tell which fleet job produced {corner_id}")
-        out.append((corner_id, owners[0]))
-    return out
-
-
-def worker_identity(corner_id: str, job: Mapping) -> tuple:
-    """The simulator build and thread setting of the worker that ran a unit."""
-    worker = job.get("worker_environment") or {}
-    simulator = worker.get("simulator") or {}
-    identity = (simulator.get("binary_sha256"), str(simulator.get("version_banner") or "").strip(),
-                worker.get("threads_per_worker"))
-    if not all(identity):
-        raise ValueError(f"the simulator build or thread setting of the worker that ran {corner_id} "
-                         "cannot be verified")
-    return identity
-
-
-def verify_execution(report: Mapping, request: Mapping) -> None:
-    """Check the runner's options, per-unit transient, and measurement definitions."""
+def verify_execution(report: Mapping, request: Mapping, *, verified: bool = False) -> set[tuple]:
+    """Check the execution evidence and return the builds and thread counts used."""
     env = report["environment"]
     if env.get("engine") != "ngspice":
         raise ValueError("convergence requires ngspice execution evidence")
@@ -463,17 +451,73 @@ def verify_execution(report: Mapping, request: Mapping) -> None:
     # In a batch report the client's init is only a placeholder. Read the
     # observed init of each job that supplied a passing unit.
     batch = env["backend"]["resolved"] == "batch"
-    inits = [env.get("ngspice_init") or {}]
+    identities = klt_sim.execution_identities(report, request["options"].get("threads_per_worker"),
+                                              verified=verified)
     if batch:
-        inits = [(job.get("worker_environment") or {}).get("ngspice_init") or {}
-                 for _, job in unit_jobs(report)]
+        jobs = klt_sim.unit_jobs(report)
+        inits = [(job.get("worker_environment") or {}).get("ngspice_init") or {} for _, job in jobs]
+        # The fleet can also supply the worker's own model digests. Require
+        # those to agree with the report before comparing the two runs.
+        models = executed_model_digests(report)
+        for corner_id, job in jobs:
+            sections = job.get("runner_corner_section_libs")
+            if (sections and "corner_section_libs" in models
+                    and [lib.get("sha256") for lib in sections] != models["corner_section_libs"]):
+                raise ValueError(f"{corner_id}: worker model digests differ from the report")
+    else:
+        inits = [env.get("ngspice_init") or {}]
     expected_init = request["options"].get("ngspice_init", [])
     stamp = klt_sim.measurement_stamp(request["measurements"])
     # klt may prepend its worker thread-count pin to the requested lines.
-    if stamp not in expected_init or not (inits or batch) or not all(
+    if stamp not in expected_init or not all(
             init.get("source") == "request" and (init.get("lines") or [])[-len(expected_init):] == expected_init
             for init in inits):
         raise ValueError("executed measurement definitions or grading window cannot be verified")
+    return identities
+
+
+def verify_pair(tb: Testbench, report: Mapping, refined_report: Mapping,
+                default_request: Mapping, refined_request: Mapping, *, solver: str,
+                corner: Corner) -> dict:
+    """Bind both settings to one bench, operating point and execution environment.
+
+    Each request must select ``corner``'s models, and each report must hold
+    its own request's rows in order; the two grids may differ in coverage."""
+    if default_request["measurements"] != refined_request["measurements"]:
+        raise ValueError("the measurement definitions or grading window differ between settings")
+    settings = check_refinement(default_request, refined_request, solver=solver)
+    if default_request["measurements"] != klt_sim.scalar_measurements(tb):
+        raise ValueError("the measured window or measurement definitions differ from the selected testbench")
+    kind, _, args = tb.analyses[0].strip().partition(" ")
+    if kind != "tran" or klt_sim.parse_tran(default_request["analysis"]["args"]) != klt_sim.parse_tran(args):
+        raise ValueError("the default transient differs from the selected testbench")
+    if default_request["options"].get("ngspice_options", {}) != klt_sim.ngspice_options(tb.options):
+        raise ValueError("the default solver options differ from the selected testbench")
+    models = executed_model_digests(report)
+    if solver == "refined-currents" and (not models or any(
+            not re.fullmatch(r"[0-9a-f]{64}", digest) for values in models.values() for digest in values)):
+        raise ValueError("the timing report needs executed model digests")
+    if (models != executed_model_digests(refined_report)
+            or not same_grid(default_request.get("corners"), refined_request.get("corners"))
+            or default_request.get("exclude") != refined_request.get("exclude")
+            or default_request.get("models") != refined_request.get("models")):
+        raise ValueError("the two solver settings did not use the same corners and models")
+    before, after = _reported_stimuli(report), _reported_stimuli(refined_report)
+    for code in before.keys() & after.keys():
+        if before[code] != after[code]:
+            raise ValueError(f"code {code}: different executed stimuli at the two solver settings")
+    if report["environment"].get("engine_version") != refined_report["environment"].get("engine_version"):
+        raise ValueError("the two solver settings ran different simulator builds")
+    for setting, body, request in (("default", report, default_request),
+                                   ("refined", refined_report, refined_request)):
+        verify_corner_models(request, corner)
+        klt_sim.verify_supply_rows(request, body, name=setting)
+    verified = solver == "refined-currents"
+    identities = (verify_execution(report, default_request, verified=verified)
+                  | verify_execution(refined_report, refined_request, verified=verified))
+    if len(identities) > 1:
+        raise ValueError("the workers that ran the two solver settings differ in simulator build or threads")
+    return settings
 
 
 def running_clock(times: list[float], start: float, stop: float) -> dict:
@@ -767,16 +811,154 @@ def timing_of(unit: dict, vdd: float) -> dict:
     return out
 
 
+def timing_readings(report: Mapping, request: Mapping, point: PvtPoint,
+                    setting: str) -> dict[int, dict[str, float]]:
+    """Require one passing unit per requested code and all its bench readings."""
+    if report.get("status") != "pass":
+        raise ValueError(f"{setting}: report status {report.get('status')!r}")
+    klt_sim.verify_supply_rows(request, report, name=setting)
+    expected = {m["name"] for m in request["measurements"]}
+    codes = {}
+    for unit in report["corners"]:
+        code = code_of(unit["corner_id"])
+        label = f"{setting} code {code}"
+        if unit.get("status") != "pass":
+            raise ValueError(f"{label}: unit status {unit.get('status')!r}")
+        if code in codes:
+            raise ValueError(f"{label}: duplicate code")
+        rails = unit["supply_v"]
+        if (unit["process"] != point.corner.name or unit["temperature_c"] != point.temp_c
+                or rails.get("vvdd") != point.vdd):
+            raise ValueError(f"{label}: operating point differs from {point.corner_id}")
+        if any(rails.get(f"vt{bit}") != (point.vdd if code >> bit & 1 else 0.0)
+               for bit in range(TRIM_BITS)):
+            raise ValueError(f"{label}: trim rails differ from the code")
+        readings = {}
+        for measurement in unit.get("measurements") or []:
+            name = str(measurement.get("name")).split(".")[-1]
+            if name not in expected:
+                continue
+            value = measurement.get("value")
+            if (name in readings or measurement.get("status") != "pass"
+                    or type(value) not in (int, float) or not math.isfinite(value)):
+                raise ValueError(f"{label}: invalid or duplicate {name} reading")
+            readings[name] = value
+        missing = expected - readings.keys()
+        if missing:
+            raise ValueError(f"{label}: missing readings {', '.join(sorted(missing))}")
+        if readings["f_clk"] <= 0:
+            raise ValueError(f"{label}: invalid f_clk reading")
+        codes[code] = readings
+    return codes
+
+
+def numerical_check(previous: Mapping, rerun: Mapping, settings: Mapping) -> dict:
+    """Compare complete §7.3 pairs. Without the charge bound q, u stays unresolved."""
+    if previous.keys() != rerun.keys():
+        raise ValueError("the timing runs must cover the same codes")
+    codes = {}
+    for code in sorted(previous):
+        old, new = previous[code], rerun[code]
+        windows = {}
+        for name in old:
+            if name == "i_active" or name.startswith("i_standby_"):
+                # The source delivers negative current. Record positive DUT draw.
+                windows[name] = {"previous_a": -old[name], "refined_a": -new[name],
+                                 "dI_a": abs(new[name] - old[name])}
+        codes[code] = {
+            "windows": windows,
+            "f_previous_hz": old["f_clk"], "f_refined_hz": new["f_clk"],
+            "dF_hz": abs(new["f_clk"] - old["f_clk"]),
+            "max_standby_window_dI_a": max(w["dI_a"] for n, w in windows.items()
+                                           if n.startswith("i_standby_") and n != "i_standby_peak"),
+            "standby_peak_dI_a": windows["i_standby_peak"]["dI_a"],
+        }
+    return {
+        "solver_settings": settings,
+        "codes": codes,
+        "codes_missing_from_refined": [],
+        "codes_missing_from_default": [],
+        "charge_bound_q_c": None,
+        "margin_u_a": None,
+        "status": "unresolved",
+        "reason": "the charge bound q on each refined window's net charge is not derived, so the "
+                  "margin u = dI + q/D and the Section 7.3 grade stay unresolved",
+    }
+
+
+def _timing_markdown(stem: str, status: str, backend: str, point: PvtPoint, units: list[dict],
+                     numerical: dict | None) -> str:
+    rows = "\n".join(f"| {u['code']} | {key} | {value} |" for u in units
+                     for key, value in u.items() if key not in ("code", "comparisons"))
+    held = "\n".join(f"| {u['code']} | {k} | {v} |" for u in units
+                     for k, v in u["comparisons"].items())
+    text = (
+        f"# Oscillator timing record {stem}\n\n"
+        f"Schematic-stage characterization of design/rcosc.spice; it claims no spec-row signoff.\n\n"
+        f"- Status: **{status}** ({backend})\n- Corner: `{point.corner_id}`\n\n"
+        f"| Code | Reading | Value |\n|---|---|---|\n{rows}\n\n"
+        f"| Code | Comparison (proposed target) | Holds |\n|---|---|---|\n{held}\n"
+    )
+    if numerical is None:
+        return text
+    settings = numerical["solver_settings"]
+    text += (
+        f"\n## Numerical check of the current integrals (spec Section 7.3)\n\n"
+        f"- Status: **{numerical['status']}**: {numerical['reason']}.\n"
+        f"- Previous setting: reltol {settings['default']['reltol']:g}, abstol {settings['default']['abstol']:g}, "
+        f"chgtol {settings['default']['chgtol']:g}, maximum timestep {settings['default']['tmax_s'] * 1e9:.3g} ns; "
+        f"refined: reltol {settings['refined']['reltol']:g}, abstol {settings['refined']['abstol']:g}, "
+        f"chgtol {settings['refined']['chgtol']:g}, maximum timestep {settings['refined']['tmax_s'] * 1e9:.3g} ns\n"
+    )
+    for code, entry in numerical["codes"].items():
+        text += (f"\nCode {code}: `CLK_OUT` {entry['f_previous_hz'] / 1e6:.4f} MHz previous, "
+                 f"{entry['f_refined_hz'] / 1e6:.4f} MHz refined ({entry['dF_hz'] / 1e3:.2f} kHz); "
+                 f"largest standby window `dI` {entry['max_standby_window_dI_a'] * 1e12:.3f} pA; "
+                 f"standby peak `dI` {entry['standby_peak_dI_a'] * 1e12:.3f} pA\n\n"
+                 "| Reading | Previous DUT draw | Refined DUT draw | dI |\n|---|---:|---:|---:|\n")
+        text += "\n".join(
+            f"| {name} | {w['previous_a'] * 1e12:.4f} pA | {w['refined_a'] * 1e12:.4f} pA | {w['dI_a'] * 1e12:.4f} pA |"
+            for name, w in entry["windows"].items()) + "\n"
+    return text
+
+
 def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
                   backend: str | None = None, claim: str, extra: dict | None = None,
-                  judged_by: dict | None = None) -> tuple[Path, dict]:
+                  judged_by: dict | None = None,
+                  refined_report_path: Path | None = None,
+                  tb: Testbench | None = None) -> tuple[Path, dict]:
     """Write the append-only record of a timing-bench report. A unit that did
     not pass or lacks a reading makes the record ``fail``. ``judged_by``, when
-    given, is kept as the record's own account of the harness that judged it."""
-    report = json.loads(Path(report_path).read_text())
+    given, is kept as the record's own account of the harness that judged it.
+
+    ``refined_report_path`` is the same bench rerun at a refined solver
+    setting (``klt-request --solver refined-currents``): the record then
+    carries spec Section 7.3's numerical check for every requested code.
+    Both reports and requests are retained. An incomplete pair is refused
+    before writing any files. By default the bench is loaded from the experiment."""
+    report = klt_sim.read_report(report_path)
+    if refined_report_path is not None:
+        tb = tb or load(experiment_dir)
+        extra = {**(extra or {}), "dut": tb.dut, "netlist_sha256": tb.netlist_sha256}
     source = provenance_of(report, point, backend, extra=extra)
     backend = source["backend"]
-    units = [timing_of(u, point.vdd) for u in report.get("corners", [])]
+    companions = {}
+    numerical = None
+    if refined_report_path is not None:
+        refined_report = klt_sim.read_report(refined_report_path)
+        provenance_of(refined_report, point, backend, extra=extra)
+        default_path = staged_request(report_path)
+        refined_path = staged_request(refined_report_path)
+        default_request = json.loads(default_path.read_text())
+        refined_request = json.loads(refined_path.read_text())
+        settings = verify_pair(tb, report, refined_report, default_request, refined_request,
+                               solver="refined-currents", corner=point.corner)
+        previous = timing_readings(report, default_request, point, "default")
+        rerun = timing_readings(refined_report, refined_request, point, "refined")
+        numerical = numerical_check(previous, rerun, settings)
+        companions = {"default-request.json": default_path, "refined-klt-report.json": refined_report_path,
+                      "refined-request.json": refined_path}
+    units = [timing_of(u, point.vdd) for u in report["corners"]]
     ok = all(u["status"] == "pass" and all(v is True for v in u["comparisons"].values())
              for u in units)
     status = "error" if not units else ("pass" if ok else "fail")
@@ -790,20 +972,12 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
         **source,
         "corner": point.corner_id,
         "units": units,
+        **({"numerical_check": numerical} if numerical is not None else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
-    records = _store(report_path, experiment_dir, rec)
-    rows = "\n".join(f"| {u['code']} | {key} | {value} |" for u in units
-                     for key, value in u.items() if key not in ("code", "comparisons"))
-    held = "\n".join(f"| {u['code']} | {k} | {v} |" for u in units
-                     for k, v in u["comparisons"].items())
-    (records / f"{stem}.md").write_text(
-        f"# Oscillator timing record {stem}\n\n"
-        f"Schematic-stage characterization of design/rcosc.spice; it claims no spec-row signoff.\n\n"
-        f"- Status: **{status}** ({backend})\n- Corner: `{point.corner_id}`\n\n"
-        f"| Code | Reading | Value |\n|---|---|---|\n{rows}\n\n"
-        f"| Code | Comparison (proposed target) | Holds |\n|---|---|---|\n{held}\n"
-    )
+    markdown = _timing_markdown(stem, status, backend, point, units, numerical)
+    records = _store(report_path, experiment_dir, rec, companions=companions, portable_paths=bool(companions))
+    (records / f"{stem}.md").write_text(markdown)
     return records / f"{stem}.json", rec
 
 
@@ -841,7 +1015,7 @@ def fleet_state(report: dict) -> dict | None:
     merged = isinstance(remote, list)
     states = []
     for index, entry in enumerate(remote if merged else [remote]):
-        for nested, block in enumerate(_leaves([entry])):
+        for nested, block in enumerate(klt_sim.shard_leaves([entry])):
             state = _unrun_shards(block)
             if state is not None:
                 states.append({"index": index, **({"nested": nested} if isinstance(entry, list) else {}),
@@ -972,6 +1146,44 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
     return records / f"{stem}.json", rec
 
 
+def merged_manifest(report_path: Path, setting: str = "default") -> Path | None:
+    """The ``klt sim-merge`` manifest beside a merged report of ``setting``,
+    or ``None`` when none is there: the one a fresh merge stages
+    (``merge-manifest.json``) or, for the refined setting, the retained copy
+    a record keeps under its own name (``refined-merge-manifest.json``), so
+    a bundle replays with each setting's own manifest."""
+    here = Path(report_path).parent
+    names = ("refined-" + klt_sim.MERGE_MANIFEST, klt_sim.MERGE_MANIFEST) if setting == "refined" \
+        else (klt_sim.MERGE_MANIFEST,)
+    return next((here / name for name in names if (here / name).is_file()), None)
+
+
+def verify_manifest(path: Path, report: Mapping) -> None:
+    """Match the ordered shard pins and corner lists emitted by klt sim-merge."""
+    manifest = json.loads(path.read_text())
+    merge = report["merge"]
+    shards = manifest.get("shards")
+    if (manifest.get("schema_version") != 1 or merge.get("schema_version") != 1
+            or not isinstance(shards, list) or not shards or len(shards) != merge.get("shard_count")
+            or len(shards) != len(merge.get("shards", []))):
+        raise ValueError(f"{path}: manifest does not match the merged report's shards")
+    ids = set()
+    corners = []
+    for shard, recorded in zip(shards, merge["shards"]):
+        expected = shard.get("corners")
+        digest = shard.get("request_sha256")
+        if (not shard.get("id") or shard["id"] in ids or not shard.get("request")
+                or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or not isinstance(expected, list) or not expected
+                or any(shard.get(key) != recorded.get(key) for key in ("id", "request", "request_sha256"))
+                or len(expected) != recorded.get("corner_count")):
+            raise ValueError(f"{path}: manifest shard {shard.get('id')!r} differs from the merged report")
+        ids.add(shard["id"])
+        corners.extend(expected)
+    if len(set(corners)) != len(corners) or corners != [u["corner_id"] for u in report["corners"]]:
+        raise ValueError(f"{path}: manifest corner coverage differs from the merged report")
+
+
 def staged_request(report_path: Path) -> Path:
     """The ``klt sim`` request a report came from: the one staged beside it
     (a single request writes ``<name>.request.json`` next to its report), or
@@ -1061,47 +1273,30 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
     report = json.loads(Path(report_path).read_text())
     refined_report = json.loads(Path(refined_report_path).read_text())
     source = provenance_of(report, point, backend, extra=extra)
-    refined_source = provenance_of(refined_report, point, source["backend"], extra=extra)
+    provenance_of(refined_report, point, source["backend"], extra=extra)
     requests = {"default-request.json": staged_request(report_path),
                 "refined-request.json": staged_request(refined_report_path)}
-    # A default run submitted as several single-job members is recorded as
-    # the report `klt sim-merge` wrote over them; its manifest stays beside it.
-    manifest = report_path.parent / klt_sim.MERGE_MANIFEST
-    if "merge" in report and not manifest.is_file():
-        raise ValueError(f"a merged report needs its {klt_sim.MERGE_MANIFEST} beside it")
-    companions = {**requests, "refined-klt-report.json": refined_report_path,
-                  **({klt_sim.MERGE_MANIFEST: manifest} if manifest.is_file() else {})}
+    companions = {**requests, "refined-klt-report.json": refined_report_path}
+    manifests = []
+    for setting, body, path in (("default", report, report_path),
+                                ("refined", refined_report, refined_report_path)):
+        if "merge" not in body:
+            continue
+        manifest = merged_manifest(path, setting)
+        if manifest is None:
+            label = "merged refined report" if setting == "refined" else "merged report"
+            raise ValueError(f"a {label} needs its {klt_sim.MERGE_MANIFEST} beside it")
+        if any(manifest.samefile(other) for other, _ in manifests):
+            raise ValueError("the merged default and refined reports each need their own manifest: "
+                             "stage the two merges in separate directories")
+        manifests.append((manifest, body))
+        name = klt_sim.MERGE_MANIFEST if setting == "default" else "refined-" + klt_sim.MERGE_MANIFEST
+        companions[name] = manifest
+    for manifest, body in manifests:
+        verify_manifest(manifest, body)
     default_request, refined_request = (json.loads(path.read_text()) for path in requests.values())
-    if default_request["measurements"] != refined_request["measurements"]:
-        raise ValueError("the measurement definitions or grading window differ between settings")
-    settings = check_refinement(default_request, refined_request)
-    if default_request["measurements"] != klt_sim.scalar_measurements(tb):
-        raise ValueError("the measured window or measurement definitions differ from the selected testbench")
-    kind, _, args = tb.analyses[0].strip().partition(" ")
-    if kind != "tran" or klt_sim.parse_tran(default_request["analysis"]["args"]) != klt_sim.parse_tran(args):
-        raise ValueError("the default transient differs from the selected testbench")
-    if default_request["options"].get("ngspice_options", {}) != klt_sim.ngspice_options(tb.options):
-        raise ValueError("the default solver options differ from the selected testbench")
-    # On batch the top-level build fields aggregate the shards, so the builds
-    # are compared worker by worker below instead.
-    batch = source["backend"] == "batch"
-    fields = ("engine_version",) if batch else ("engine_version", "engine_build", "threads_per_worker")
-    if any(report["environment"].get(k) != refined_report["environment"].get(k) for k in fields):
-        raise ValueError("the two solver settings ran different simulator builds")
-    if (source["provenance"]["executed_model_digests"] != refined_source["provenance"]["executed_model_digests"]
-            or not same_grid(default_request.get("corners"), refined_request.get("corners"))
-            or default_request.get("exclude") != refined_request.get("exclude")
-            or default_request.get("models") != refined_request.get("models")):
-        raise ValueError("the two solver settings did not use the same corners and models")
-    before, after = _reported_stimuli(report), _reported_stimuli(refined_report)
-    for code in before.keys() & after.keys():
-        if before[code] != after[code]:
-            raise ValueError(f"code {code}: different executed stimuli at the two solver settings")
-    verify_execution(report, default_request)
-    verify_execution(refined_report, refined_request)
-    if batch and len({worker_identity(*pair) for body in (report, refined_report)
-                      for pair in unit_jobs(body)}) > 1:
-        raise ValueError("the workers that ran the two solver settings differ in simulator build or threads")
+    settings = verify_pair(tb, report, refined_report, default_request, refined_request, solver="refined",
+                           corner=point.corner)
     units = report.get("corners", [])
     refined_units = refined_report.get("corners", [])
     problems = unit_problems(units) + [f"refined: {line}" for line in unit_problems(refined_units)]
@@ -1138,6 +1333,7 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         "running_clock": running,
         "report_problems": problems,
         **({"merge": report["merge"]} if "merge" in report else {}),
+        **({"refined_merge": refined_report["merge"]} if "merge" in refined_report else {}),
         **({"fleet": unrun} if unrun else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
@@ -1192,9 +1388,12 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         f"- Status: **{status}** ({source['backend']})\n- Corner: `{point.corner_id}`\n"
         f"- Units: {len(default_codes)} code(s) at the default setting, {len(refined_codes)} at the refined one; "
         f"{'full sweep' if full else 'subset'} requested"
-        + (f"; the default setting is {len(fleet_jobs(report))} fleet job(s) in "
+        + (f"; the default setting is {len(klt_sim.fleet_jobs(report))} fleet job(s) in "
            f"{report['merge']['shard_count']} shard(s) merged by `klt sim-merge`"
-           if "merge" in report else "") + "\n"
+           if "merge" in report else "")
+        + (f"; the refined setting is {len(klt_sim.fleet_jobs(refined_report))} fleet job(s) in "
+           f"{refined_report['merge']['shard_count']} shard(s) merged by `klt sim-merge`"
+           if "merge" in refined_report else "") + "\n"
         + head
         + f"\n| Comparison (proposed target) | Holds |\n|---|---|\n{comparisons}\n\n"
         f"| Code | f default (MHz) | f refined (MHz) | rises default | rises refined | period change (%) |\n|---|---|---|---|---|---|\n{rows}\n\n"

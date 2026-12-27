@@ -59,7 +59,16 @@ KLT_DIR = "_klt"
 #: testbench's own; ``refined`` is the solver-convergence rerun of spec
 #: Section 7.1: ``reltol`` tenfold tighter and the maximum timestep halved,
 #: with tighter ``vntol`` and ``chgtol`` and the original ``abstol``.
-SOLVERS = ("default", "refined")
+#: ``refined-currents`` is the numerical rerun of the current transients of
+#: Section 7.3: ``reltol``, ``abstol`` and ``chgtol`` tenfold tighter and the
+#: maximum timestep halved, ``vntol`` as it was.
+SOLVERS = ("default", "refined", "refined-currents")
+#: The tolerances each refinement divides by ten (``chgtol`` by a thousand
+#: in the Section 7.1 one), the maximum timestep halved in both.
+REFINEMENTS = {
+    "refined": {"reltol": 10, "vntol": 10, "chgtol": 1000},
+    "refined-currents": {"reltol": 10, "abstol": 10, "chgtol": 10},
+}
 #: ngspice's own defaults, what a request that names no option runs with.
 NGSPICE_DEFAULTS = {"reltol": 1e-3, "abstol": 1e-12, "vntol": 1e-6, "chgtol": 1e-14}
 
@@ -293,6 +302,7 @@ def build_request(
     timeout_s: float | None = None,
     job_timeout_s: float | None = None,
     mem_per_worker_mb: float | None = None,
+    threads_per_worker: int | None = None,
     hosts: int | None = None,
     capacity_retries: int | None = None,
     capture: Sequence[str] | None = None,
@@ -326,14 +336,21 @@ def build_request(
     ``options.mem_per_worker_mb``) so the worker pool is narrowed to what
     the instance holds; without it a wide pool of memory-heavy units is
     OOM-killed on a small instance.
+    ``threads_per_worker`` pins every unit's OpenMP thread count
+    (``options.threads_per_worker``, ``set num_threads=<N>``). Left unset, klt
+    pins only the units that would share their host and a lone worker keeps
+    the ambient setting, so the worker reports no pin and a record cannot
+    verify the thread setting a one-unit run executed with.
     ``capture`` names node vectors whose waveforms the run brings home
     (``options.waveforms`` / ``waveform_vectors``); ``klt sim`` refuses
     waveforms for ``analysis_steps[]``, so such a request is scalar and the
     testbench must have exactly one analysis.
-    ``solver`` is ``"default"`` (the testbench's own settings) or
-    ``"refined"``, the solver-convergence rerun of spec Section 7.1:
-    the manifest's effective relative tolerance divided by ten and the maximum
-    timestep of every transient halved (:func:`refined_analysis`).
+    ``solver`` is ``"default"`` (the testbench's own settings), ``"refined"``,
+    the solver-convergence rerun of spec Section 7.1 (the manifest's effective
+    relative tolerance divided by ten and the maximum timestep of every
+    transient halved, :func:`refined_analysis`), or ``"refined-currents"``,
+    the numerical rerun of the current transients of spec Section 7.3
+    (:data:`REFINEMENTS`).
     Manifest ``params``, and a fragment that reads the harness-owned PVT
     parameters, have no request equivalent and are refused rather than
     dropped.
@@ -353,6 +370,10 @@ def build_request(
         or mem_per_worker_mb <= 0
     ):
         raise ValueError(f"mem_per_worker_mb must be a positive number of MiB, got {mem_per_worker_mb!r}")
+    if threads_per_worker is not None and (
+        isinstance(threads_per_worker, bool) or not isinstance(threads_per_worker, int) or threads_per_worker < 1
+    ):
+        raise ValueError(f"threads_per_worker must be a positive integer or None, got {threads_per_worker!r}")
     for name, value, least in (("hosts", hosts, 1), ("capacity_retries", capacity_retries, 0)):
         if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < least):
             raise ValueError(f"{name} must be an integer >= {least} or None, got {value!r}")
@@ -381,7 +402,7 @@ def build_request(
         kind, _, args = tb.analyses[0].strip().partition(" ")
         steps = None
         analysis = {"kind": kind, "args": args.strip()}
-        if solver == "refined":
+        if solver in REFINEMENTS:
             analysis = refined_analysis(**analysis)
     else:
         steps = analysis_steps(tb.analyses, tb.measure)
@@ -411,12 +432,11 @@ def build_request(
                        keep_artifacts=True)
     if tb.options:
         options["ngspice_options"] = ngspice_options(tb.options)
-    if solver == "refined":
+    if solver in REFINEMENTS:
         original = options.get("ngspice_options", {})
         refined = effective_tolerances(original)
-        refined["reltol"] /= 10
-        refined["vntol"] /= 10
-        refined["chgtol"] /= 1000
+        for key, divisor in REFINEMENTS[solver].items():
+            refined[key] /= divisor
         if min(refined.values()) <= 0:
             raise ValueError("refined solver tolerance underflowed")
         options["ngspice_options"] = {**original, **refined}
@@ -426,6 +446,8 @@ def build_request(
         options["timeout_s"] = timeout_s
     if mem_per_worker_mb is not None:
         options["mem_per_worker_mb"] = mem_per_worker_mb
+    if threads_per_worker is not None:
+        options["threads_per_worker"] = threads_per_worker
     models = {"pdk": pdk.variant, "lib": pdk.model_lib_rel}
     if pdk.design_include_rel:
         models["param_file"] = pdk.design_include_rel
@@ -449,7 +471,7 @@ def build_request(
         request["analysis_steps"] = [
             {
                 "name": step.name,
-                "analysis": (refined_analysis(step.kind, step.args) if solver == "refined"
+                "analysis": (refined_analysis(step.kind, step.args) if solver in REFINEMENTS
                              else {"kind": step.kind, "args": step.args}),
                 "measurements": [{"name": name, "expr": expr} for name, expr in step.measurements],
             }
@@ -538,6 +560,12 @@ def write_request(request: Mapping, path: Path) -> Path:
 #: report, and the merged report's own name (the one a record retains).
 MERGE_MANIFEST = "merge-manifest.json"
 MERGED_REPORT = "klt-report.json"
+#: The staged request and merged report of each solver setting a merge is
+#: recorded as: the names ``osc-record`` looks for beside a report.
+MERGE_NAMES = {
+    "default": ("default-request.json", MERGED_REPORT),
+    "refined": ("refined-request.json", "refined-klt-report.json"),
+}
 
 
 def planned_supply(request: Mapping) -> dict[str, list[float]] | None:
@@ -550,6 +578,107 @@ def planned_supply(request: Mapping) -> dict[str, list[float]] | None:
             or len(corners.get("temperature_c") or []) != 1):
         return None
     return supply
+
+
+def shard_leaves(value) -> list:
+    """The leaves of a list a report holds a shard deep, as ``klt sim-merge``
+    nests them when one shard of a merge is itself a merged report."""
+    return [leaf for item in value for leaf in (shard_leaves(item) if isinstance(item, list) else [item])]
+
+
+def fleet_jobs(report: Mapping) -> list[Mapping | None]:
+    """The fleet job blocks of a batch report in shard order, ``None`` for a
+    shard that never launched or ran locally: the single-job block, the
+    ``fleet[]`` of a sharded run, or the per-shard ``remote`` list ``klt
+    sim-merge`` writes (each entry a job block, a shard run's ``fleet[]``,
+    ``None``, or the same list of a merged report standing as one shard)."""
+    remote = (report.get("environment") or {}).get("remote") or {}
+    out = []
+    for entry in shard_leaves(remote if isinstance(remote, list) else [remote]):
+        if isinstance(entry, Mapping) and "fleet" in entry:
+            out.extend(entry["fleet"])
+        else:
+            out.append(entry)
+    return out
+
+
+def unit_jobs(report: Mapping) -> list[tuple[str, Mapping]]:
+    """``(corner_id, job)`` for every passing unit of a batch report: the fleet
+    job whose worker produced it. A shard that never launched is a ``null``
+    entry of ``remote.fleet``; its units did not pass and need no job."""
+    remote = (report.get("environment") or {}).get("remote") or {}
+    passing = [u["corner_id"] for u in report["corners"] if u.get("status") == "pass"]
+    if not isinstance(remote, list) and "fleet" not in remote:  # the single-job (unsharded) form
+        if "corner_ids" in remote and any(c not in remote["corner_ids"] for c in passing):
+            raise ValueError("cannot tell which fleet job produced a passing corner")
+        return [(corner_id, remote) for corner_id in passing]
+    jobs = [job for job in fleet_jobs(report) if job is not None]
+    out = []
+    for corner_id in passing:
+        owners = [job for job in jobs if corner_id in (job.get("corner_ids") or [])]
+        if len(owners) != 1:
+            raise ValueError(f"cannot tell which fleet job produced {corner_id}")
+        out.append((corner_id, owners[0]))
+    return out
+
+
+def worker_identity(corner_id: str, job: Mapping) -> tuple:
+    """The simulator build and thread setting of the worker that ran a unit."""
+    worker = job.get("worker_environment") or {}
+    simulator = worker.get("simulator") or {}
+    identity = (simulator.get("binary_sha256"), str(simulator.get("version_banner") or "").strip(),
+                worker.get("threads_per_worker"))
+    if not all(identity) or type(identity[2]) is not int or identity[2] < 1:
+        raise ValueError(f"the simulator build or thread setting of the worker that ran {corner_id} "
+                         "cannot be verified")
+    # Some versions also echo the worker's thread pin in the init lines.
+    for line in (worker.get("ngspice_init") or {}).get("lines") or []:
+        if line.startswith("set num_threads=") and line != f"set num_threads={identity[2]}":
+            raise ValueError(f"{corner_id}: worker thread count conflicts with ngspice initialization")
+    return identity
+
+
+def execution_identities(report: Mapping, pin: int | None, *, verified: bool = False) -> set[tuple]:
+    """Check any requested thread count against the workers that supplied passing units.
+
+    ``verified`` also refuses a local run that does not identify its simulator
+    build and thread count, which a fleet worker must do in any case
+    (:func:`worker_identity`): two unknown settings are not a matching pair.
+    """
+    env = report["environment"]
+    if env["backend"]["resolved"] == "batch":
+        identities = {worker_identity(*pair) for pair in unit_jobs(report)}
+    else:
+        build = env.get("engine_build") or {}
+        threads = env.get("threads_per_worker")
+        if verified and not (env.get("engine_version") and build.get("binary_sha256")
+                             and build.get("version_banner") and type(threads) is int and threads >= 1):
+            raise ValueError("the simulator build or thread setting of the local run cannot be verified")
+        identities = {(env.get("engine_version"), json.dumps(env.get("engine_build"), sort_keys=True), threads)}
+    if pin is not None and (type(pin) is not int or pin < 1 or any(
+            type(count) is not int or count != pin for _, _, count in identities)):
+        raise ValueError(f"executed threads_per_worker differs from the requested pin {pin}")
+    return identities
+
+
+def verify_supply_rows(request: Mapping, report: Mapping, *, name: str) -> None:
+    """Match each unit to its planned process, temperature and unrounded supply row."""
+    supply = planned_supply(request)
+    if supply is None:
+        raise ValueError(f"{name}: expected a single-corner, single-temperature supply sweep")
+    rows = len(next(iter(supply.values())))
+    if not rows or any(len(values) != rows for values in supply.values()):
+        raise ValueError(f"{name}: invalid supply axis")
+    units = report["corners"]
+    if len(units) != rows:
+        raise ValueError(f"{name}: {len(units)} unit(s) for a request planning {rows}")
+    process = request["corners"]["process"][0]
+    process = process if isinstance(process, str) else process["name"]
+    for index, unit in enumerate(units):
+        if (unit.get("process") != process
+                or unit.get("temperature_c") != request["corners"]["temperature_c"][0]
+                or unit.get("supply_v") != {key: values[index] for key, values in supply.items()}):
+            raise ValueError(f"{name}: unit {index} is not row {index} of the request")
 
 
 def merge_manifest(members: Sequence[tuple[Path, Path]], *, relative_to: Path) -> dict:
@@ -565,31 +694,27 @@ def merge_manifest(members: Sequence[tuple[Path, Path]], *, relative_to: Path) -
     request's units in order (each unit's process, supply row and temperature
     checked against the request), or when two members hold the same corner.
     """
-    shards, seen = [], set()
+    shards, seen, ids = [], set(), set()
     for request_path, report_path in members:
         request_path, report_path = Path(request_path), Path(report_path)
         request = json.loads(request_path.read_text())
         report = read_report(report_path)
+        verify_supply_rows(request, report, name=str(report_path))
         units = report["corners"]
-        supply = planned_supply(request)
-        if supply is None:
-            raise ValueError(f"{request_path}: a merge takes single-corner, single-temperature requests")
-        rows = len(next(iter(supply.values())))
-        if len(units) != rows:
-            raise ValueError(f"{report_path}: {len(units)} unit(s) for a request planning {rows}")
-        process = request["corners"]["process"][0]
-        process = process if isinstance(process, str) else process["name"]
-        for index, unit in enumerate(units):
-            if (unit.get("process") != process
-                    or unit.get("temperature_c") != request["corners"]["temperature_c"][0]
-                    or unit.get("supply_v") != {name: values[index] for name, values in supply.items()}):
-                raise ValueError(f"{report_path}: unit {index} is not row {index} of {request_path.name}")
+        for unit in units:
             if unit["corner_id"] in seen:
                 raise ValueError(f"{report_path}: {unit['corner_id']} is held by two members")
             seen.add(unit["corner_id"])
+        name = (request_path.name[: -len(".request.json")] if request_path.name.endswith(".request.json")
+                else request_path.stem)
+        # prior merges all stage their request under one name; ids must differ
+        shard_id, number = name, 1
+        while shard_id in ids:
+            number += 1
+            shard_id = f"{name}-{number}"
+        ids.add(shard_id)
         shards.append({
-            "id": request_path.name[: -len(".request.json")] if request_path.name.endswith(".request.json")
-            else request_path.stem,
+            "id": shard_id,
             "request": os.path.relpath(request_path, relative_to),
             "request_sha256": hashlib.sha256(request_path.read_bytes()).hexdigest(),
             "corners": [unit["corner_id"] for unit in units],
@@ -607,17 +732,36 @@ def portable_request(path: Path) -> dict:
     return json.loads(text.replace(str(path.parent.resolve()) + "/", "$REQUEST_DIR/"))
 
 
-def merged_request(requests: Sequence[Path]) -> dict:
+def merged_request(requests: Sequence[Path], *, reports: Sequence[Path] | None = None) -> dict:
     """The request over the union of the member ``requests``, in their order:
     the first member's request with the supply rows of every member
     concatenated, submitted as one job a member. Members must agree on
-    everything but their supply rows, their ``remote`` sharding and the
+    everything but their supply rows, their ``remote`` sharding, the
     fleet's capacity retries (``batch.capacity_retries``, a submission policy
-    that never reaches the deck); each is read with its own staging directory
+    that never reaches the deck) and the worker pool's memory sizing
+    (``options.mem_per_worker_mb``, a scheduling hint that narrows the pool
+    and never reaches the deck either; the merged request keeps the first
+    member's); each is read with its own staging directory
     as ``$REQUEST_DIR``, as a retained request has it, so a member staged
     elsewhere (or committed earlier) compares equal. The merged request is
-    written in that form."""
+    written in that form.
+
+    A pinned member can extend an older, unpinned sweep only with execution
+    evidence. Check each worker against the pin before putting that common
+    thread count in the union. Without reports, require identical pins.
+    """
     bodies = [portable_request(path) for path in requests]
+    pins = {body.get("options", {}).get("threads_per_worker") for body in bodies} - {None}
+    if reports is not None and pins:
+        if len(pins) != 1 or len(reports) != len(bodies):
+            raise ValueError("a pinned merge needs one thread count and a report for each member")
+        pin, = pins
+        for body, path in zip(bodies, reports):
+            report = read_report(path)
+            if not report["corners"] or any(u.get("status") != "pass" for u in report["corners"]):
+                raise ValueError(f"{path}: a pinned merge requires every unit to pass")
+            execution_identities(report, pin)
+            body["options"]["threads_per_worker"] = pin
     first, *rest = bodies
     if planned_supply(first) is None:
         raise ValueError("a merge takes single-corner, single-temperature requests")
@@ -625,11 +769,16 @@ def merged_request(requests: Sequence[Path]) -> dict:
     def apart(item: Mapping, keys: Sequence[str]) -> dict:
         return {k: v for k, v in item.items() if k not in keys}
 
+    def scheduling(body: Mapping) -> dict:
+        """The body without what only told the fleet how to run the job."""
+        options = apart(body.get("options") or {}, ("mem_per_worker_mb",))
+        return {**apart(body, ("corners", "remote", "batch", "options")), **({"options": options} if options else {})}
+
+    def batch(body: Mapping) -> dict:
+        return apart(body.get("batch") or {}, ("capacity_retries",))
+
     def same_grid(a: Mapping, b: Mapping) -> bool:
-        def batch(body: Mapping) -> dict:
-            return apart(body.get("batch") or {}, ("capacity_retries",))
-        return (apart(a, ("corners", "remote", "batch")) == apart(b, ("corners", "remote", "batch"))
-                and batch(a) == batch(b)
+        return (scheduling(a) == scheduling(b) and batch(a) == batch(b)
                 and apart(a["corners"], ("supply_v",)) == apart(b["corners"], ("supply_v",)))
 
     for body, path in zip(rest, requests[1:]):

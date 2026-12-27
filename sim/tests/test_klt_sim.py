@@ -246,6 +246,15 @@ class BuildRequestTests(PdkTestCase):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "mem_per_worker_mb"):
                 self.build(["tt"], mem_per_worker_mb=bad)
 
+    def test_a_pinned_thread_count_reaches_every_unit(self):
+        self.assertNotIn("threads_per_worker", self.build(["tt"])["options"])
+        request = self.build(["tt"], timeout_s=60, threads_per_worker=1)
+        self.assertEqual(request["options"]["threads_per_worker"], 1)
+        self.assertEqual(request["options"]["timeout_s"], 60)
+        for bad in (0, -1, "1", True, 1.0):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "threads_per_worker"):
+                self.build(["tt"], threads_per_worker=bad)
+
     def test_a_design_include_becomes_the_model_parameter_file(self):
         pdk_with_include = dataclasses.replace(
             self.pdk, design_include_rel="libs.tech/ngspice/design.spice"
@@ -980,6 +989,30 @@ class CliTests(PdkTestCase):
         )
         self.assertEqual(rc, 1)
         self.assertIn("mem_per_worker_mb", stderr)
+
+    def test_klt_request_pins_the_thread_count(self):
+        out = self.tmp / "threads"
+        rc, _, stderr = self.run_cli(
+            "klt-request", str(self.experiment), "--out", str(out), "--threads-per-worker", "1",
+        )
+        self.assertEqual((rc, stderr), (0, ""))
+        request = json.loads((out / "pdk-corner-probes.request.json").read_text())
+        self.assertEqual(request["options"]["threads_per_worker"], 1)
+        bad = self.tmp / "bad"
+        with self.assertRaises(SystemExit) as stop, contextlib.redirect_stderr(io.StringIO()):
+            self.run_cli(
+                "klt-request", str(self.experiment), "--out", str(bad), "--threads-per-worker", "0"
+            )
+        self.assertEqual(stop.exception.code, 2)
+        self.assertFalse(bad.exists())
+        rc, _, stderr = self.run_cli(
+            "klt-set-request", str(self.experiment), "--out", str(self.tmp / "set"),
+            "--threads-per-worker", "2",
+        )
+        self.assertEqual((rc, stderr), (0, ""))
+        for directory in (self.tmp / "set").iterdir():
+            request = json.loads((directory / f"{directory.name}.request.json").read_text())
+            self.assertEqual(request["options"]["threads_per_worker"], 2)
 
     def staged_members(self, out: Path, *selection: str) -> dict:
         """``{member directory: corner names its request holds}`` of one
