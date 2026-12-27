@@ -314,6 +314,88 @@ and models"). One member report of the set described its fleet-run units
 as `local-parallel` (klayout-tools#11407); an `--attach --collect-partial`
 report of the same shards was labelled correctly.
 
+**Section 7.1 sweeps of the revised bank (2026-12-27, batch fleet).** The
+complete default-setting sweep at each passive point (256 codes; `tt` in two
+128-unit shards, `ll` and `hh` as the 128-unit shard the set finished plus
+two resumed 64-unit shards) and a refined subset at each (the eleven key
+codes and the codes bracketing 16 MHz: 19 codes at `tt` and `ll`, 23 at
+`hh`, one shard each), on m6i.4xlarge workers under ngspice 47 at 25 C,
+1.80 V and 20 fF, every complete period in [5.015, 21.015] us. A default
+unit took a median 107 to 115 s, a refined one 495 to 525 s. Three
+convergence records under `sim/oscillator-convergence/records/`, each
+`fail`: the refined setting holds a subset, and the default one is not
+converged.
+
+| Corner | Codes, default / refined | Default setting | Refined setting | Code nearest 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 256 / 19 | 21.395 to 11.577 MHz; 12 reversed steps (to +38.2 kHz) and 15 over 80 kHz (to 132.5 kHz); not monotone | strictly decreasing; largest step 57.4 kHz (128 to 129) | none / 139 (15.9870 MHz, residual 0.081 %) | `20261227-022610-e462b9` |
+| tt_ll (fast passives) | 256 / 19 | 26.031 to 14.678 MHz; 16 reversed steps (to +27.8 kHz) and 15 over 80 kHz (to 211.1 kHz); not monotone | strictly decreasing; largest step 66.6 kHz (128 to 129) | none / 218 (16.0184 MHz, 0.115 %) | `20261227-024825-9925e7` |
+| tt_hh (slow passives) | 256 / 23 | 17.920 to 9.280 MHz; monotone, 3 steps over 80 kHz (85.0 to 90.8 kHz) | strictly decreasing; largest step 50.6 kHz (128 to 129) | 47 (16.0039 MHz, 0.025 %) / 48 (15.9958 MHz, 0.026 %) | `20261227-024825-b3a879` |
+
+- **Reference span (R4).** The complete `tt` default sweep reaches 11.577 to
+  21.395 MHz, inside R4's 12.0 to 20.64 MHz with about 3.6 % below and 3.7 %
+  above, and 16 MHz falls between codes 138 and 139 with every other code on
+  its side of the target: 139 unused codes at the low end and 116 at the
+  high end. At `ll` the target falls between 218 and 219 (219 / 36 unused)
+  and at `hh` between 47 and 48 (48 / 207): interior at both passive
+  extremes at tt MOS, no clip.
+- **Step and direction (R3).** At the refined setting every adjacent pair
+  measured is strictly decreasing at all three corners (13, 13 and 17
+  pairs); the largest step is 66.6 kHz at `ll`, the upper band's first, and
+  57.4 kHz at `tt` and 50.6 kHz at `hh`; the fine steps near 16 MHz are 52 to
+  54 kHz at `tt`, 39 kHz at `ll` and 34 to 36 kHz at `hh`. The `ll` key pairs
+  read the same steps as the record above, to 0.1 kHz. At the default
+  setting the sweeps scatter: 72 to 91 ps rms a code (median per corner, up
+  to 138 ps), and 41 of the 61 refined codes move 0.05 % or more under
+  refinement. No paired solver comparison passes at `tt`; two each do at
+  `ll` and `hh`; the rest are unresolved. A reversal pairs with an overshoot
+  on the next step (code 0 to 1 reads +38.2 kHz and 1 to 2 −132.5 kHz at
+  `tt`, against +49.0 and +48.7 kHz refined): the solver's code-dependent
+  bias, not the bank.
+- **Calibration.** The refined estimates name 139 at `tt`, 218 at `ll` and 48
+  at `hh`, each from an adjacent bracket, all interior, with residuals of
+  0.026 to 0.115 %. Only `hh` calibrates at the default setting (47, 0.025 %),
+  and it names the neighbouring code, so the two settings disagree there by
+  one code. The combined calibration is unresolved at all three corners, and
+  Section 7.1's independent enclosures are still missing.
+- **Levels and running clock.** VOH at least 1.846 V and VOL at most −0.021 V
+  on every unit; the running-clock check holds at both settings at all three
+  corners (cycle over mean frequency 0.9925 to 1.0075 at the default
+  setting, 1.0000 to 1.0000 refined).
+
+**Which refinement steadies the bench (local probe, not a record).** Four
+single units at `tt`, code 140, one solver setting each, on the dispatch
+worker under ngspice 47; requests and reports retained under
+`sim/oscillator-convergence/runs/20261227-011648-local-probe-tt140/`:
+
+| Setting | Period rms | `CLK_OUT` | Runtime |
+|---|---:|---:|---:|
+| manifest default: reltol 1e-3, 0.2 ns step | 45.1 ps | 15.931685 MHz | 408 s |
+| refined: reltol 1e-4, 0.1 ns step | 0.12 ps | 15.933902 MHz | 1755 s |
+| reltol 1e-3, 0.1 ns step | 22.8 ps | 15.895220 MHz | 606 s |
+| reltol 1e-4, 0.2 ns step | 0.17 ps | 15.934645 MHz | 1580 s |
+
+Halving the maximum timestep alone leaves the scatter and moves the mean
+0.24 % further from the refined period; tightening `reltol` alone at the
+0.2 ns step is as steady as the refined run and within 47 ppm of it, at 90 %
+of its cost. Steadiness is bought with the tolerance, not the step, so a
+converged default unit costs about what the refined one does today. The
+manifest's default setting is a bench decision with that fleet cost; it is
+not changed here.
+
+**Fleet, 2026-12-27.** Submitted at 01:08Z as one `--batch-set
+--wait-for-capacity 600` of six members: the three default sweeps
+(`--hosts 2`, 128 units a shard) and the three refined subsets. The second
+shard of `ll` and of `hh` was refused through its 600 s wait and left
+pending in S3, so the set was stopped at 01:56Z and those two jobs
+cancelled, after which the fleet showed no launch reservations and 96 vCPU
+free. The refined subsets were then submitted on their own (`--hosts 1
+--wait-for-capacity 3300`) and all three admitted within about two minutes;
+`tt` was collected with `--attach` on its shard map, and `ll` and `hh` with
+`--resume` on the set's member directories, which harvested the finished
+shards and submitted only codes 128 to 255, in two 64-unit shards each,
+which ran from 02:25 to 02:42Z. Every unit ran: 768 default and 61 refined.
+
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and
@@ -367,21 +449,28 @@ sized so that neither option clips it.
   upper band's step by construction (`sim/tests/test_trim_bank.py`); its
   local spot checks are under the bound, and at `ll`, the binding passive
   corner, its six Section 7.1 key pairs at the refined setting are strictly
-  decreasing with a largest step of 66.6 kHz. The full sweeps at both
-  settings are not recorded, so R3 is undecided for it.
-- **The default solver setting is not converged at `tt` (recorded).** On
-  the `tt` pair above the default setting's periods scatter by about
-  100 ps rms cycle to cycle against under 1 ps refined, and the two codes'
-  mean periods move by 0.079 % and 0.245 % under refinement. The pair check
-  sums both codes' changes, so a default sweep at this setting cannot pass
-  it at `tt` whatever the step is; the refined setting's periods are steady,
-  which is what the spot checks above are not.
-- **No full sweep of the committed netlist.** The four full sweeps are of
-  the netlist before the keepers, the three timing records and two
-  Section 7.1 pairs of the keeper netlist, and the revised bank has eight
-  local spot checks, three timing readings and the `ll` Section 7.1 key
-  pairs above. Until its sweeps are taken on the Section 7.1 window at
-  both settings, no `code_opt` is calibrated and R3 is undecided for it.
+  decreasing with a largest step of 66.6 kHz. On the fleet (2026-12-27) the
+  refined subsets at all three passive points are strictly decreasing, with
+  largest steps of 57.4, 66.6 and 50.6 kHz over 13 to 17 pairs each, while
+  the complete default-setting sweeps are not monotone at `tt` and `ll` and
+  read 15 steps over 80 kHz at each. The complete refined sweep is not
+  recorded at any corner, so R3 is undecided for it.
+- **The default solver setting is not converged (recorded).** On the complete
+  default sweeps of 2026-12-27 the periods scatter 72 to 91 ps rms a code
+  (median per corner, up to 138 ps), 12 steps reverse at `tt` and 16 at `ll`,
+  and 41 of the 61 codes rerun refined move 0.05 % or more, so no paired
+  solver comparison passes at `tt` and two each do at `ll` and `hh`. The
+  local probe above shows that `reltol`, not the maximum step, buys the
+  steadiness, at the refined unit's cost. The manifest's default setting is
+  unchanged; a default sweep at it cannot meet Section 7.1 on this bench.
+- **No complete refined sweep of the committed netlist.** The three complete
+  default-setting sweeps and the refined subsets (19, 19 and 23 codes) of
+  2026-12-27 are the Section 7.1 records of the revised bank. The refined
+  setting names 139 at `tt`, 218 at `ll` and 48 at `hh` as the codes nearest
+  16 MHz, each from an adjacent bracket; the default setting names none at
+  `tt` and `ll` and 47 at `hh`. The complete refined sweep that Section 6.3
+  needs before a `code_opt` is calibrated is open at every corner, as are
+  the independent enclosures.
 - **Standby current after disable (recorded, met locally).** R10's
   proposed limit holds at the three codes measured on the committed
   netlist after the keepers were added; it is not yet shown at a

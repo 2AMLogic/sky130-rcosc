@@ -44,7 +44,11 @@ arithmetic locates nearest 16 MHz, 140 at `tt`, 218 at `ll` and 54 at `hh`
 (`oscillator-timing/records/20261226-235135-792e34`,
 `20261227-000214-479505`, `20261227-000214-08153d`), and its Section 7.1
 key pairs at `ll` at both settings in
-`oscillator-convergence/records/20261227-001822-4d1fe3`.
+`oscillator-convergence/records/20261227-001822-4d1fe3`. Its complete
+default-setting Section 7.1 sweeps and refined subsets at all three corners
+(2026-12-27, batch fleet) are `oscillator-convergence/records/20261227-022610-e462b9`
+(`tt`), `20261227-024825-9925e7` (`ll`) and `20261227-024825-b3a879` (`hh`):
+the refined setting places 16 MHz nearest codes 139, 218 and 48.
 
 ```sh
 # the three corners in one fleet submission, each a full 256-code sweep in
@@ -148,6 +152,17 @@ definitions identified in the runner's init file. Both runs must use the
 same grading window and measurements as the selected testbench. The default
 run must match the manifest's transient and options, and both transients must
 cover the entire grading window. The convergence experiment requires both reports.
+The two requests need not hold the same codes: the refined run may cover a
+subset of the default sweep's (the fleet admits the cheaper default shards
+more readily than the refined ones). The recorder then requires the same
+process sections, temperatures and models, and every refined unit to be a
+unit of the default request; the codes the two runs share are paired and the
+rest are listed on the record's `Coverage` line and under
+`convergence.codes_missing_from_*`. Each setting is graded by the codes it
+really holds: one with every code is a full sweep whatever `--subset` says,
+one without is graded as a spot check, and a record asked for a full sweep
+states per setting whether the sweep is complete. The status is `fail` while
+either setting lacks codes, so an unrun shard stays visible.
 
 Read the pair table for a subset. Its solver interval is the refined signed
 step plus or minus the sum of the two absolute frequency changes. A solver
@@ -193,29 +208,82 @@ use 442 periods for code 1 and 441 for code 2 at each setting. The new
 transient and edge counts. A second refinement and independent frequency
 bounds are still outstanding.
 
-The fleet sizing estimate for the full §7.1 sweeps uses the original local
-spot checks. A 21 µs unit took about 60 s at the default setting and 310 to 395 s refined locally, where
-the 3 us sweep unit takes 10 s against its 17 to 24 s on the fleet. On the
-shared dispatch worker the retained `tt` pair took 174 s a unit at the
-default setting and 722 to 726 s refined, two units at a time. Scale
-from the larger figures and a 256-code default sweep is about 4 jobs and
-a refined one about 16 jobs of 16 units each per corner, each job under
-the 3600 s ceiling. The staged forms for the revised bank are
-`--hosts 4 --timeout-s 400 --job-timeout-s 3600` (default, 64 units a job,
-about 8 rounds on the fleet's 8-wide pool) and, for the refined setting,
-the key codes only: `--hosts 2 --timeout-s 1800 --job-timeout-s 3600` over
-codes 0, 1, 2, 63, 64, 127, 128, 129, 191, 192 and 255, six units a job in
-one round. `sim/README.md`'s 3 us figures above do not apply to this bench.
+The revised bank's Section 7.1 records (2026-12-27, batch fleet) pair a
+complete default-setting sweep with a refined subset of its codes: the key
+codes and the codes bracketing 16 MHz, 19 at `tt` and `ll` and 23 at `hh`.
+Each is `fail` because the refined setting holds a subset and the default
+sweep is not converged (`design/design-notes.md`).
 
-The default setting is not steady at `tt`. In the retained `tt` pair
-(`runs/20261226-213934-1af240`) its periods scatter by about 100 ps rms
-cycle to cycle (min to max about 0.5 ns) while the refined run's periods
-agree to under 1 ps, and the two codes' mean periods move by 0.079 % and
-0.245 % under refinement. The pair check sums both codes' changes into
-`solver delta`, so at this corner a default sweep at this setting cannot
-pass it whatever the step is. Tightening the manifest's default setting is
-a bench decision with fleet cost (the refined units are already four times
-the default ones); it is not made here.
+| Corner | Codes default / refined | Nearest 16 MHz, default / refined | Largest refined step | Record |
+|---|---|---|---|---|
+| tt | 256 / 19 | none / 139 (15.9870 MHz) | 57.4 kHz | [20261227-022610-e462b9](oscillator-convergence/records/20261227-022610-e462b9.md) |
+| ll | 256 / 19 | none / 218 (16.0184 MHz) | 66.6 kHz | [20261227-024825-9925e7](oscillator-convergence/records/20261227-024825-9925e7.md) |
+| hh | 256 / 23 | 47 (16.0039 MHz) / 48 (15.9958 MHz) | 50.6 kHz | [20261227-024825-b3a879](oscillator-convergence/records/20261227-024825-b3a879.md) |
+
+```sh
+# the complete default sweeps: two shards of 128 units a corner
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt,ll,hh \
+    --hosts 2 --timeout-s 400 --job-timeout-s 3600 --capacity-retries 2 \
+    --supply "$(cat oscillator/testbench/supply_codes.txt)" \
+    --out "$PWD/oscillator-convergence/_klt/sweep-3corners"
+# the refined subset at one corner: the key codes and the bracket of 16 MHz in one shard
+python3 -m harness.cli klt-request oscillator-convergence --corners tt --solver refined --hosts 1 \
+    --timeout-s 1800 --job-timeout-s 3600 --supply "<the subset's vvdd=...,vt0=..., ... axis>" \
+    --out "$PWD/oscillator-convergence/_klt/refined-tt"
+# run the printed commands, then one record a corner (no --subset: the record names what is missing)
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/_klt/sweep-3corners/out/tt/report.json --corners tt \
+    --refined-report oscillator-convergence/_klt/refined-tt/report.json
+```
+
+The fleet figures for the §7.1 bench are measured (2026-12-27, m6i.4xlarge,
+ngspice 47, one unit a worker on the 8-wide pool): a default-setting unit took
+a median 112 s (124 s at most) and a refined one 507 s (633 s at most), where
+the 3 µs sweep unit takes 17 to 24 s. A 128-unit default shard therefore runs
+about 30 min once launched, so the staged default form is `--hosts 2
+--timeout-s 400 --job-timeout-s 3600` (two shards of 128, two launches a
+corner); the earlier four-shard form of 64 units each runs about 16 min a
+shard and needs twice the launches. A refined unit costs 4.5 default ones, so
+a complete refined sweep is about 36 unit-hours a corner, 4.5 h on one 8-wide
+instance; the staged refined form is a subset in one shard, `--hosts 1
+--timeout-s 1800 --job-timeout-s 3600`, over the key codes (0, 1, 2, 63, 64,
+127, 128, 129, 191, 192, 255) and the codes bracketing 16 MHz at that corner,
+which run in three rounds of the pool. `sim/README.md`'s 3 µs figures above do
+not apply to this bench.
+
+Capacity is rationed per launch, and a `--batch-set` member whose shard the
+fleet never launches is left pending in S3, holding a reservation, while the
+set does not start the members behind it. Cancelling those jobs
+(`klt sim --cancel <job id>`) releases the hold at once. A set stopped after
+some of its shards launched is collected per member: `klt sim <member
+request> --backend batch --attach <out>/<member>/batch-shards.json` waits for
+the launched shards and merges them into a `batch` report, and `--resume` on
+the member's own `-o` directory harvests the finished shards and submits only
+the units that never ran. Record those reports, not the shard or member
+report the set writes itself: that one can label fleet-run units
+`local-parallel` (klayout-tools#11407), and `osc-record` reads the backend
+from the report.
+
+The default setting is not converged on this bench, at `tt` as at `ll`. In
+the retained `tt` pair (`runs/20261226-213934-1af240`) its periods scatter by
+about 100 ps rms cycle to cycle while the refined run's agree to under 1 ps,
+and the two codes' mean periods move by 0.079 % and 0.245 % under refinement.
+The complete default sweep of 2026-12-27
+(`oscillator-convergence/records/20261227-022610-e462b9`) scatters 0.1 to
+123 ps rms a code and reads 12 reversed steps and 15 steps over 80 kHz that
+the refined setting does not show: its 19 refined codes move 0.003 to 0.41 %
+under refinement and are strictly decreasing there. The pair check sums both
+codes' changes into `solver delta`, so a default sweep at this setting cannot
+pass it whatever the step is. A local probe
+(`oscillator-convergence/runs/20261227-011648-local-probe-tt140`, one unit a
+setting at `tt`, code 140) separates the two refinements: halving the maximum
+timestep alone at `reltol` 1e-3 still scatters 23 ps rms and moves the mean
+0.24 % away from the refined period, while `reltol` 1e-4 alone at the 0.2 ns
+step holds 0.17 ps rms within 47 ppm of it at 90 % of the refined unit's
+cost. Steadiness is bought with the tolerance, not the step. Tightening the
+manifest's default setting is a bench decision with that fleet cost (a
+converged default unit costs about as much as today's refined one); it is not
+made here.
 
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 

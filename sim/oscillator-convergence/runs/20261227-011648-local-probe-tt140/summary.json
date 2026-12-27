@@ -1,0 +1,75 @@
+{
+  "stage": "schematic",
+  "kind": "local-probe",
+  "record": null,
+  "dut_sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1",
+  "corner": "tt_25c_1.80v",
+  "code": 140,
+  "load_f": 2e-14,
+  "window": "[5.015, 21.015] us",
+  "backend": "local (dispatch worker, one ngspice-47 process a unit, one unit at a time, two at once)",
+  "units": {
+    "a-default": {
+      "analysis_args": "0.05n 21.015u 0 0.2n",
+      "ngspice_options": null,
+      "f_clk_hz": 15931685.40855734,
+      "n_periods": 254,
+      "period_mean_s": 6.276799813426349e-08,
+      "period_std_s": 4.505808386962347e-11,
+      "period_min_s": 6.265099833144967e-08,
+      "period_max_s": 6.300713719176913e-08,
+      "runtime_s": 407.953,
+      "engine_version": "47",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2"
+    },
+    "b-refined": {
+      "analysis_args": "0.05n 21.015u 0 0.1n",
+      "ngspice_options": {
+        "reltol": 0.0001,
+        "abstol": 1e-12,
+        "vntol": 1e-07,
+        "chgtol": 1e-17
+      },
+      "f_clk_hz": 15933902.361943131,
+      "n_periods": 253,
+      "period_mean_s": 6.275926494870592e-08,
+      "period_std_s": 1.1706477331052668e-13,
+      "period_min_s": 6.275881840549242e-08,
+      "period_max_s": 6.275948403059445e-08,
+      "runtime_s": 1754.796,
+      "engine_version": "47",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2"
+    },
+    "c-step-only": {
+      "analysis_args": "0.05n 21.015u 0 0.1n",
+      "ngspice_options": null,
+      "f_clk_hz": 15895220.067774747,
+      "n_periods": 254,
+      "period_mean_s": 6.291199465852977e-08,
+      "period_std_s": 2.2802413156630932e-11,
+      "period_min_s": 6.285778015256547e-08,
+      "period_max_s": 6.299113145759365e-08,
+      "runtime_s": 606.102,
+      "engine_version": "47",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2"
+    },
+    "d-reltol-only": {
+      "analysis_args": "0.05n 21.015u 0 0.2n",
+      "ngspice_options": {
+        "reltol": 0.0001,
+        "abstol": 1e-12,
+        "vntol": 1e-07,
+        "chgtol": 1e-17
+      },
+      "f_clk_hz": 15934645.261539856,
+      "n_periods": 253,
+      "period_mean_s": 6.275633900766011e-08,
+      "period_std_s": 1.7248109040042305e-13,
+      "period_min_s": 6.275588400866018e-08,
+      "period_max_s": 6.275679593800316e-08,
+      "runtime_s": 1579.79,
+      "engine_version": "47",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2"
+    }
+  }
+}
