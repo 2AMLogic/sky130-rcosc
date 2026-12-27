@@ -257,6 +257,8 @@ solver comparison.
 | tt | 19 / 6 | 138–139, 141–142, 142–143 | all `pass` (52 to 54 kHz) | 139 (15.9877 MHz) / 139 (15.9874 MHz) | [20261227-055547-f45f72](oscillator-convergence/records/20261227-055547-f45f72.md) |
 | ll | 19 / 3 | 218–219 | `pass` (39.4 / 39.3 kHz) | 218 (16.0193 MHz) / 218 (16.0188 MHz) | [20261227-055153-af1357](oscillator-convergence/records/20261227-055153-af1357.md) |
 | hh | 23 / 3 | none (codes 47, 49, 51) | — | 48 (15.9966 MHz) / 47 (16.0318 MHz) | [20261227-055100-7bca69](oscillator-convergence/records/20261227-055100-7bca69.md) |
+| tt, shard 129–171 | 43 / 6 | 138–139, 141–142, 142–143 | all `pass`; 42 default pairs strictly decreasing, largest 57.1 kHz | 139 (15.9877 MHz) / 139 | [20261227-063527-53590f](oscillator-convergence/records/20261227-063527-53590f.md) |
+| hh, shard 43–85 | 43 / 3 | none (codes 47, 49, 51) | 42 default pairs strictly decreasing, largest 36.4 kHz | 48 (15.9966 MHz) / 47 | [20261227-063829-3ed64b](oscillator-convergence/records/20261227-063829-3ed64b.md) |
 
 ```sh
 # the complete default sweeps at the declared default: six shards of about

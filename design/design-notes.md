@@ -463,6 +463,15 @@ passes the paired solver comparison: the first passes on this bench.
 | tt | 19 / 6 | 138→139, 141→142, 142→143 | 53.5 / 53.5, 52.4 / 52.4, 52.1 / 52.0 kHz | 139 / 139 (15.98736 MHz, 0.079 %) | [20261227-055547-f45f72](../sim/oscillator-convergence/records/20261227-055547-f45f72.md) |
 | tt_ll (fast passives) | 19 / 3 | 218→219 | 39.4 / 39.3 kHz | 218 / 218 (16.01875 MHz, 0.117 %) | [20261227-055153-af1357](../sim/oscillator-convergence/records/20261227-055153-af1357.md) |
 | tt_hh (slow passives) | 23 / 3 | none (codes 47, 49, 51) | — | 48 / 47 (16.03177 MHz): 48 was killed at the refined setting | [20261227-055100-7bca69](../sim/oscillator-convergence/records/20261227-055100-7bca69.md) |
+| tt, shard 129 to 171 | 43 / 6 | 138→139, 141→142, 142→143 | as above | 139 / 139 | [20261227-063527-53590f](../sim/oscillator-convergence/records/20261227-063527-53590f.md) |
+| tt_hh, shard 43 to 85 | 43 / 3 | none (codes 47, 49, 51) | — | 48 / 47: 48 is still missing at the refined setting | [20261227-063829-3ed64b](../sim/oscillator-convergence/records/20261227-063829-3ed64b.md) |
+
+The two shards are the first complete 43-code stretches at the
+declared default. At `tt` (129 to 171) the 42 adjacent pairs are
+strictly decreasing, the largest 57.1 kHz (129 to 130) and the smallest
+43.4 kHz (170 to 171); at `hh` (43 to 85) the largest is 36.4 kHz,
+against 15 steps over 80 kHz in each 256-code sweep at ngspice's
+defaults.
 
 The formal pair verdicts stay `unresolved` pending the Section 7.1
 enclosures. The complete sweeps at the declared settings, and so the
@@ -478,9 +487,18 @@ admitted within four minutes and ran in 17 to 20 min on c7i.4xlarge; the
 sizing job after a two-minute wait; the refined brackets after two to six
 minutes, on c6i.4xlarge (`ll`, `hh`) and m6i.4xlarge (`tt`). Three
 default sweep shards of 43 codes were then submitted: `ll` 215 to 255
-was admitted and lost to a Spot reclamation notice 132 s in, `tt` 129 to
-171 and `hh` 43 to 85 were admitted about 05:50Z. [Their outcome is
-recorded below if they finished.]
+was admitted and lost to a Spot reclamation notice 132 s in; `tt` 129 to
+171 (`klt-sim-00433d7a6c07`) and `hh` 43 to 85 (`klt-sim-ba57864c5f05`)
+were admitted about 05:50Z on m6i.4xlarge, where a default unit took a
+median 453 s; both finished, at 06:35Z and 06:38Z, as the last two
+records above. Two refined brackets restaged with `mem_per_worker_mb`
+8000 (`hh` `klt-sim-24161d193423`, `tt` `klt-sim-30b625f9b698`) were
+launched at 06:00Z on m6i.4xlarge, where two rounds of seven at about
+1900 s a unit exceed the 3600 s ceiling, so expect their first round
+only; they were still running at 06:40Z. Collect an unfinished job with `klt sim
+<request> --backend batch --attach <job id>`; the staged requests stay
+under `sim/oscillator-convergence/_klt/set-20261227-0515/` in the
+issue's worktree until the tree is cleaned.
 
 **Fleet, 2026-12-27.** Submitted at 01:08Z as one `--batch-set
 --wait-for-capacity 600` of six members: the three default sweeps
