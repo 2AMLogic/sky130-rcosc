@@ -1,0 +1,116 @@
+{
+  "netlist": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-15/sim/oscillator-convergence/_klt/20261227-default-3corners/tt/frozen/code_sweep.spice",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          {
+            "lib": "libs.tech/combined/sky130.lib.spice",
+            "section": "tt"
+          }
+        ]
+      }
+    ],
+    "temperature_c": [
+      25.0
+    ],
+    "supply_v": {
+      "vvdd": [
+        1.8
+      ],
+      "vt0": [
+        0.0
+      ],
+      "vt1": [
+        0.0
+      ],
+      "vt2": [
+        1.8
+      ],
+      "vt3": [
+        1.8
+      ],
+      "vt4": [
+        0.0
+      ],
+      "vt5": [
+        0.0
+      ],
+      "vt6": [
+        0.0
+      ],
+      "vt7": [
+        1.8
+      ]
+    }
+  },
+  "options": {
+    "stage_model_inputs": false,
+    "ngspice_init": [
+      "set numdgt=10",
+      "* measurements sha256=a7efe18419b3d5c51829aa2e857045cdb69770f8676de848e365117f42dfa103"
+    ],
+    "keep_artifacts": true,
+    "portable_artifacts": true,
+    "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "timeout_s": 1800,
+    "ngspice_options": {
+      "reltol": 0.0001,
+      "abstol": 1e-12,
+      "vntol": 1e-07,
+      "chgtol": 1e-17
+    }
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "0.05n 21.015u 0 0.2n"
+  },
+  "measurements": [
+    {
+      "name": "f_clk",
+      "unit": "Hz",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "5.015u",
+        "to": "21.015u",
+        "max": 1024,
+        "reduce": [
+          "period"
+        ],
+        "value_from": "frequency"
+      }
+    },
+    {
+      "name": "n_rise",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "5.015u",
+        "to": "21.015u",
+        "max": 1024
+      }
+    },
+    {
+      "name": "voh",
+      "expr": "vecmax(v(clk_out))"
+    },
+    {
+      "name": "vol",
+      "expr": "vecmin(v(clk_out))"
+    }
+  ],
+  "analysis_overrides": [
+    {
+      "match": {},
+      "args": "0.05n 21.015u 0 0.2n"
+    }
+  ]
+}

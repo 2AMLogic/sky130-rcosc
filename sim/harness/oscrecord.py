@@ -20,7 +20,7 @@ import hashlib
 import json
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from . import klt_sim
@@ -188,6 +188,24 @@ def spot_check(ordered: list[int], frequencies: list[float], *,
     return out
 
 
+def _step_summary(codes: Mapping[int, float], declared_direction: int) -> dict:
+    """Grade every measured adjacent pair at one solver setting (§6.3)."""
+    steps = [codes[c + 1] - hz for c, hz in codes.items() if c + 1 in codes]
+    observed = None
+    if steps:
+        observed = -1 if all(s < 0 for s in steps) else (1 if all(s > 0 for s in steps) else 0)
+    largest = max(map(abs, steps), default=None)
+    return {
+        "observed_direction": observed,
+        "strictly_monotone": None if observed is None else observed != 0,
+        "max_abs_step_hz": largest,
+        "comparisons": {
+            "R3_direction": None if observed is None else observed == declared_direction,
+            "R3_step_le_80k": None if largest is None else largest <= R3_MAX_STEP_HZ,
+        },
+    }
+
+
 def judge(codes: dict[int, float], point: PvtPoint, *, full: bool, declared_direction: int = -1,
           reference: bool = True) -> dict:
     """The schematic-stage verdict on one corner's code sweep.
@@ -217,18 +235,9 @@ def judge(codes: dict[int, float], point: PvtPoint, *, full: bool, declared_dire
         "code_at_f_max": ordered[frequencies.index(f_max)],
         "headroom_low_hz": R4_SPAN_LO_HZ - f_min,
         "declared_direction": declared_direction,
-        "comparisons": {},
+        **_step_summary(codes, declared_direction),
     }
-    steps = [codes[b] - codes[a] for a, b in zip(ordered, ordered[1:]) if b - a == 1]
-    observed = None
-    if steps:
-        observed = -1 if all(s < 0 for s in steps) else (1 if all(s > 0 for s in steps) else 0)
-    result["observed_direction"] = observed
-    result["strictly_monotone"] = None if observed is None else observed != 0
-    result["max_abs_step_hz"] = max(abs(s) for s in steps) if steps else None
     comparisons = result["comparisons"]
-    comparisons["R3_direction"] = None if observed is None else observed == declared_direction
-    comparisons["R3_step_le_80k"] = result["max_abs_step_hz"] <= R3_MAX_STEP_HZ if steps else None
     complete = ordered == list(range(1 << TRIM_BITS))
     if full:
         comparisons["sweep_complete"] = complete
@@ -320,6 +329,58 @@ def check_refinement(default: Mapping, refined: Mapping) -> dict:
     if any(after[k] > before[k] for k in klt_sim.NGSPICE_DEFAULTS):
         raise ValueError("refinement loosened a solver tolerance")
     return {"default": before, "refined": after}
+
+
+def _grid_parts(corners: Mapping | None) -> tuple[dict, set] | None:
+    """Separate fixed corner settings from the named, index-zipped supply rows."""
+    if not isinstance(corners, Mapping):
+        return None
+    fixed = dict(corners)
+    if "units" in fixed:
+        # Explicit points have their own process, temperature and named rails.
+        # Keep this form intact. Only the crossed supply axis supports subsets.
+        units = fixed["units"]
+        if fixed.keys() - {"units", "supply_waveforms"} or not isinstance(units, list) or not units:
+            return None
+        if not all(isinstance(unit, Mapping) for unit in units):
+            return None
+        return fixed, {()}
+    supplies = fixed.pop("supply_v", {})
+    for axis in ("process", "temperature_c"):
+        if axis in fixed:
+            if not isinstance(fixed[axis], list):
+                return None
+            fixed[axis] = sorted(fixed[axis], key=lambda entry: json.dumps(entry, sort_keys=True))
+    if not isinstance(supplies, Mapping):
+        return None
+    if not supplies:
+        return fixed, {()}
+    names = sorted(supplies)
+    columns = [supplies[name] for name in names]
+    if any(not isinstance(col, list) or not col for col in columns):
+        return None
+    if len({len(col) for col in columns}) != 1:
+        return None
+    if any(type(v) not in (int, float) or not math.isfinite(v) for col in columns for v in col):
+        return None
+    return fixed, {tuple(zip(names, row)) for row in zip(*columns)}
+
+
+def same_grid(default: Mapping | None, refined: Mapping | None) -> bool:
+    """Allow a subset of a crossed supply axis while preserving every other
+    corner setting. Explicit unit lists must match in full."""
+    before, after = _grid_parts(default), _grid_parts(refined)
+    if before is None or after is None:
+        return False
+    fixed, rows = before
+    other_fixed, other_rows = after
+    return fixed == other_fixed and (rows <= other_rows or other_rows <= rows)
+
+
+def _reported_stimuli(report: Mapping) -> dict:
+    """Keep the executed corner and the unrounded supply voltages for each passing code."""
+    return {code_of(unit["corner_id"]): (unit["corner_id"], unit.get("supply_v"))
+            for unit in report["corners"] if unit.get("status") == "pass"}
 
 
 def unit_jobs(report: Mapping) -> list[tuple[str, Mapping]]:
@@ -498,12 +559,11 @@ def convergence(default: dict[int, float], refined: dict[int, float], *, declare
     comparisons = {
         "same_codes_both_settings": default.keys() == refined.keys(),
         "solver_converged_le_0.05pct": all(c["converged"] for c in codes) if codes else None,
-        "R3_direction_default": all(p["step_default_hz"] > 0 for p in pairs) if pairs else None,
-        "R3_direction_refined": all(p["step_refined_hz"] > 0 for p in pairs) if pairs else None,
-        "R3_step_le_80k_default": all(0 < p["step_default_hz"] <= R3_MAX_STEP_HZ for p in pairs) if pairs else None,
-        "R3_step_le_80k_refined": all(0 < p["step_refined_hz"] <= R3_MAX_STEP_HZ for p in pairs) if pairs else None,
         "R3_pairs_pass": None,  # no independent frequency enclosures
     }
+    for setting, readings in (("default", default), ("refined", refined)):
+        for name, holds in _step_summary(readings, declared_direction)["comparisons"].items():
+            comparisons[f"{name}_{setting}"] = holds
     return {
         "codes_measured": len(common),
         "codes_missing_from_default": sorted(set(refined) - set(default)),
@@ -526,6 +586,17 @@ def worst_levels(units: list[dict]) -> tuple[float | None, float | None]:
 
 def _khz(step_hz: float | None) -> str:
     return "n/a" if step_hz is None else f"{step_hz / 1e3:.1f} kHz"
+
+
+def _ranges(codes: Sequence[int]) -> str:
+    """``0-8, 10, 12-137``: the codes of a sorted list as inclusive ranges."""
+    out: list[list[int]] = []
+    for code in codes:
+        if out and out[-1][1] == code - 1:
+            out[-1][1] = code
+        else:
+            out.append([code, code])
+    return ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in out) or "none"
 
 
 def _stem(report_path: Path) -> str:
@@ -852,13 +923,28 @@ def _paired_sweep_verdict(default_codes: dict[int, float], refined_codes: dict[i
                           units: list[dict], point: PvtPoint, *, full: bool) -> dict:
     """Record each solver's estimate while grading only what the pair establishes."""
     reference = point.corner.name == REFERENCE_CORNER
-    estimates = {setting: judge(codes, point, full=full, reference=reference) if codes else {}
-                 for setting, codes in (("default", default_codes), ("refined", refined_codes))}
+
+    def estimate(codes):
+        """One setting's point estimate, graded by the codes it really holds: a
+        setting that holds every code is a full sweep whatever --subset says,
+        one that lacks some is graded as a subset, and a run asked for a full
+        sweep records that it is incomplete."""
+        if not codes:
+            return {}
+        complete = sorted(codes) == list(range(1 << TRIM_BITS))
+        result = judge(codes, point, full=complete, reference=reference)
+        nearest = min(codes, key=lambda c: (abs(codes[c] - TARGET_FREQUENCY_HZ), c))
+        result.update(nearest_measured_code=nearest, nearest_measured_hz=codes[nearest])
+        if full:
+            result["comparisons"]["sweep_complete"] = complete
+        return result
+
+    estimates = {setting: estimate(codes) for setting, codes in (("default", default_codes), ("refined", refined_codes))}
     # §7.1 requires both the same winner and independently bounded frequencies.
     # A single-setting calibration, residual or end-code margin belongs only in estimates.
     winners = [estimates[setting].get("code_opt") for setting in ("default", "refined")]
     if None in winners:
-        reason = "at least one setting has no point-estimate winner"
+        reason = "at least one setting has no eligible single-setting calibration code"
     elif winners[0] != winners[1]:
         reason = "the solver settings select different codes"
     else:
@@ -921,9 +1007,14 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
     if any(report["environment"].get(k) != refined_report["environment"].get(k) for k in fields):
         raise ValueError("the two solver settings ran different simulator builds")
     if (source["provenance"]["executed_model_digests"] != refined_source["provenance"]["executed_model_digests"]
-            or default_request.get("corners") != refined_request.get("corners")
+            or not same_grid(default_request.get("corners"), refined_request.get("corners"))
+            or default_request.get("exclude") != refined_request.get("exclude")
             or default_request.get("models") != refined_request.get("models")):
         raise ValueError("the two solver settings did not use the same corners and models")
+    before, after = _reported_stimuli(report), _reported_stimuli(refined_report)
+    for code in before.keys() & after.keys():
+        if before[code] != after[code]:
+            raise ValueError(f"code {code}: different executed stimuli at the two solver settings")
     verify_execution(report, default_request)
     verify_execution(refined_report, refined_request)
     if batch and len({worker_identity(*pair) for body in (report, refined_report)
@@ -982,9 +1073,16 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         f"- Largest mean-period change under refinement: {'n/a' if change is None else f'{change * 100:.4f} %'} "
         f"(bound {MAX_PERIOD_CHANGE * 100:.2f} %)\n"
     )
+    if check["codes_missing_from_default"] or check["codes_missing_from_refined"]:
+        head += (f"- Coverage: codes measured at the refined setting only: "
+                 f"{_ranges(check['codes_missing_from_default'])}; at the default setting only: "
+                 f"{_ranges(check['codes_missing_from_refined'])}\n")
     if supersedes:
         head += f"- Supersedes [{supersedes[0]}]({supersedes[0]}.md). {supersedes[1]}\n"
-    head += (f"- Default and refined point-estimate winners are "
+    head += (f"- Nearest measured codes, default / refined: "
+             f"{default.get('nearest_measured_code', 'undetermined')} / "
+             f"{refined.get('nearest_measured_code', 'undetermined')}.\n"
+             f"- Eligible single-setting calibration estimates, default / refined: "
              f"{default.get('code_opt', 'undetermined')} / {refined.get('code_opt', 'undetermined')}.\n"
              f"- Combined calibration is {verdict['calibration_status']} ({verdict['calibration_reason']}).\n")
     comparisons = "\n".join(f"| {k} | {v} |" for k, v in verdict["comparisons"].items())
@@ -1011,7 +1109,7 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         f"Formal R3 is unresolved because the independent frequency enclosures required by §7.1 are missing.\n\n"
         f"- Status: **{status}** ({source['backend']})\n- Corner: `{point.corner_id}`\n"
         f"- Units: {len(default_codes)} code(s) at the default setting, {len(refined_codes)} at the refined one; "
-        f"{'full sweep' if full else 'subset'}\n"
+        f"{'full sweep' if full else 'subset'} requested\n"
         + head
         + f"\n| Comparison (proposed target) | Holds |\n|---|---|\n{comparisons}\n\n"
         f"| Code | f default (MHz) | f refined (MHz) | rises default | rises refined | period change (%) |\n|---|---|---|---|---|---|\n{rows}\n\n"

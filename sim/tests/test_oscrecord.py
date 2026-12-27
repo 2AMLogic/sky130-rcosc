@@ -509,13 +509,15 @@ class ConvergenceTest(unittest.TestCase):
         self.assertEqual(check["pairs"][0]["solver_verdict"], "unresolved")
         self.assertFalse(check["comparisons"]["R3_direction_refined"])
 
-    def test_codes_missing_from_one_setting_are_named_and_grade_nothing(self):
+    def test_one_sided_pair_grades_only_the_setting_that_measured_it(self):
         check = oscrecord.convergence({48: 20.55e6}, {48: 20.57e6, 49: 20.5e6})
         self.assertEqual(check["codes_missing_from_default"], [49])
         self.assertFalse(check["comparisons"]["same_codes_both_settings"])
         self.assertEqual(check["pairs"], [])
         self.assertIsNone(check["comparisons"]["R3_pairs_pass"])
-        self.assertIsNone(check["comparisons"]["R3_direction_refined"])
+        self.assertIsNone(check["comparisons"]["R3_direction_default"])
+        self.assertIs(check["comparisons"]["R3_direction_refined"], True)
+        self.assertIs(check["comparisons"]["R3_step_le_80k_refined"], True)
 
     def test_pair_verdict_boundaries(self):
         self.assertEqual(oscrecord.pair_verdict(80e3, 0), "pass")
@@ -643,10 +645,10 @@ class ConvergenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 klt_sim.spice_number(bad)
 
-    def write_run(self, out, solver, body):
+    def write_run(self, out, solver, body, **request_options):
         """Synthetic execution with a complete sequence of rising edges in the declared window."""
         out.mkdir()
-        request = json.loads(self.staged(out, solver).read_text())
+        request = json.loads(self.staged(out, solver, **request_options).read_text())
         body = copy.deepcopy(body)
         body["environment"].setdefault("netlist_sha256", self.bench.netlist_sha256)
         body["environment"].update(engine="ngspice", ngspice_options=request["options"].get("ngspice_options", {}),
@@ -935,6 +937,160 @@ class ConvergenceTest(unittest.TestCase):
             with self.assertRaises((OSError, ValueError)):
                 oscrecord.record_convergence(Path(tmp) / "nowhere.json", Path(tmp) / "nowhere2.json",
                                              self.output_bench(Path(tmp) / "experiment"), full=False, point=POINT)
+
+
+    @staticmethod
+    def code_supply(codes):
+        """The supply axis of a request over ``codes``: one unit a code."""
+        return {"vvdd": [1.8] * len(codes),
+                **{f"vt{bit}": [1.8 if code >> bit & 1 else 0.0 for code in codes] for bit in range(8)}}
+
+    def subset_pair(self, home, default_codes, refined_codes, **kwargs):
+        """Write a default run over ``default_codes`` and a refined one over
+        ``refined_codes`` from their own staged requests, and record them."""
+        settings = (("default", default_codes), ("refined", refined_codes))
+        paths = []
+        for setting, codes in settings:
+            body = report(*(unit(code, f_clk=f, voh=1.9, vol=-0.1) for code, f in codes.items()))
+            paths.append(self.write_run(home / setting, setting, body, supply_v=self.code_supply(sorted(codes))))
+        return oscrecord.record_convergence(*paths, self.output_bench(home / "experiment"), point=POINT, **kwargs)
+
+    DEFAULT_ONLY = {48: 20.55e6, 49: 20.50e6, 50: 20.478e6, 51: 20.45e6}
+
+    def test_a_default_sweep_pairs_with_a_refined_subset_of_its_codes(self):
+        refined = {48: 20.57e6, 49: 20.5269e6}
+        with tempfile.TemporaryDirectory() as tmp:
+            path, rec = self.subset_pair(Path(tmp), self.DEFAULT_ONLY, refined, full=False)
+            check = rec["convergence"]
+            self.assertEqual([(p["codes"], p["solver_verdict"]) for p in check["pairs"]], [([48, 49], "unresolved")])
+            self.assertEqual(check["codes_missing_from_refined"], [50, 51])
+            self.assertEqual(check["codes_missing_from_default"], [])
+            self.assertFalse(check["comparisons"]["same_codes_both_settings"])
+            self.assertEqual(rec["status"], "fail")
+            self.assertNotIn("sweep_complete", rec["judge"]["point_estimates"]["default"]["comparisons"])
+            markdown = path.with_suffix(".md").read_text()
+            self.assertIn("at the default setting only: 50-51", markdown)
+            self.assertIn("at the refined setting only: none", markdown)
+
+    def test_a_full_default_sweep_grades_itself_and_names_the_refined_subset(self):
+        refined = {48: 20.57e6, 49: 20.5269e6}
+        with tempfile.TemporaryDirectory() as tmp:
+            path, rec = self.subset_pair(Path(tmp), self.DEFAULT_ONLY, refined, full=True)
+            estimates = rec["judge"]["point_estimates"]
+            # Neither setting holds every code: both say so, and neither names a full-sweep winner.
+            for setting in ("default", "refined"):
+                self.assertIs(estimates[setting]["comparisons"]["sweep_complete"], False)
+                self.assertIn("spot_check", estimates[setting])
+                self.assertNotIn("unused_codes_low_end", estimates[setting])
+            self.assertIs(rec["judge"]["comparisons"]["sweep_complete"], False)
+            self.assertEqual(rec["status"], "fail")
+            self.assertIn("full sweep", path.with_suffix(".md").read_text())
+
+    def test_a_setting_holding_every_code_is_a_full_sweep_whatever_subset_says(self):
+        whole = sweep(range(256))
+        bracket = (139, 140, 141)
+        with tempfile.TemporaryDirectory() as tmp:
+            _, rec = self.subset_pair(Path(tmp), whole, {c: whole[c] + 1e3 for c in bracket}, full=False)
+            default, refined = (rec["judge"]["point_estimates"][s] for s in ("default", "refined"))
+            self.assertTrue(default["comparisons"]["sweep_complete"])
+            self.assertEqual(default["code_opt"], 140)
+            self.assertEqual((default["unused_codes_low_end"], default["unused_codes_high_end"]), (140, 115))
+            self.assertNotIn("sweep_complete", refined["comparisons"])
+            self.assertEqual(refined["code_opt"], 140)
+            self.assertEqual(rec["convergence"]["codes_missing_from_refined"],
+                             [c for c in range(256) if c not in bracket])
+            self.assertEqual([p["codes"] for p in rec["convergence"]["pairs"]], [[139, 140], [140, 141]])
+
+    def test_settings_that_are_not_one_grid_are_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            # a refined code the default run never held: neither request's points lie in the other's
+            with self.assertRaisesRegex(ValueError, "same corners and models"):
+                self.subset_pair(home, {48: 20.5e6, 49: 20.5e6}, {48: 20.5e6, 50: 20.5e6}, full=False)
+            self.assertFalse((home / "experiment" / "records").exists())
+        tt = {"process": [{"name": "tt"}]}
+        self.assertTrue(oscrecord.same_grid({**tt, "supply_v": {"vt0": [0, 1.8]}}, {**tt, "supply_v": {"vt0": [1.8]}}))
+        self.assertFalse(oscrecord.same_grid({**tt, "supply_v": {"vt0": [0, 1.8]}},
+                                             {"process": [{"name": "ll"}], "supply_v": {"vt0": [1.8]}}))
+        self.assertFalse(oscrecord.same_grid({**tt, "temperature_c": [25]}, {**tt, "temperature_c": [-40]}))
+        self.assertEqual(oscrecord._ranges([0, 1, 2, 5, 9, 10, 255]), "0-2, 5, 9-10, 255")
+        self.assertEqual(oscrecord._ranges([]), "none")
+
+    def test_unpaired_violations_grade_the_whole_sweep_and_leave_the_shared_pair_intact(self):
+        whole = sweep(range(256))
+        whole[5] = whole[4] + 10_000  # a reversal followed by a step over 80 kHz
+        whole[140] += 25_000
+        whole[141] += 25_000  # a tie for nearest measured code
+        subset = {c: whole[c] for c in (140, 141)}
+        with tempfile.TemporaryDirectory() as tmp:
+            path, rec = self.subset_pair(Path(tmp), whole, subset, full=True)
+            for comparisons in (rec["convergence"]["comparisons"], rec["judge"]["comparisons"]):
+                for field in ("R3_direction", "R3_step_le_80k"):
+                    self.assertIs(comparisons[field + "_default"], False)
+                    self.assertIs(comparisons[field + "_refined"], True)
+            pair, = rec["convergence"]["pairs"]
+            self.assertEqual((pair["codes"], pair["solver_verdict"]), ([140, 141], "pass"))
+            estimate = rec["judge"]["point_estimates"]["default"]
+            self.assertEqual(estimate["nearest_measured_code"], 140)
+            self.assertEqual(estimate["nearest_measured_hz"], 16.025e6)
+            self.assertNotIn("code_opt", estimate)
+            self.assertEqual(rec["judge"]["calibration_status"], "unresolved")
+            self.assertIn("Nearest measured", path.with_suffix(".md").read_text())
+
+    def test_r3_step_magnitude_is_independent_of_direction(self):
+        values = {0: 16e6, 1: 16.01e6}
+        comparisons = oscrecord.convergence(values, values)["comparisons"]
+        self.assertIs(comparisons["R3_direction_default"], False)
+        self.assertIs(comparisons["R3_step_le_80k_default"], True)
+
+    def test_grid_containment_keeps_source_names_rows_and_other_corner_axes(self):
+        grid = {"process": ["tt"], "temperature_c": [25], "params": {"load": [20e-15]},
+                "supply_v": {"vvdd": [1.8, 1.8], "vt0": [0, 1.8]}}
+        subset = {**grid, "supply_v": {"vt0": [1.8], "vvdd": [1.8]}}
+        self.assertTrue(oscrecord.same_grid(grid, subset))
+        for change in ({"supply_v": {"vt1": [1.8], "vvdd": [1.8]}},
+                       {"supply_v": {"vt0": [1.7], "vvdd": [1.8]}},
+                       {"supply_v": {"vt0": [1.8], "vvdd": [1.8, 1.7]}},
+                       {"supply_v": {"vt0": [], "vvdd": []}},
+                       {"params": {"load": [25e-15]}}):
+            with self.subTest(change=change):
+                self.assertFalse(oscrecord.same_grid(grid, {**subset, **change}))
+        explicit = {"units": [{"process": "tt", "temperature_c": 25, "supply_v": {"vvdd": 1.8}}]}
+        self.assertTrue(oscrecord.same_grid(explicit, copy.deepcopy(explicit)))
+        self.assertFalse(oscrecord.same_grid(explicit, {**explicit, **subset}))
+        self.assertFalse(oscrecord.same_grid({"units": []}, {"units": []}))
+
+    def test_distinct_explicit_unit_stimuli_cannot_produce_a_solver_pass(self):
+        codes = (48, 49)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            paths = []
+            for setting, high in (("default", 1.8), ("refined", 1.7)):
+                units = []
+                body = report(*(unit(c, f_clk=hz, voh=1.8, vol=0) for c, hz in sweep(codes).items()))
+                for code, row in zip(codes, body["corners"]):
+                    rails = {name: values[0] for name, values in self.code_supply([code]).items()}
+                    rails["vt4"] = high
+                    units.append({"process": "tt", "temperature_c": 25, "supply_v": rails})
+                    row.update(supply_v=rails, corner_id=row["corner_id"].replace("vt4=1.800", f"vt4={high:.3f}"))
+                paths.append(self.write_run(home / setting, setting, body))
+                req_path = home / setting / f"{setting}.request.json"
+                req = json.loads(req_path.read_text())
+                req["corners"] = {"units": units}
+                req_path.write_text(json.dumps(req))
+            def record_pair():
+                return oscrecord.record_convergence(*paths, self.output_bench(home / "experiment"),
+                                                    point=POINT, full=False)
+
+            with self.assertRaisesRegex(ValueError, "same corners and models"):
+                record_pair()
+            # Even matching staged requests cannot vouch for different executed voltages.
+            original = json.loads((home / "default/default.request.json").read_text())
+            req["corners"] = original["corners"]
+            req_path.write_text(json.dumps(req))
+            with self.assertRaisesRegex(ValueError, "different executed stimuli"):
+                record_pair()
+            self.assertFalse((home / "experiment" / "records").exists())
 
 
 class BatchSetCommandTest(unittest.TestCase):
