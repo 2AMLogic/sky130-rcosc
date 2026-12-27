@@ -611,10 +611,12 @@ def merged_request(requests: Sequence[Path]) -> dict:
     """The request over the union of the member ``requests``, in their order:
     the first member's request with the supply rows of every member
     concatenated, submitted as one job a member. Members must agree on
-    everything but their supply rows and their ``remote`` sharding; each is
-    read with its own staging directory as ``$REQUEST_DIR``, as a retained
-    request has it, so a member staged elsewhere (or committed earlier)
-    compares equal. The merged request is written in that form."""
+    everything but their supply rows, their ``remote`` sharding and the
+    fleet's capacity retries (``batch.capacity_retries``, a submission policy
+    that never reaches the deck); each is read with its own staging directory
+    as ``$REQUEST_DIR``, as a retained request has it, so a member staged
+    elsewhere (or committed earlier) compares equal. The merged request is
+    written in that form."""
     bodies = [portable_request(path) for path in requests]
     first, *rest = bodies
     if planned_supply(first) is None:
@@ -623,11 +625,17 @@ def merged_request(requests: Sequence[Path]) -> dict:
     def apart(item: Mapping, keys: Sequence[str]) -> dict:
         return {k: v for k, v in item.items() if k not in keys}
 
+    def same_grid(a: Mapping, b: Mapping) -> bool:
+        def batch(body: Mapping) -> dict:
+            return apart(body.get("batch") or {}, ("capacity_retries",))
+        return (apart(a, ("corners", "remote", "batch")) == apart(b, ("corners", "remote", "batch"))
+                and batch(a) == batch(b)
+                and apart(a["corners"], ("supply_v",)) == apart(b["corners"], ("supply_v",)))
+
     for body, path in zip(rest, requests[1:]):
         if planned_supply(body) is None:
             raise ValueError(f"{path}: a merge takes single-corner, single-temperature requests")
-        if (apart(body, ("corners", "remote")) != apart(first, ("corners", "remote"))
-                or apart(body["corners"], ("supply_v",)) != apart(first["corners"], ("supply_v",))):
+        if not same_grid(body, first):
             raise ValueError(f"{path}: the member requests differ in more than their supply rows")
     merged = json.loads(json.dumps(first))
     supply = first["corners"]["supply_v"]

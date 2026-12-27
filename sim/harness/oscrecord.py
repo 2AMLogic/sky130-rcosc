@@ -70,6 +70,12 @@ def reading(unit: dict, name: str) -> float | None:
 _LABEL_RE = re.compile(r"^([^/]+)/.*vvdd=([\d.]+)V.*/(-?[\d.]+)C$")
 
 
+def _leaves(value) -> list:
+    """The leaves of a list a report holds a shard deep, as ``klt sim-merge``
+    nests them when one shard of a merge is itself a merged report."""
+    return [leaf for item in value for leaf in (_leaves(item) if isinstance(item, list) else [item])]
+
+
 def provenance_of(report: dict, point: PvtPoint, backend: str | None, *, extra: dict | None = None) -> dict:
     """What a record says about the run, read from the report itself.
 
@@ -83,9 +89,11 @@ def provenance_of(report: dict, point: PvtPoint, backend: str | None, *, extra: 
         expected = extra.get("netlist_sha256")
         digests = env.get("netlist_sha256")
         if isinstance(digests, list):
-            # `klt sim-merge` writes one digest a shard; every shard must have
-            # simulated the selected DUT.
-            matched = "merge" in report and bool(digests) and all(d == expected for d in digests)
+            # `klt sim-merge` writes one digest a shard (nested when a shard is
+            # itself a merged report); every shard must have simulated the
+            # selected DUT.
+            leaves = _leaves(digests)
+            matched = "merge" in report and bool(leaves) and all(d == expected for d in leaves)
         else:
             matched = expected == digests
         if not expected or not matched:
@@ -394,11 +402,11 @@ def fleet_jobs(report: Mapping) -> list[Mapping | None]:
     """The fleet job blocks of a batch report in shard order, ``None`` for a
     shard that never launched or ran locally: the single-job block, the
     ``fleet[]`` of a sharded run, or the per-shard ``remote`` list ``klt
-    sim-merge`` writes (each entry a job block, a shard run's ``fleet[]`` or
-    ``None``)."""
+    sim-merge`` writes (each entry a job block, a shard run's ``fleet[]``,
+    ``None``, or the same list of a merged report standing as one shard)."""
     remote = (report.get("environment") or {}).get("remote") or {}
     out = []
-    for entry in (remote if isinstance(remote, list) else [remote]):
+    for entry in _leaves(remote if isinstance(remote, list) else [remote]):
         if isinstance(entry, Mapping) and "fleet" in entry:
             out.extend(entry["fleet"])
         else:
@@ -696,6 +704,22 @@ def duty_cycles(rises: list[float], falls: list[float]) -> list[float]:
     return out
 
 
+def standby_windows(unit: dict) -> list[float]:
+    """The DUT's draw (positive into the DUT) in each 1 µs standby window a
+    timing-bench unit carries, in the bench's order: every ``i_standby_<n>``
+    reading (``i_standby_peak`` is the interval's peak, not a window). A
+    window the unit does not carry ends the list there."""
+    out = []
+    names = [str(m.get("name")).split(".")[-1] for m in unit.get("measurements") or []]
+    for name in names:
+        if name.startswith("i_standby_") and name != "i_standby_peak":
+            value = reading(unit, name)
+            if value is None:
+                break
+            out.append(-value)
+    return out
+
+
 def timing_of(unit: dict, vdd: float) -> dict:
     """Startup, duty, current and level readings of one timing-bench unit.
     A reading the unit does not carry is ``None``, as is its comparison."""
@@ -703,7 +727,8 @@ def timing_of(unit: dict, vdd: float) -> dict:
     duty = duty_cycles(_times(unit, "f_clk"), _times(unit, "n_fall"))
     # ngspice reports a supply source's current as negative when it delivers.
     active = reading(unit, "i_active")
-    standby = [reading(unit, f"i_standby_{n}") for n in (1, 2, 3)]
+    standby = standby_windows(unit)
+    peak = reading(unit, "i_standby_peak")
     out: dict = {
         "code": code_of(str(unit.get("corner_id"))),
         "status": unit.get("status"),
@@ -712,7 +737,11 @@ def timing_of(unit: dict, vdd: float) -> dict:
         "duty_min": min(duty, default=None),
         "duty_max": max(duty, default=None),
         "i_active_a": None if active is None else -active,
-        "i_standby_max_a": None if None in standby else max(-i for i in standby),
+        "i_standby_max_a": max(standby, default=None),
+        "i_standby_first_a": standby[0] if standby else None,
+        "i_standby_last_a": standby[-1] if standby else None,
+        "i_standby_windows": len(standby),
+        "i_standby_peak_a": None if peak is None else -peak,
         "clk_standby_max_v": reading(unit, "clk_standby_max"),
     }
     out["voh_v"], out["vol_v"] = worst_levels([unit])
@@ -727,7 +756,10 @@ def timing_of(unit: dict, vdd: float) -> dict:
         "R8_duty_48_to_52pct": holds(["duty_min", "duty_max"],
                                      lambda lo, hi: lo >= DUTY_MIN and hi <= DUTY_MAX),
         "R9_active_le_120uA": holds(["i_active_a"], lambda i: i <= R9_MAX_ACTIVE_A),
+        # every sliding window's mean is at most the standby peak, so the peak
+        # bounds the windows the bench does not measure
         "R10_standby_le_200nA": holds(["i_standby_max_a"], lambda i: i <= R10_MAX_STANDBY_A),
+        "R10_peak_le_200nA": holds(["i_standby_peak_a"], lambda i: i <= R10_MAX_STANDBY_A),
         "R10_clk_below_0.1VDD": holds(["clk_standby_max_v"], lambda v: v < 0.1 * vdd),
         "levels_0.1VDD_to_0.9VDD": holds(["voh_v", "vol_v"],
                                          lambda h, l: h >= 0.9 * vdd and l <= 0.1 * vdd),
@@ -803,12 +835,17 @@ def fleet_state(report: dict) -> dict | None:
     """The fleet's own account of a batch run that left units unrun (a
     refused launch, a lost or interrupted shard): None when every unit ran or
     the report did not go through the fleet. A report ``klt sim-merge`` wrote
-    holds one account a shard under ``shards``."""
+    holds one account a shard under ``shards``, by the shard's index in
+    ``merge.shards[]`` (``nested`` when that shard is itself a merged report)."""
     remote = (report.get("environment") or {}).get("remote") or {}
     merged = isinstance(remote, list)
-    states = [{"index": index, **state}
-              for index, state in enumerate(_unrun_shards(entry) for entry in (remote if merged else [remote]))
-              if state is not None]
+    states = []
+    for index, entry in enumerate(remote if merged else [remote]):
+        for nested, block in enumerate(_leaves([entry])):
+            state = _unrun_shards(block)
+            if state is not None:
+                states.append({"index": index, **({"nested": nested} if isinstance(entry, list) else {}),
+                               **state})
     if not states:
         return None
     return {"shards": states} if merged else states[0]
@@ -947,7 +984,11 @@ def staged_request(report_path: Path) -> Path:
     beside = sorted(here.glob("*.request.json"))
     if len(beside) == 1:
         return beside[0]
-    member = sorted((here.parent.parent / here.name).glob("*.request.json"))
+    # the member's own request directory beside the ``out/`` tree, at the set
+    # root or in the corner's subdirectory of a set staged corner by corner
+    # (each --member-units its own klt-set-request)
+    member = sorted(here.parent.parent.glob(f"{here.name}/*.request.json")) + sorted(
+        here.parent.parent.glob(f"*/{here.name}/*.request.json"))
     if len(member) == 1:
         return member[0]
     raise ValueError(f"no staged request beside {report_path}; pass the report where klt sim wrote it")
@@ -1151,7 +1192,8 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         f"- Status: **{status}** ({source['backend']})\n- Corner: `{point.corner_id}`\n"
         f"- Units: {len(default_codes)} code(s) at the default setting, {len(refined_codes)} at the refined one; "
         f"{'full sweep' if full else 'subset'} requested"
-        + (f"; the default setting is {report['merge']['shard_count']} fleet job(s) merged by `klt sim-merge`"
+        + (f"; the default setting is {len(fleet_jobs(report))} fleet job(s) in "
+           f"{report['merge']['shard_count']} shard(s) merged by `klt sim-merge`"
            if "merge" in report else "") + "\n"
         + head
         + f"\n| Comparison (proposed target) | Holds |\n|---|---|\n{comparisons}\n\n"

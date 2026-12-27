@@ -255,6 +255,33 @@ disable. R10's proposed limit holds in those windows at the three codes
 measured, locally and one unit each; the sustained-standby bound of spec
 Section 7.3 is still open.
 
+**Standby over 30 us at the Section 7.1 codes (2026-12-27, local, one unit
+each).** The timing bench now reads 30 us after disable: 39 one-microsecond
+windows of the supply current start at 13.03 us, 10 us after the `EN` 50 %
+crossing, every 0.5 us, the last ending at 33.03 us, so every instant of the
+standby lies in two windows and a window starting between two measured
+starts differs from the measured one at the earlier start by at most 0.5 us
+times the standby peak-to-peak current. The bench also reads the standby
+peak (the most negative `i(vvdd)` over the interval, whose negative bounds
+every sliding window's mean) and `CLK_OUT` over the whole interval. At the
+codes the Section 7.1 sweeps name nearest 16 MHz at `tt` and `ll`, and the
+code the default setting names at `hh` (`sim/oscillator-timing/records/`):
+
+| Corner | Code | Reading | Record |
+|---|---|---|---|
+| tt | 139 | `CLK_OUT` 15.984 MHz; first rise 149 ns after `EN`; duty 49.6 to 49.8 %; active 86.3 uA; standby 6.758 (first window) to 6.748 nA (last), largest window 6.758 nA, peak 6.85 nA; `CLK_OUT` at most 0.16 uV from 13.03 us | `20261227-112531-7a66c5` |
+| tt_ll (fast passives) | 218 | `CLK_OUT` 16.013 MHz; first rise 111 ns; duty 49.5 to 49.9 %; active 97.8 uA; standby 7.120 to 7.108 nA, largest 7.120 nA, peak 7.26 nA | `20261227-112827-945b10` |
+| tt_hh (slow passives) | 48 | `CLK_OUT` 16.020 MHz; first rise 192 ns; duty 49.6 to 49.8 %; active 78.2 uA; standby 5.745 to 5.733 nA, largest 5.745 nA, peak 5.82 nA | `20261227-112827-db4eb6` |
+
+At each code the window means fall by about 0.01 nA from the first window
+to the last, the largest mean is the first, and the peak is within 0.15 nA
+of it: the standby draw is settled 10 us after disable and does not grow
+over the next 20 us. Every sliding window's mean is therefore at most the
+peak, under the proposed 200 nA limit by a factor of at least 27, and `CLK_OUT`
+stays below 0.2 uV. These readings are at ngspice's default tolerances;
+Section 7.3's refined rerun and its charge bound are not run, and the
+transient ends at 33.1 us, so standby beyond that is unmeasured.
+
 **Solver convergence (spec Section 7.1).** Both pairs were rerun on the
 keeper netlist at 25 °C and 1.80 V, with 20 fF on `CLK_OUT`. The signed
 step is `f(code) − f(code + 1)`. Each entry uses every complete period in
@@ -670,10 +697,14 @@ sized so that neither option clips it.
   every code within 32 ppm under refinement. The complete paired sweep
   that Section 6.3 needs before a `code_opt` is calibrated is open at
   every corner, as are the independent enclosures.
-- **Standby current after disable (recorded, met locally).** R10's
-  proposed limit holds at the three codes measured on the committed
-  netlist after the keepers were added; it is not yet shown at a
-  calibrated code, and the fleet has not run it.
+- **Standby current after disable (recorded, met locally over 30 us).**
+  R10's proposed limit holds at the three codes measured on the committed
+  netlist after the keepers were added, and at the Section 7.1 codes
+  (`tt` 139, `ll` 218, `hh` 48) over 39 half-overlapping one-microsecond
+  windows spanning 10 to 30 us after disable, with the standby peak within
+  0.15 nA of the largest window mean. It is not yet shown at a calibrated
+  code (`code_opt` is not calibrated), the fleet has not run it, Section
+  7.3's refined rerun is not run, and standby beyond 33.1 us is unmeasured.
 - **Trim monotonicity remains open (R3).** On the previous netlist, the
   [1, 3] µs sweep showed one reversed step at `tt` (48 to 49, +6.4 kHz)
   and four at `ll` (up to +20 kHz). The two pairs rechecked on the keeper

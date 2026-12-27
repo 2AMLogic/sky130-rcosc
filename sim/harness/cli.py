@@ -71,6 +71,7 @@ import datetime as _dt
 import difflib
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 from . import HARNESS_VERSION
@@ -609,9 +610,28 @@ def _supply_axis(text: str) -> dict[str, list[float]]:
     return out
 
 
+def _code_rows(text: str, rows: int) -> list[int]:
+    """``--codes 0-42,172-214`` -> the rows of a supply axis with ``rows`` rows
+    that those inclusive ranges name, in order: the trim codes a staged stretch
+    of the sweep runs."""
+    out: list[int] = []
+    for item in text.split(","):
+        first, sep, last = item.strip().partition("-")
+        try:
+            low = int(first)
+            high = int(last) if sep else low
+        except ValueError:
+            raise ValueError(f"expected <first>[-<last>] code ranges, got {item.strip()!r}") from None
+        if not 0 <= low <= high < rows:
+            raise ValueError(f"code range {item.strip()!r} is outside the sweep's 0..{rows - 1}")
+        out.extend(range(low, high + 1))
+    return out
+
+
 def _klt_grid(args: argparse.Namespace):
-    """``(testbench, corners, supply axis)`` of a ``klt sim`` staging command,
-    or the exit status after printing why there is none."""
+    """``(testbench, corners, supply axis, code rows)`` of a ``klt sim`` staging
+    command, or the exit status after printing why there is none. The rows are
+    ``None`` for a whole axis, else the codes ``--codes`` kept of it."""
     try:
         tb = load(args.experiment)
     except (FileNotFoundError, ValueError) as exc:
@@ -630,9 +650,22 @@ def _klt_grid(args: argparse.Namespace):
     except ValueError as exc:
         print(f"error: --supply {args.supply!r}: {exc}", file=sys.stderr)
         return 2
+    rows = None
+    codes = getattr(args, "codes", None)
+    if codes:
+        if not supply:
+            print(f"error: --codes {codes!r}: needs a supply sweep: pass --supply <source>=v1,v2,...",
+                  file=sys.stderr)
+            return 2
+        try:
+            rows = _code_rows(codes, len(next(iter(supply.values()))))
+        except ValueError as exc:
+            print(f"error: --codes {codes!r}: {exc}", file=sys.stderr)
+            return 2
+        supply = {name: [values[row] for row in rows] for name, values in supply.items()}
     if tb.experiment == "oscillator-convergence" and args.solver is None:
         args.solver = "default"
-    return tb, corners, supply
+    return tb, corners, supply, rows
 
 
 def cmd_klt_request(args: argparse.Namespace) -> int:
@@ -640,7 +673,7 @@ def cmd_klt_request(args: argparse.Namespace) -> int:
     grid = _klt_grid(args)
     if isinstance(grid, int):
         return grid
-    tb, corners, supply = grid
+    tb, corners, supply, _ = grid
     pdk = _resolve_pdk()
     if pdk is None:
         return 1
@@ -667,10 +700,13 @@ def cmd_klt_request(args: argparse.Namespace) -> int:
     return 0
 
 
-def _set_members(args: argparse.Namespace, corners: list, supply: dict | None) -> list:
+def _set_members(args: argparse.Namespace, corners: list, supply: dict | None,
+                 rows: Sequence[int] | None = None) -> list:
     """``(name, corner, supply axis)`` of each member of a set: one a
     corner, or with ``--member-units N`` one per N rows of the supply axis, a
-    fleet job each, named ``<corner>-<first row>-<last row>``."""
+    fleet job each, named ``<corner>-<first row>-<last row>``. ``rows`` are the
+    codes ``--codes`` kept of the axis, so a stretch is named by the codes it
+    holds rather than by its place in the selection."""
     size = args.member_units
     if size is None:
         return [(corner.name, corner, supply) for corner in corners]
@@ -678,11 +714,12 @@ def _set_members(args: argparse.Namespace, corners: list, supply: dict | None) -
         raise ValueError("--member-units needs a supply sweep: pass --supply <source>=v1,v2,...")
     if args.hosts not in (None, 1):
         raise ValueError("--member-units stages single-job members: leave --hosts out or pass 1")
-    rows = len(next(iter(supply.values())))
+    count = len(next(iter(supply.values())))
+    rows = list(range(count)) if rows is None else list(rows)
     return [
-        (f"{corner.name}-{first:03d}-{min(first + size, rows) - 1:03d}", corner,
+        (f"{corner.name}-{rows[first]:03d}-{rows[min(first + size, count) - 1]:03d}", corner,
          {name: values[first:first + size] for name, values in supply.items()})
-        for corner in corners for first in range(0, rows, size)
+        for corner in corners for first in range(0, count, size)
     ]
 
 
@@ -695,12 +732,13 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
     its ``-o`` is that corner's name and ``osc-record`` finds the report at
     ``<out>/out/<corner>/report.json``. With ``--member-units N`` a corner
     that sweeps supply is staged as one single-job member per N rows of the
-    axis instead (``klt_sim.merge_manifest`` merges their reports back).
+    axis instead (``klt_sim.merge_manifest`` merges their reports back), and
+    ``--codes`` keeps only those rows of the axis.
     """
     grid = _klt_grid(args)
     if isinstance(grid, int):
         return grid
-    tb, corners, supply = grid
+    tb, corners, supply, rows = grid
     pdk = _resolve_pdk()
     if pdk is None:
         return 1
@@ -710,7 +748,7 @@ def cmd_klt_set_request(args: argparse.Namespace) -> int:
     out_root = absolute_path(args.out)
     staged = []
     try:
-        members = _set_members(args, corners, supply)
+        members = _set_members(args, corners, supply, rows)
         out_root.mkdir(parents=True, exist_ok=False)
         for name, corner, axis in members:
             staged.append(klt_sim.prepare(
@@ -1002,6 +1040,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_klt.add_argument("--allow-toolchain-drift", action="store_true",
                        help="stage despite PDK drift (the pins are not relaxed for a "
                             "malformed file)")
+    p_klt.add_argument("--codes", default=None,
+                       help="keep only these rows of the supply sweep, as <first>[-<last>] "
+                            "ranges separated by commas (the trim codes a stretch runs)")
     p_klt.set_defaults(func=cmd_klt_request)
 
     p_merge = sub.add_parser("klt-merge-request",
@@ -1048,6 +1089,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_set.add_argument("--solver", choices=klt_sim.SOLVERS,
                        help="as klt-request's --solver, for every member")
     p_set.add_argument("--allow-toolchain-drift", action="store_true")
+    p_set.add_argument("--codes", default=None,
+                       help="keep only these rows of the supply sweep, as <first>[-<last>] "
+                            "ranges separated by commas; a member is then named by the codes "
+                            "it holds")
     p_set.set_defaults(func=cmd_klt_set_request)
 
     p_osc = sub.add_parser("osc-record",
