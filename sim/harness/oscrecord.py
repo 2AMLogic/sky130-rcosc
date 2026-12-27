@@ -81,7 +81,14 @@ def provenance_of(report: dict, point: PvtPoint, backend: str | None, *, extra: 
     env = report.get("environment") or {}
     if extra and ("netlist_sha256" in extra or "dut" in extra):
         expected = extra.get("netlist_sha256")
-        if not expected or env.get("netlist_sha256") != expected:
+        digests = env.get("netlist_sha256")
+        if isinstance(digests, list):
+            # `klt sim-merge` writes one digest a shard; every shard must have
+            # simulated the selected DUT.
+            matched = "merge" in report and bool(digests) and all(d == expected for d in digests)
+        else:
+            matched = expected == digests
+        if not expected or not matched:
             raise ValueError("the reported netlist digest does not match the selected testbench")
     resolved = (env.get("backend") or {}).get("resolved")
     if not resolved:
@@ -383,15 +390,31 @@ def _reported_stimuli(report: Mapping) -> dict:
             for unit in report["corners"] if unit.get("status") == "pass"}
 
 
+def fleet_jobs(report: Mapping) -> list[Mapping | None]:
+    """The fleet job blocks of a batch report in shard order, ``None`` for a
+    shard that never launched or ran locally: the single-job block, the
+    ``fleet[]`` of a sharded run, or the per-shard ``remote`` list ``klt
+    sim-merge`` writes (each entry a job block, a shard run's ``fleet[]`` or
+    ``None``)."""
+    remote = (report.get("environment") or {}).get("remote") or {}
+    out = []
+    for entry in (remote if isinstance(remote, list) else [remote]):
+        if isinstance(entry, Mapping) and "fleet" in entry:
+            out.extend(entry["fleet"])
+        else:
+            out.append(entry)
+    return out
+
+
 def unit_jobs(report: Mapping) -> list[tuple[str, Mapping]]:
     """``(corner_id, job)`` for every passing unit of a batch report: the fleet
     job whose worker produced it. A shard that never launched is a ``null``
     entry of ``remote.fleet``; its units did not pass and need no job."""
     remote = (report.get("environment") or {}).get("remote") or {}
     passing = [u["corner_id"] for u in report["corners"] if u.get("status") == "pass"]
-    if "fleet" not in remote:  # the single-job (unsharded) form
+    if not isinstance(remote, list) and "fleet" not in remote:  # the single-job (unsharded) form
         return [(corner_id, remote) for corner_id in passing]
-    jobs = [job for job in remote["fleet"] if job is not None]
+    jobs = [job for job in fleet_jobs(report) if job is not None]
     out = []
     for corner_id in passing:
         owners = [job for job in jobs if corner_id in (job.get("corner_ids") or [])]
@@ -779,8 +802,19 @@ def unit_problems(units: list[dict]) -> list[str]:
 def fleet_state(report: dict) -> dict | None:
     """The fleet's own account of a batch run that left units unrun (a
     refused launch, a lost or interrupted shard): None when every unit ran or
-    the report did not go through the fleet."""
+    the report did not go through the fleet. A report ``klt sim-merge`` wrote
+    holds one account a shard under ``shards``."""
     remote = (report.get("environment") or {}).get("remote") or {}
+    merged = isinstance(remote, list)
+    states = [{"index": index, **state}
+              for index, state in enumerate(_unrun_shards(entry) for entry in (remote if merged else [remote]))
+              if state is not None]
+    if not states:
+        return None
+    return {"shards": states} if merged else states[0]
+
+
+def _unrun_shards(remote: Mapping) -> dict | None:
     if not remote.get("resumable"):
         return None
     out = {k: remote.get(k) for k in ("unlaunched_shards", "unrun_units", "resumable", "shard_map")}
@@ -989,6 +1023,13 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
     refined_source = provenance_of(refined_report, point, source["backend"], extra=extra)
     requests = {"default-request.json": staged_request(report_path),
                 "refined-request.json": staged_request(refined_report_path)}
+    # A default run submitted as several single-job members is recorded as
+    # the report `klt sim-merge` wrote over them; its manifest stays beside it.
+    manifest = report_path.parent / klt_sim.MERGE_MANIFEST
+    if "merge" in report and not manifest.is_file():
+        raise ValueError(f"a merged report needs its {klt_sim.MERGE_MANIFEST} beside it")
+    companions = {**requests, "refined-klt-report.json": refined_report_path,
+                  **({klt_sim.MERGE_MANIFEST: manifest} if manifest.is_file() else {})}
     default_request, refined_request = (json.loads(path.read_text()) for path in requests.values())
     if default_request["measurements"] != refined_request["measurements"]:
         raise ValueError("the measurement definitions or grading window differ between settings")
@@ -1055,11 +1096,11 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         **({"supersedes": supersedes[0], "supersedes_reason": supersedes[1]} if supersedes else {}),
         "running_clock": running,
         "report_problems": problems,
+        **({"merge": report["merge"]} if "merge" in report else {}),
         **({"fleet": unrun} if unrun else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
-    records = _store(report_path, experiment_dir, rec, companions={
-        **requests, "refined-klt-report.json": refined_report_path}, portable_paths=True)
+    records = _store(report_path, experiment_dir, rec, companions=companions, portable_paths=True)
     change = check["max_abs_period_change"]
     default = verdict["point_estimates"]["default"]
     refined = verdict["point_estimates"]["refined"]
@@ -1109,7 +1150,9 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         f"Formal R3 is unresolved because the independent frequency enclosures required by §7.1 are missing.\n\n"
         f"- Status: **{status}** ({source['backend']})\n- Corner: `{point.corner_id}`\n"
         f"- Units: {len(default_codes)} code(s) at the default setting, {len(refined_codes)} at the refined one; "
-        f"{'full sweep' if full else 'subset'} requested\n"
+        f"{'full sweep' if full else 'subset'} requested"
+        + (f"; the default setting is {report['merge']['shard_count']} fleet job(s) merged by `klt sim-merge`"
+           if "merge" in report else "") + "\n"
         + head
         + f"\n| Comparison (proposed target) | Holds |\n|---|---|\n{comparisons}\n\n"
         f"| Code | f default (MHz) | f refined (MHz) | rises default | rises refined | period change (%) |\n|---|---|---|---|---|---|\n{rows}\n\n"

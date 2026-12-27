@@ -26,7 +26,7 @@ re-derive it.
 | `evidence.py` | `BaseExtensions` — an open, unstructured evidence-record extension slot (`extra` dict + `notes`), so a fresh block has a working evidence path before it has ratified its own schema. |
 | `report.py` | Record-id minting (`<YYYYMMDD>-<HHMMSS>-<short-sha>`) and exclusive reservation of the record's `corners/<record-id>/` evidence bundle (raw per-point logs and composed decks, `INCOMPLETE` until the record is written), grid summaries, per-axis sensitivity, spec-check evaluation, and an append-only Markdown writer. |
 | `strict_json.py` | The `object_pairs_hook` both file loaders (`tb.json`, `toolchain.json`) decode through, refusing an object that declares the same key twice — the stdlib decoder would otherwise silently keep only the last value. Fully generic already — no block-specific content. |
-| `cli.py` | `list` / `run` / `selftest` subcommands wiring the above together, plus `klt-request` (stage the same grid as a `klt sim` request), `klt-set-request` (one request per corner for one `klt sim --batch-set` submission), `probe-check` (the corner-probe record) and `osc-record` (the oscillator code-sweep and timing records). |
+| `cli.py` | `list` / `run` / `selftest` subcommands wiring the above together, plus `klt-request` (stage the same grid as a `klt sim` request), `klt-set-request` (one request per corner for one `klt sim --batch-set` submission), `klt-merge-request` (stage the `klt sim-merge` of one corner's single-job members), `probe-check` (the corner-probe record) and `osc-record` (the oscillator code-sweep and timing records). |
 | `klt_sim.py` | `klt sim` wiring: a request built from a testbench's `analyses` / `measure` and a corner selection (`analysis_steps[]`, one `corners.process` bundle per corner naming each section's library), with the fleet sharding (`remote.hosts`) and capacity-retry budget a large grid needs; the `klt sim` argv to run one request or a `--batch-set` of several, and a report read back as readings. No block content. |
 
 Every module's docstring opens with a `GENERIC CORE` paragraph (what it is
@@ -167,6 +167,11 @@ python3 -m harness.cli probe-check <experiment-slug> <report.json>
 # several corners as one fleet submission: one request each, run in sequence
 python3 -m harness.cli klt-set-request <experiment-slug> --corners tt,ll,hh --out <dir> [...]
 klt sim --batch-set ...                 # the command klt-set-request prints
+
+# one corner's grid submitted as several single-job members (so the set's
+# queue, not one member's shards, waits for capacity): merge their reports
+python3 -m harness.cli klt-merge-request <experiment-slug> <member report.json> ... --out <dir>
+klt sim-merge ...                       # the command klt-merge-request prints
 ```
 
 - The request is written to a new `sim/<slug>/_klt/<slug>-<UTC>/`
@@ -226,8 +231,28 @@ klt sim --batch-set ...                 # the command klt-set-request prints
   corner, and prints the `--batch-set` command that runs them in sequence
   (`--max-in-flight`, default 1) with the same capacity wait; each member's
   report lands at `<out>/<corner>/report.json` (`klt_sim.member_report`).
+  `--member-units N` stages a supply sweep as one single-job member per N
+  rows of the axis instead, named `<corner>-<first>-<last>` (`_set_members`):
+  a member is one fleet launch, so the set's queue waits for capacity as
+  instances free up, re-submits a member the fleet refuses and resumes one
+  whose Spot instance is reclaimed, where a single request's shards are
+  re-launched only once its other shards have finished.
   Manifest `params` and a supply sweep without `--supply <source>=v1,v2` are
-  refused rather than silently dropped.
+  refused rather than silently dropped. `klt-merge-request` takes the
+  members' reports of one single-corner, single-temperature grid, each beside
+  its staged request, and writes into `--out` the `klt sim-merge` manifest
+  (`klt_sim.merge_manifest`: a shard a member, named after its request and
+  pinned by its SHA-256, carrying the ordered `corner_id` list of its report,
+  which is how `klt sim-merge` matches reports to shards; a report that is
+  not exactly its request's units is refused) and, as
+  `default-request.json`, the request over their union
+  (`klt_sim.merged_request`: the members' supply rows concatenated, one job a
+  member). The printed `klt sim-merge` line writes the merged report, whose
+  rollups `klt` recomputes over the union, to `<out>/klt-report.json`, where
+  `osc-record` reads it with the request and manifest beside it. In that
+  report `environment.remote` and `environment.netlist_sha256` are lists, one
+  entry a shard (`merge.shards[]` names them), which the recorder reads shard
+  by shard: each code must still name the fleet job that ran it.
 
 ## Result reconciliation
 
