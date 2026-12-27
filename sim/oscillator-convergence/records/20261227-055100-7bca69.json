@@ -1,0 +1,628 @@
+{
+  "record_id": "20261227-055100-7bca69",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: a schematic-stage record of f(code) with the declared trim direction s = -1 (more code, more timing capacitance, lower frequency). No spec row is signed off by this record.",
+  "status": "fail",
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1",
+      "body_sha256": "97e6c7fe0e7359657750b181f2bbb5d51a92e9d7a33d93cca0ce2c961c012a72"
+    },
+    "netlist_sha256": "ec72933658506b1da86c2fdbd74d4cce449e2e36e6d789359cadc59835763a82"
+  },
+  "backend": "batch",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "ec72933658506b1da86c2fdbd74d4cce449e2e36e6d789359cadc59835763a82",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-9e9ae6d9d236",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "c7i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 1051,
+      "client_submitted_at": "2026-12-27T05:10:08.426161Z",
+      "client_launched_at": "2026-12-27T05:11:20.616084Z",
+      "client_status_terminal_at": "2026-12-27T05:29:10.603048Z",
+      "client_collected_at": "2026-12-27T05:29:12.238862Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0,
+        "attempts": 0
+      },
+      "requested_max_workers": null,
+      "worker_max_workers": 8,
+      "runner_netlist_closure": [
+        {
+          "sha256": "ec72933658506b1da86c2fdbd74d4cce449e2e36e6d789359cadc59835763a82"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.14.dev85+g51dc5dd792de",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "crossings_value_from",
+          "measurements[].expr",
+          "corners.process[].sections[]",
+          "options.ngspice_init",
+          "options.ngspice_options",
+          "analysis_overrides"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set numdgt=10",
+            "* measurements sha256=a7efe18419b3d5c51829aa2e857045cdb69770f8676de848e365117f42dfa103"
+          ],
+          "sha256": "sha256:9355feb7527bcbd1729f27088b234ebbec27a7a3a90fc86e72a488cbf7a1807f"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": null,
+      "runner_corner_section_libs": [
+        {
+          "name": "sky130.lib.spice",
+          "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+        }
+      ],
+      "runner_osdi_preload": null,
+      "corner_ids": [
+        "hh/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=1.800_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=0.000_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=1.800_vt2=1.800_vt3=1.800_vt4=0.000_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=0.000_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=1.800_vt2=0.000_vt3=0.000_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=1.800_vt2=0.000_vt3=0.000_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=0.000_vt2=1.800_vt3=0.000_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=0.000_vt2=1.800_vt3=0.000_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=1.800_vt2=1.800_vt3=0.000_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=1.800_vt2=1.800_vt3=0.000_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=0.000_vt2=0.000_vt3=1.800_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=0.000_vt7=1.800_vvdd=1.800V/25C",
+        "hh/vt0=0.000_vt1=0.000_vt2=0.000_vt3=0.000_vt4=0.000_vt5=0.000_vt6=1.800_vt7=1.800_vvdd=1.800V/25C",
+        "hh/vt0=1.800_vt1=1.800_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=1.800_vvdd=1.800V/25C"
+      ],
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "unit_count": 23,
+        "per_unit_timeout_s": 1500.0,
+        "overhead_s": 0.0,
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 23,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "no_models_lib"
+      },
+      "corner_section_libs_comparison": {
+        "status": "match"
+      }
+    }
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev85+g51dc5dd792de",
+    "klt_git_commit": "51dc5dd792de2ee638ae29dc8d14c0d8f4a7fc34",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:02Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "hh_25c_1.80v",
+  "judge": {
+    "point_estimates": {
+      "default": {
+        "corner_id": "hh_25c_1.80v",
+        "codes_measured": 23,
+        "full_sweep": false,
+        "reference_sweep": false,
+        "f_min_hz": 9271414.81084982,
+        "f_max_hz": 17920050.435199298,
+        "code_at_f_min": 255,
+        "code_at_f_max": 0,
+        "headroom_low_hz": 2728585.1891501807,
+        "declared_direction": -1,
+        "observed_direction": -1,
+        "strictly_monotone": true,
+        "max_abs_step_hz": 50516.4297446385,
+        "comparisons": {
+          "R3_direction": true,
+          "R3_step_le_80k": true,
+          "R4_interior_code": true,
+          "R5_within_0.5pct": true,
+          "sweep_complete": false
+        },
+        "spot_check": {
+          "code_opt_range": null,
+          "clip_end": null,
+          "note": null,
+          "code_opt": 48,
+          "interior": true
+        },
+        "code_opt": 48,
+        "residual": 0.00021507826837785515,
+        "nearest_measured_code": 48,
+        "nearest_measured_hz": 15996558.747705955
+      },
+      "refined": {
+        "corner_id": "hh_25c_1.80v",
+        "codes_measured": 3,
+        "full_sweep": false,
+        "reference_sweep": false,
+        "f_min_hz": 15890133.121611824,
+        "f_max_hz": 16031768.923424568,
+        "code_at_f_min": 51,
+        "code_at_f_max": 47,
+        "headroom_low_hz": -3890133.1216118243,
+        "declared_direction": -1,
+        "observed_direction": null,
+        "strictly_monotone": null,
+        "max_abs_step_hz": null,
+        "comparisons": {
+          "R3_direction": null,
+          "R3_step_le_80k": null,
+          "R4_interior_code": true,
+          "sweep_complete": false
+        },
+        "spot_check": {
+          "code_opt_range": [
+            47,
+            49
+          ],
+          "clip_end": null,
+          "note": null,
+          "interior": true
+        },
+        "nearest_measured_code": 47,
+        "nearest_measured_hz": 16031768.923424568
+      }
+    },
+    "calibration_status": "unresolved",
+    "calibration_reason": "at least one setting has no eligible single-setting calibration code",
+    "comparisons": {
+      "same_codes_both_settings": false,
+      "solver_converged_le_0.05pct": true,
+      "R3_pairs_pass": null,
+      "R3_direction_default": true,
+      "R3_step_le_80k_default": true,
+      "R3_direction_refined": null,
+      "R3_step_le_80k_refined": null,
+      "R4_interior_code": null,
+      "R5_within_0.5pct": null,
+      "sweep_complete": false,
+      "levels_0.1VDD_to_0.9VDD": true,
+      "running_clock_7_1": true
+    },
+    "ungraded": [
+      "R3_pairs_pass",
+      "R3_direction_refined",
+      "R3_step_le_80k_refined",
+      "R4_interior_code",
+      "R5_within_0.5pct"
+    ],
+    "voh_min_v": 1.8464352386,
+    "vol_max_v": -0.02102934804
+  },
+  "convergence": {
+    "codes_measured": 3,
+    "codes_missing_from_default": [],
+    "codes_missing_from_refined": [
+      0,
+      1,
+      2,
+      45,
+      46,
+      48,
+      50,
+      52,
+      53,
+      54,
+      55,
+      56,
+      63,
+      64,
+      127,
+      128,
+      129,
+      191,
+      192,
+      255
+    ],
+    "max_abs_period_change": 2.4674810294041383e-05,
+    "codes": [
+      {
+        "code": 47,
+        "f_default_hz": 16032164.504281431,
+        "f_refined_hz": 16031768.923424568,
+        "n_rise_default": 257,
+        "n_rise_refined": 257,
+        "period_change": 2.4674810294041383e-05,
+        "converged": true
+      },
+      {
+        "code": 49,
+        "f_default_hz": 15961027.611414045,
+        "f_refined_hz": 15960667.160374628,
+        "n_rise_default": 255,
+        "n_rise_refined": 255,
+        "period_change": 2.2583707547739816e-05,
+        "converged": true
+      },
+      {
+        "code": 51,
+        "f_default_hz": 15890520.423130019,
+        "f_refined_hz": 15890133.121611824,
+        "n_rise_default": 255,
+        "n_rise_refined": 255,
+        "period_change": 2.4373711361021705e-05,
+        "converged": true
+      }
+    ],
+    "pairs": [],
+    "pair_verdicts": [],
+    "comparisons": {
+      "same_codes_both_settings": false,
+      "solver_converged_le_0.05pct": true,
+      "R3_pairs_pass": null,
+      "R3_direction_default": true,
+      "R3_step_le_80k_default": true,
+      "R3_direction_refined": null,
+      "R3_step_le_80k_refined": null
+    }
+  },
+  "solver_settings": {
+    "default": {
+      "reltol": 0.0001,
+      "abstol": 1e-12,
+      "vntol": 1e-07,
+      "chgtol": 1e-17,
+      "tmax_s": 2.0000000000000003e-10,
+      "analysis": "tran 0.05n 21.015u 0 0.2n"
+    },
+    "refined": {
+      "reltol": 1e-05,
+      "abstol": 1e-12,
+      "vntol": 1e-08,
+      "chgtol": 1.0000000000000001e-20,
+      "tmax_s": 1.0000000000000002e-10,
+      "analysis": "tran 0.05n 21.015u 0 0.1n"
+    }
+  },
+  "running_clock": {
+    "default": {
+      "0": {
+        "start_gap_s": 2.7381756227404882e-08,
+        "end_gap_s": 1.2841733421539275e-08,
+        "t_max_s": 5.874043618090194e-08,
+        "cycle_over_mean_min": 0.9999901341817311,
+        "cycle_over_mean_max": 1.0000072845082404,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "1": {
+        "start_gap_s": 3.9436517238441686e-08,
+        "end_gap_s": 1.6508763144092473e-08,
+        "t_max_s": 5.888847541871641e-08,
+        "cycle_over_mean_min": 0.9999868703615565,
+        "cycle_over_mean_max": 1.000010534274396,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "2": {
+        "start_gap_s": 5.149013784429233e-08,
+        "end_gap_s": 2.0433054509203695e-08,
+        "t_max_s": 5.9036607886013746e-08,
+        "cycle_over_mean_min": 0.9999898044726265,
+        "cycle_over_mean_max": 1.0000100688885731,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "45": {
+        "start_gap_s": 8.037729082264401e-09,
+        "end_gap_s": 3.323328451704076e-08,
+        "t_max_s": 6.53644439336502e-08,
+        "cycle_over_mean_min": 0.9999907786861487,
+        "cycle_over_mean_max": 1.0000078663391023,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "46": {
+        "start_gap_s": 1.8728281763207094e-08,
+        "end_gap_s": 4.9010334830704145e-08,
+        "t_max_s": 6.551094318834743e-08,
+        "cycle_over_mean_min": 0.9999894060529991,
+        "cycle_over_mean_max": 1.000008744132522,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "47": {
+        "start_gap_s": 2.94215507105155e-08,
+        "end_gap_s": 2.678423585875079e-09,
+        "t_max_s": 6.565748365832078e-08,
+        "cycle_over_mean_min": 0.9999904169026986,
+        "cycle_over_mean_max": 1.0000075391280676,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "48": {
+        "start_gap_s": 4.0078479593252784e-08,
+        "end_gap_s": 1.899297309845908e-08,
+        "t_max_s": 6.580362661427571e-08,
+        "cycle_over_mean_min": 0.9999908151453347,
+        "cycle_over_mean_max": 1.0000086095794796,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "49": {
+        "start_gap_s": 5.076657857551664e-08,
+        "end_gap_s": 3.547108833011761e-08,
+        "t_max_s": 6.595011327432395e-08,
+        "cycle_over_mean_min": 0.9999933687794016,
+        "cycle_over_mean_max": 1.0000078988855623,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "50": {
+        "start_gap_s": 6.144511662685661e-08,
+        "end_gap_s": 5.224590889766793e-08,
+        "t_max_s": 6.60965632389244e-08,
+        "cycle_over_mean_min": 0.9999941289099823,
+        "cycle_over_mean_max": 1.000007616323333,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "51": {
+        "start_gap_s": 9.185566141738471e-09,
+        "end_gap_s": 6.441786737078982e-09,
+        "t_max_s": 6.624273786622952e-08,
+        "cycle_over_mean_min": 0.9999922149114391,
+        "cycle_over_mean_max": 1.000007000475475,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "52": {
+        "start_gap_s": 1.9721868001544267e-08,
+        "end_gap_s": 2.3691594213527776e-08,
+        "t_max_s": 6.638896000742639e-08,
+        "cycle_over_mean_min": 0.9999872618613079,
+        "cycle_over_mean_max": 1.0000074020740617,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "53": {
+        "start_gap_s": 3.0265818301784964e-08,
+        "end_gap_s": 4.1147968697833026e-08,
+        "t_max_s": 6.653544784043603e-08,
+        "cycle_over_mean_min": 0.9999912930836794,
+        "cycle_over_mean_max": 1.0000095207805053,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "54": {
+        "start_gap_s": 4.0796529012645464e-08,
+        "end_gap_s": 5.8954471363302914e-08,
+        "t_max_s": 6.668169008020153e-08,
+        "cycle_over_mean_min": 0.9999916022740787,
+        "cycle_over_mean_max": 1.0000091341723607,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "55": {
+        "start_gap_s": 5.1334092560516685e-08,
+        "end_gap_s": 1.3533398076648204e-08,
+        "t_max_s": 6.682798284488504e-08,
+        "cycle_over_mean_min": 0.9999928561273302,
+        "cycle_over_mean_max": 1.0000098538882864,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "56": {
+        "start_gap_s": 6.186072586186188e-08,
+        "end_gap_s": 3.178493309217046e-08,
+        "t_max_s": 6.697412354124619e-08,
+        "cycle_over_mean_min": 0.9999925060859971,
+        "cycle_over_mean_max": 1.0000083997714553,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "63": {
+        "start_gap_s": 6.332328728039858e-09,
+        "end_gap_s": 3.822307786386823e-08,
+        "t_max_s": 6.799678070917577e-08,
+        "cycle_over_mean_min": 0.9999943099023727,
+        "cycle_over_mean_max": 1.000008272700355,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "64": {
+        "start_gap_s": 1.6141039407653288e-08,
+        "end_gap_s": 6.023023135272648e-08,
+        "t_max_s": 6.813705061719992e-08,
+        "cycle_over_mean_min": 0.9999946952369206,
+        "cycle_over_mean_max": 1.0000075726611295,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "127": {
+        "start_gap_s": 7.049562691180007e-08,
+        "end_gap_s": 7.122706328457668e-08,
+        "t_max_s": 7.728205316668434e-08,
+        "cycle_over_mean_min": 0.99999235288786,
+        "cycle_over_mean_max": 1.0000072032647032,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "128": {
+        "start_gap_s": 4.646253144911977e-09,
+        "end_gap_s": 3.8118095647290506e-08,
+        "t_max_s": 7.74059454339452e-08,
+        "cycle_over_mean_min": 0.9999907806782247,
+        "cycle_over_mean_max": 1.0000097934804524,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "129": {
+        "start_gap_s": 2.244266367093761e-08,
+        "end_gap_s": 3.4633221943436914e-08,
+        "t_max_s": 7.769456196094361e-08,
+        "cycle_over_mean_min": 0.9999914700918635,
+        "cycle_over_mean_max": 1.0000058337286188,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "191": {
+        "start_gap_s": 1.3443069572395228e-08,
+        "end_gap_s": 2.685400370291857e-08,
+        "t_max_s": 9.545276870050651e-08,
+        "cycle_over_mean_min": 0.9999933183271871,
+        "cycle_over_mean_max": 1.0000052039306027,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "192": {
+        "start_gap_s": 2.6917946786630385e-08,
+        "end_gap_s": 5.919499627111434e-08,
+        "t_max_s": 9.57226289139384e-08,
+        "cycle_over_mean_min": 0.9999916590994619,
+        "cycle_over_mean_max": 1.0000061380007963,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "255": {
+        "start_gap_s": 5.8905350699383785e-08,
+        "end_gap_s": 8.590932979856292e-08,
+        "t_max_s": 1.135351616147659e-07,
+        "cycle_over_mean_min": 0.9999964799389067,
+        "cycle_over_mean_max": 1.000004507682372,
+        "cycles_outside_band": 0,
+        "running": true
+      }
+    },
+    "refined": {
+      "47": {
+        "start_gap_s": 2.9535501805994436e-08,
+        "end_gap_s": 2.170467586468962e-09,
+        "t_max_s": 6.565910374427443e-08,
+        "cycle_over_mean_min": 0.9999994880696608,
+        "cycle_over_mean_max": 1.0000003867184963,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "49": {
+        "start_gap_s": 5.0875125876421696e-08,
+        "end_gap_s": 3.500314927469699e-08,
+        "t_max_s": 6.595160267239488e-08,
+        "cycle_over_mean_min": 0.9999994261696302,
+        "cycle_over_mean_max": 1.0000003485664746,
+        "cycles_outside_band": 0,
+        "running": true
+      },
+      "51": {
+        "start_gap_s": 9.303395345820462e-09,
+        "end_gap_s": 5.934359047812506e-09,
+        "t_max_s": 6.624435244760204e-08,
+        "cycle_over_mean_min": 0.9999994286419096,
+        "cycle_over_mean_max": 1.0000004387129282,
+        "cycles_outside_band": 0,
+        "running": true
+      }
+    }
+  },
+  "report_problems": [
+    "refined: 5 unit(s) are 'error' (engine_killed): ngspice was killed by SIGKILL (not by the harness timeout) -- reported memory kill: the host's cgroup oom_kill counter rose by 2 during the run (an OOM kill occurred on this host/cgroup; the counter does not name this unit); pool width 8, host memory 29.8 GiB available of 30.8 GiB; last output:\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\nBatch mode\nComments and warnings go to log-file: /var/tmp/eda-job-klt-sim-c29c159ba5a3/outputs/artifacts/hh_vt01p800_vt10p000_vt21p800_vt31p800_vt40p000_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C/ngspice.log",
+    "refined: 5 unit(s) carry no f_clk reading (first 'hh/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=0.000_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C')",
+    "refined: 5 unit(s) carry no voh reading (first 'hh/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=0.000_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C')",
+    "refined: 5 unit(s) carry no vol reading (first 'hh/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=0.000_vt5=1.800_vt6=0.000_vt7=0.000_vvdd=1.800V/25C')"
+  ],
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "929aefc8372a2dfd736117be8660e5b85f289d62",
+    "short": "929aefc",
+    "branch": "feature/issue-15",
+    "dirty": true
+  },
+  "report_redacted": true
+}

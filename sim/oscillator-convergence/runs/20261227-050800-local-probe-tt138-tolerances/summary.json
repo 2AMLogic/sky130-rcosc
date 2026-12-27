@@ -1,0 +1,95 @@
+{
+  "stage": "schematic",
+  "kind": "local-probe",
+  "record": null,
+  "dut_sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1",
+  "corner": "tt_25c_1.80v",
+  "code": 138,
+  "load_f": 2e-14,
+  "window": "[5.015, 21.015] us",
+  "backend": "local (dispatch worker, one ngspice-47 process a unit, two at a time; load average 33 to 45)",
+  "fleet_reference_hz": {
+    "ngspice-defaults 0.2 ns": 16038331.035887945,
+    "reltol 1e-4 vntol 1e-7 chgtol 1e-17, 0.1 ns": 16040482.163361702,
+    "source": "sim/oscillator-convergence/records/20261227-031341-679412.json, code 138"
+  },
+  "units": {
+    "e-reltol-only": {
+      "analysis_args": "0.05n 21.015u 0 0.2n",
+      "ngspice_options": {
+        "reltol": 0.0001,
+        "abstol": 1e-12,
+        "vntol": 1e-06,
+        "chgtol": 1e-14
+      },
+      "f_clk_hz": 16036959.32175249,
+      "n_rise": 257,
+      "n_periods": 256,
+      "period_mean_s": 6.235596037483256e-08,
+      "period_std_s": 1.964921084472575e-11,
+      "period_min_s": 6.229987330036051e-08,
+      "period_max_s": 6.240167165630088e-08,
+      "runtime_s": 3321.325,
+      "engine_version": "47",
+      "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+    },
+    "f-chgtol-only": {
+      "analysis_args": "0.05n 21.015u 0 0.2n",
+      "ngspice_options": {
+        "reltol": 0.001,
+        "abstol": 1e-12,
+        "vntol": 1e-06,
+        "chgtol": 1e-17
+      },
+      "f_clk_hz": 16043449.100167926,
+      "n_rise": 257,
+      "n_periods": 256,
+      "period_mean_s": 6.233073659887343e-08,
+      "period_std_s": 4.03118691388469e-11,
+      "period_min_s": 6.217484662827868e-08,
+      "period_max_s": 6.242965183541474e-08,
+      "runtime_s": 3327.0,
+      "engine_version": "47",
+      "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+    },
+    "g-gear2-default": {
+      "analysis_args": "0.05n 21.015u 0 0.2n",
+      "ngspice_options": {
+        "method": "gear",
+        "reltol": 0.001,
+        "abstol": 1e-12,
+        "vntol": 1e-06,
+        "chgtol": 1e-14
+      },
+      "f_clk_hz": 16175906.604844682,
+      "n_rise": 259,
+      "n_periods": 258,
+      "period_mean_s": 6.182033714886188e-08,
+      "period_std_s": 8.405854868525811e-11,
+      "period_min_s": 6.14770988389784e-08,
+      "period_max_s": 6.19851584031853e-08,
+      "runtime_s": 1387.481,
+      "engine_version": "47",
+      "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+    },
+    "h-set-02ns": {
+      "analysis_args": "0.05n 21.015u 0 0.2n",
+      "ngspice_options": {
+        "reltol": 0.0001,
+        "abstol": 1e-12,
+        "vntol": 1e-07,
+        "chgtol": 1e-17
+      },
+      "f_clk_hz": 16041290.52384384,
+      "n_rise": 257,
+      "n_periods": 256,
+      "period_mean_s": 6.233912405698257e-08,
+      "period_std_s": 2.207837652400293e-13,
+      "period_min_s": 6.233862176569369e-08,
+      "period_max_s": 6.233960205547695e-08,
+      "runtime_s": 1726.794,
+      "engine_version": "47",
+      "binary_sha256": "e12148baf532d879d2e2053cecc5b498680bd4156a0dc3f69ce4f83e741e1314"
+    }
+  }
+}

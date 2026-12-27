@@ -1,7 +1,7 @@
 {
   "name": "oscillator-convergence",
   "netlist": "code_sweep.spice",
-  "description": "CLK_OUT frequency at the TRIM codes given of design/rcosc.spice at tt MOS with nominal, fast or slow passives, 25 C and 1.80 V, 20 fF load, on the grading window of spec Section 7.1: [5 us, 21 us] after the EN rising 50 % crossing (15 ns), the stop time H declared as 21 us. Staged twice per corner, at the default solver settings (`klt-request --solver default`) and at the Section 7.1 refinement (`--solver refined`: reltol tenfold tighter, maximum timestep halved); `osc-record --refined-report` judges every adjacent pair at both settings. Schematic-stage.",
+  "description": "CLK_OUT frequency at the TRIM codes given of design/rcosc.spice at tt MOS with nominal, fast or slow passives, 25 C and 1.80 V, 20 fF load, on the grading window of spec Section 7.1: [5 us, 21 us] after the EN rising 50 % crossing (15 ns), the stop time H declared as 21 us. Staged twice per corner, at the bench's declared default solver settings (`klt-request --solver default`: reltol 1e-4, vntol 1e-7, chgtol 1e-17 at the 0.2 ns maximum timestep; ngspice's own reltol 1e-3 and chgtol 1e-14 left the periods scattering 45 to 90 ps rms a code, design/design-notes.md) and at the Section 7.1 refinement (`--solver refined`: reltol 1e-5, vntol 1e-8, chgtol 1e-20, maximum timestep 0.1 ns); `osc-record --refined-report` judges every adjacent pair at both settings. Schematic-stage.",
   "claim": "Characterization only: a schematic-stage record of f(code) with the declared trim direction s = -1 (more code, more timing capacitance, lower frequency). No spec row is signed off by this record.",
   "netlist_provenance": "schematic",
   "nominal_supply_v": 1.8,
@@ -16,6 +16,9 @@
   ],
   "analyses": [
     "tran 0.05n 21.015u 0 0.2n"
+  ],
+  "options": [
+    "reltol=1e-4 vntol=1e-7 chgtol=1e-17"
   ],
   "measure": {
     "voh": "vecmax(tran1.v(clk_out))",

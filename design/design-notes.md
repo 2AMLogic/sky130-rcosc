@@ -387,6 +387,101 @@ the fully refined run, at 90 % of its runtime. A campaign using `reltol`
 1e-4 by default and 1e-5 for refinement still needs a paired convergence
 check with its chosen absolute tolerances.
 
+**Which tolerance steadies the bench (local probe, not a record,
+2026-12-27).** The probe above tightened `reltol`, `vntol` and `chgtol`
+together. Four further single units at `tt`, code 138, one solver setting
+each, on the dispatch worker under ngspice 47 (load average 33 to 45
+while they ran, so the runtimes compare with each other and not with the
+probe above); requests and reports retained under
+`sim/oscillator-convergence/runs/20261227-050800-local-probe-tt138-tolerances/`.
+The fleet readings of code 138 in the two settings of the 2026-12-27
+sweeps are 16.038331 MHz at ngspice's defaults and 16.040482 MHz at the
+three tolerances tightened with the 0.1 ns step.
+
+| Tolerances | Method | Maximum timestep | Period rms | `CLK_OUT` | Runtime |
+|---|---|---|---:|---:|---:|
+| ngspice's, `reltol` 1e-4 alone | trap | 0.2 ns | 19.6 ps | 16.036959 MHz | 3321 s |
+| ngspice's, `chgtol` 1e-17 alone | trap | 0.2 ns | 40.3 ps | 16.043449 MHz | 3327 s |
+| ngspice's | gear | 0.2 ns | 84.1 ps | 16.175907 MHz | 1387 s |
+| `reltol` 1e-4, `vntol` 1e-7, `chgtol` 1e-17 | trap | 0.2 ns | 0.22 ps | 16.041291 MHz | 1727 s |
+
+Neither tolerance alone steadies the periods: `reltol` 1e-4 alone leaves
+19.6 ps rms and `chgtol` 1e-17 alone 40.3 ps, against 0.22 ps for the
+three together. Gear order 2 at ngspice's defaults is worse than
+trapezoidal (84 ps rms, the mean 0.85 % above the refined reading) at
+3.4 times the default unit's runtime, so the scatter is not
+trapezoidal ringing. At code 138 the mean is within 0.05 % of the
+refined reading at every trapezoidal setting tried, ngspice's defaults
+included (-0.013 %), so this one code does not discriminate the mean;
+the complete default sweeps do (0.003 to 0.412 %). Each tolerance alone
+cost about twice the wall time of the three together in the same load,
+so the default takes the three together. The three together at 0.2 ns
+read the same 16.041291 MHz on the dispatch worker and, later the same
+day, on a fleet worker, to the last digit.
+
+**Declared default (2026-12-27).** The Section 7.1 bench now declares
+its default solver settings in its manifest
+(`sim/oscillator-convergence/testbench/tb.json`, `options`):
+`reltol=1e-4 vntol=1e-7 chgtol=1e-17` at the deck's 0.2 ns maximum
+timestep, the setting the probes show converged. Its Section 7.1
+refinement is then `reltol` 1e-5, `vntol` 1e-8, `chgtol` 1e-20 at 0.1 ns.
+The 2026-12-27 sweeps at ngspice's own tolerances stay on record as that
+setting's, replayable against the retained copy of the earlier bench
+(`sim/tests/fixtures/ngspice-default-bench/`, the same DUT). On the
+fleet's c7i.4xlarge workers a default unit now takes a median 348 to
+374 s by corner (up to 552 s at `ll`) against 85 to 115 s at ngspice's
+defaults, so a complete default sweep is six shards of 43 codes a corner
+(`--hosts 6`) instead of two of 128. A refined unit at `reltol` 1e-5
+took 1417 and 1441 s in its first two units at `tt` (`klt-sim-1e382f7ecfdb`,
+codes 138 and 140), with 0.007 ps rms period scatter and the means 27 and
+25 ppm below the declared default's. Such a unit peaks near 8 GiB: run
+eight wide it was OOM-killed five times on a 32 GiB instance and twice
+on a 64 GiB one, so a refined job declares `mem_per_worker_mb` 8000 and
+holds six codes on 32 GiB or fourteen on 64 GiB, and a complete refined
+sweep is about 15 h on one 64 GiB instance a corner. At the
+declared default the
+periods scatter 0.12 to 0.27 ps rms a code over the 61 codes run, and
+each code reads 4 to 117 ppm above the earlier refined reading of the
+same tolerances at the 0.1 ns step (ngspice's defaults read 2149 ppm
+below to 4118 ppm above it), so halving the step at these tolerances
+moves the mean by about a tenth of the Section 7.1 bound.
+
+**First paired records at the declared settings (2026-12-27, batch fleet,
+schematic stage, append-only).** Three convergence records under
+`sim/oscillator-convergence/records/`, each pairing the declared-default
+run of the earlier subset's codes with the `reltol` 1e-5 run of the
+eight codes bracketing 16 MHz. Each is `fail` because neither setting
+holds a complete sweep, and each refined job lost units to OOM kills
+(above), so the `hh` record holds no adjacent pair. Every code measured
+at both settings moved 22 to 32 ppm under refinement with its
+rising-edge count unchanged, the running-clock check holds for every
+code at both settings, and every adjacent pair measured at both settings
+passes the paired solver comparison: the first passes on this bench.
+
+| Corner | Codes, default / refined | Pairs at both settings | Step, default / refined | Nearest 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 19 / 6 | 138→139, 141→142, 142→143 | 53.5 / 53.5, 52.4 / 52.4, 52.1 / 52.0 kHz | 139 / 139 (15.98736 MHz, 0.079 %) | [20261227-055547-f45f72](../sim/oscillator-convergence/records/20261227-055547-f45f72.md) |
+| tt_ll (fast passives) | 19 / 3 | 218→219 | 39.4 / 39.3 kHz | 218 / 218 (16.01875 MHz, 0.117 %) | [20261227-055153-af1357](../sim/oscillator-convergence/records/20261227-055153-af1357.md) |
+| tt_hh (slow passives) | 23 / 3 | none (codes 47, 49, 51) | — | 48 / 47 (16.03177 MHz): 48 was killed at the refined setting | [20261227-055100-7bca69](../sim/oscillator-convergence/records/20261227-055100-7bca69.md) |
+
+The formal pair verdicts stay `unresolved` pending the Section 7.1
+enclosures. The complete sweeps at the declared settings, and so the
+strict monotonicity and 80 kHz bound over every pair, remain open.
+
+**Fleet, 2026-12-27, declared settings.** Submitted 05:10Z to 05:45Z as
+single `klt sim --wait-for-capacity 600` jobs (`--capacity-retries 3`)
+while the fleet showed 48 to 64 vCPU free: the declared-default subsets
+of the three corners (`--timeout-s 1500 --job-timeout-s 3600`), the
+`reltol` 1e-5 bracket of 16 MHz at each corner and a two-code refined
+sizing job at `tt` (`--timeout-s 3500`). The three default subsets were
+admitted within four minutes and ran in 17 to 20 min on c7i.4xlarge; the
+sizing job after a two-minute wait; the refined brackets after two to six
+minutes, on c6i.4xlarge (`ll`, `hh`) and m6i.4xlarge (`tt`). Three
+default sweep shards of 43 codes were then submitted: `ll` 215 to 255
+was admitted and lost to a Spot reclamation notice 132 s in, `tt` 129 to
+171 and `hh` 43 to 85 were admitted about 05:50Z. [Their outcome is
+recorded below if they finished.]
+
 **Fleet, 2026-12-27.** Submitted at 01:08Z as one `--batch-set
 --wait-for-capacity 600` of six members: the three default sweeps
 (`--hosts 2`, 128 units a shard) and the three refined subsets. The second
@@ -459,20 +554,27 @@ sized so that neither option clips it.
   the complete default-setting sweeps are not monotone at `tt` and `ll` and
   read 15 steps over 80 kHz at each. The complete refined sweep is not
   recorded at any corner, so R3 is undecided for it.
-- **The default solver setting is not converged (recorded).** On the complete
-  default sweeps of 2026-12-27 the periods scatter 72 to 91 ps rms a code
-  (median per corner, up to 138 ps), 12 steps reverse at `tt` and 16 at `ll`,
-  and 41 of the 61 codes rerun refined move 0.05 % or more, so no paired
-  solver comparison passes at `tt` and two each do at `ll` and `hh`. The
-  local probe at `tt` code 140 shows a reduction in scatter when the three
-  tolerances are tightened together at the default maximum timestep. The
-  recorded default sweeps fail the §7.1 comparison.
-- **No complete refined sweep of the committed netlist.** The three complete
+- **ngspice's default tolerances do not converge on this bench (recorded).**
+  On the complete default sweeps of 2026-12-27 the periods scatter 72 to
+  91 ps rms a code (median per corner, up to 138 ps), 12 steps reverse at
+  `tt` and 16 at `ll`, and 41 of the 61 codes rerun refined move 0.05 % or
+  more, so no paired solver comparison passes at `tt` and two each do at
+  `ll` and `hh`. Local probes at `tt` show that neither `reltol` 1e-4
+  alone nor `chgtol` 1e-17 alone steadies the periods, nor does gear
+  order 2, and that the three tolerances tightened together do. The bench
+  therefore declares `reltol=1e-4 vntol=1e-7 chgtol=1e-17` as its default
+  since 2026-12-27, with `reltol` 1e-5 as its refinement, and the sweeps
+  are retaken at those settings. The recorded sweeps at ngspice's
+  defaults fail the §7.1 comparison and stay as that setting's records.
+- **No complete sweep at the declared settings.** The three complete
   default-setting sweeps and the refined subsets (19, 19 and 23 codes) of
-  2026-12-27 are the Section 7.1 records of the revised bank. The refined
-  subsets place 139 at `tt`, 218 at `ll` and 48 at `hh` nearest 16 MHz
-  among the codes measured. The complete default sweeps place 139, 218 and
-  47 nearest. The complete refined sweep that Section 6.3
+  2026-12-27 are at ngspice's defaults and the three tolerances tightened;
+  they place 139 at `tt`, 218 at `ll` and 48 at `hh` nearest 16 MHz among
+  the codes measured, and 139, 218 and 47 by the complete default sweeps.
+  At the declared settings the first paired records cover the codes
+  bracketing 16 MHz only: four pairs at both settings, all strictly
+  decreasing with steps of 39 to 54 kHz and every code within 32 ppm
+  under refinement. The complete paired sweep that Section 6.3
   needs before a `code_opt` is calibrated is open at every corner, as are
   the independent enclosures.
 - **Standby current after disable (recorded, met locally).** R10's

@@ -291,6 +291,7 @@ def build_request(
     keep_artifacts: bool = False,
     timeout_s: float | None = None,
     job_timeout_s: float | None = None,
+    mem_per_worker_mb: float | None = None,
     hosts: int | None = None,
     capacity_retries: int | None = None,
     capture: Sequence[str] | None = None,
@@ -320,6 +321,10 @@ def build_request(
     share its instance's worker pool, so a grid may run as fewer, longer
     jobs -- one fleet launch each -- while ``timeout_s`` stays the per-unit
     budget.
+    ``mem_per_worker_mb`` declares each unit's peak memory (MiB,
+    ``options.mem_per_worker_mb``) so the worker pool is narrowed to what
+    the instance holds; without it a wide pool of memory-heavy units is
+    OOM-killed on a small instance.
     ``capture`` names node vectors whose waveforms the run brings home
     (``options.waveforms`` / ``waveform_vectors``); ``klt sim`` refuses
     waveforms for ``analysis_steps[]``, so such a request is scalar and the
@@ -340,6 +345,13 @@ def build_request(
             or value <= 0
         ):
             raise ValueError(f"{name} must be a positive number of seconds, got {value!r}")
+    if mem_per_worker_mb is not None and (
+        isinstance(mem_per_worker_mb, bool)
+        or not isinstance(mem_per_worker_mb, (int, float))
+        or not math.isfinite(mem_per_worker_mb)
+        or mem_per_worker_mb <= 0
+    ):
+        raise ValueError(f"mem_per_worker_mb must be a positive number of MiB, got {mem_per_worker_mb!r}")
     for name, value, least in (("hosts", hosts, 1), ("capacity_retries", capacity_retries, 0)):
         if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < least):
             raise ValueError(f"{name} must be an integer >= {least} or None, got {value!r}")
@@ -411,6 +423,8 @@ def build_request(
         options["pdk_revision"] = asserted_revision(pdk_revision)
     if timeout_s is not None:
         options["timeout_s"] = timeout_s
+    if mem_per_worker_mb is not None:
+        options["mem_per_worker_mb"] = mem_per_worker_mb
     models = {"pdk": pdk.variant, "lib": pdk.model_lib_rel}
     if pdk.design_include_rel:
         models["param_file"] = pdk.design_include_rel

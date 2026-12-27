@@ -46,7 +46,8 @@ arithmetic locates nearest 16 MHz, 140 at `tt`, 218 at `ll` and 54 at `hh`
 key pairs at `ll` at both settings in
 `oscillator-convergence/records/20261227-001822-4d1fe3`. Its complete
 default-setting Section 7.1 sweeps and refined subsets at all three corners
-(2026-12-27, batch fleet) are in the [convergence records below](#experiments-oscillator-convergence).
+(2026-12-27, batch fleet, at ngspice's default tolerances; the bench has
+since declared tighter ones) are in the [convergence records below](#experiments-oscillator-convergence).
 Among the codes measured at the refined setting, 139, 218 and 48 are nearest
 16 MHz at `tt`, `ll` and `hh`, respectively.
 
@@ -143,9 +144,13 @@ job that ran it, and all those workers must report one simulator build and
 thread setting across both runs. Units of an unlaunched shard stay unrun and
 their pairs ungraded.
 
-Stage the same sweep twice. `--solver default` uses the manifest settings.
-`--solver refined` divides the effective `reltol` by ten, halves the maximum
-timestep, and tightens `vntol` and `chgtol`. `abstol` keeps its baseline
+Stage the same sweep twice. `--solver default` uses the manifest settings:
+since 2026-12-27 the bench declares `reltol=1e-4 vntol=1e-7 chgtol=1e-17`
+(`options` in `testbench/tb.json`) at the deck's 0.2 ns maximum timestep,
+because ngspice's own tolerances do not converge on this bench (below).
+`--solver refined` divides the effective `reltol` and `vntol` by ten, divides
+`chgtol` by a thousand, and halves the maximum timestep: `reltol` 1e-5,
+`vntol` 1e-8, `chgtol` 1e-20 at 0.1 ns. `abstol` keeps its baseline
 value. `osc-record --refined-report` checks the options reported by ngspice's
 runner, the transient arguments echoed for each unit, and the measurement
 definitions identified in the runner's init file. Both runs must use the
@@ -232,15 +237,40 @@ At `hh` the default sweep selects 47 and the refined subset selects 48.
 All three corners still need full refined coverage and independent
 frequency enclosures for formal calibration.
 
+They were taken at the bench's earlier default, ngspice's own tolerances
+(`reltol` 1e-3, `vntol` 1e-6, `chgtol` 1e-14), and remain the records of
+that setting. The committed bench now declares tighter ones, so `osc-record`
+replays them only against the retained copy of the earlier bench,
+`tests/fixtures/ngspice-default-bench/sim/oscillator-convergence` (the DUT
+is unchanged, sha256 `adc604e0…`).
+
+At the declared settings the first three paired records (2026-12-27,
+batch fleet) pair each corner's declared-default subset with the
+`reltol` 1e-5 run of the codes bracketing 16 MHz. Each is `fail`:
+neither setting holds a complete sweep, and the refined jobs lost units
+to OOM kills. Every code measured at both settings moved 22 to 32 ppm
+under refinement, and every pair measured at both settings passes the
+solver comparison.
+
+| Corner | Codes, default / refined | Pairs at both settings | Step, default / refined | Nearest measured code to 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 19 / 6 | 138–139, 141–142, 142–143 | all `pass` (52 to 54 kHz) | 139 (15.9877 MHz) / 139 (15.9874 MHz) | [20261227-055547-f45f72](oscillator-convergence/records/20261227-055547-f45f72.md) |
+| ll | 19 / 3 | 218–219 | `pass` (39.4 / 39.3 kHz) | 218 (16.0193 MHz) / 218 (16.0188 MHz) | [20261227-055153-af1357](oscillator-convergence/records/20261227-055153-af1357.md) |
+| hh | 23 / 3 | none (codes 47, 49, 51) | — | 48 (15.9966 MHz) / 47 (16.0318 MHz) | [20261227-055100-7bca69](oscillator-convergence/records/20261227-055100-7bca69.md) |
+
 ```sh
-# the complete default sweeps: two shards of 128 units a corner
+# the complete default sweeps at the declared default: six shards of about
+# 43 units a corner (a default unit takes 350 to 550 s on the fleet)
 python3 -m harness.cli klt-set-request oscillator-convergence --corners tt,ll,hh \
-    --hosts 2 --timeout-s 400 --job-timeout-s 3600 --capacity-retries 2 \
+    --hosts 6 --timeout-s 1200 --job-timeout-s 3600 --capacity-retries 3 \
     --supply "$(cat oscillator/testbench/supply_codes.txt)" \
     --out "$PWD/oscillator-convergence/_klt/sweep-3corners"
-# the refined subset at one corner: the key codes and the bracket of 16 MHz in one shard
+# the refined codes bracketing 16 MHz at one corner: six codes on a 32 GiB
+# instance, fourteen on a 64 GiB one (two rounds of the narrowed pool; a
+# refined unit takes about 1430 s and peaks near 8 GiB)
 python3 -m harness.cli klt-request oscillator-convergence --corners tt --solver refined --hosts 1 \
-    --timeout-s 1800 --job-timeout-s 3600 --supply "<the subset's vvdd=...,vt0=..., ... axis>" \
+    --timeout-s 3500 --job-timeout-s 3600 --mem-per-worker-mb 8000 \
+    --supply "<eight codes' vvdd=...,vt0=..., ... axis>" \
     --out "$PWD/oscillator-convergence/_klt/refined-tt"
 # run the printed commands, then one record a corner (no --subset: the record names what is missing)
 python3 -m harness.cli osc-record oscillator-convergence \
@@ -248,22 +278,26 @@ python3 -m harness.cli osc-record oscillator-convergence \
     --refined-report oscillator-convergence/_klt/refined-tt/report.json
 ```
 
-On the §7.1 bench (2026-12-27, m6i.4xlarge, ngspice 47, 8 workers), the
-median `tt` runtime was 112 s per default unit and 507 s per refined unit.
-Across all three corners the medians ranged from 107 to 115 s default and
-495 to 525 s refined. The longest units took 125.33 s and 746.005 s,
-respectively, both at `ll`. The 3 µs sweep takes 17 to 24 s per unit.
-A 128-unit default shard therefore runs
-about 30 min once launched, so the staged default form is `--hosts 2
---timeout-s 400 --job-timeout-s 3600` (two shards of 128, two launches a
-corner); the earlier four-shard form of 64 units each runs about 16 min a
-shard and needs twice the launches. A refined unit costs 4.5 default ones, so
-a complete refined sweep is about 36 unit-hours a corner, 4.5 h on one 8-wide
-instance; the staged refined form is a subset in one shard, `--hosts 1
---timeout-s 1800 --job-timeout-s 3600`, over the key codes (0, 1, 2, 63, 64,
-127, 128, 129, 191, 192, 255) and the codes bracketing 16 MHz at that corner,
-which run in three rounds of the pool. `sim/README.md`'s 3 µs figures above do
-not apply to this bench.
+At the declared default (2026-12-27, c7i.4xlarge, ngspice 47, 8 workers)
+a default unit took a median 362 s at `tt`, 374 s at `ll` and 348 s at
+`hh`, the longest 552 s (`ll`); the periods scatter 0.12 to 0.27 ps rms a
+code. At ngspice's defaults, on m6i.4xlarge the same day, the medians
+were 107 to 115 s and the refined units (the three tolerances at the 0.1
+ns step) 495 to 525 s. A refined unit at `reltol` 1e-5 took 1417 and
+1441 s in its first two units at `tt` (`klt-sim-1e382f7ecfdb`), so with
+the pool narrowed below, a refined job holds six codes on a 32 GiB
+instance (two rounds of three) or fourteen on a 64 GiB one (two rounds
+of seven), and a complete refined sweep is about 15 h on one 64 GiB
+instance a corner. Eight such
+units wide fit no fleet instance: on `c6i.4xlarge` (32 GiB) five of the
+eight units of each of the `ll` and `hh` bracket jobs were OOM-killed,
+and on `m6i.4xlarge` (64 GiB) two of the `tt` job's eight
+(`engine_killed`, the host's `oom_kill` counter rising), so a `reltol`
+1e-5 unit peaks near 8 GiB. Pass `--mem-per-worker-mb 8000`
+(`options.mem_per_worker_mb`) so the pool narrows to the instance's
+memory: three wide on 32 GiB, seven on 64 GiB. Six
+43-unit default shards run in six rounds, about 35 min each, against the
+fleet's 3600 s ceiling. The 3 µs sweep takes 17 to 24 s per unit.
 
 Capacity is rationed per launch, and a `--batch-set` member whose shard the
 fleet never launches is left pending in S3, holding a reservation, while the
@@ -278,26 +312,33 @@ report the set writes itself: that one can label fleet-run units
 `local-parallel` (klayout-tools#11407), and `osc-record` reads the backend
 from the report.
 
-The default setting is not converged on this bench, at `tt` as at `ll`. In
-the retained `tt` pair (`runs/20261226-213934-1af240`) its periods scatter by
-about 100 ps rms cycle to cycle while the refined run's agree to under 1 ps,
-and the two codes' mean periods move by 0.079 % and 0.245 % under refinement.
-The complete default `tt` sweep of 2026-12-27 has 0.1 to 123.5 ps rms
-period scatter per code, 12 reversed steps and 15 steps over 80 kHz. Of
-those 12 reversals, only code 0 to 1 was measured at both settings. Its
-frequency change was +38.2 kHz default and −49.0 kHz refined. From code
-1 to 2 the changes were −132.5 and −48.7 kHz. All 13 refined adjacent
-pairs decreased and met the 80 kHz bound. The 19 shared codes' mean periods
-moved by 0.003 to 0.412 %, and none of the paired solver comparisons passed.
+ngspice's default tolerances do not converge on this bench, at `tt` as at
+`ll`. In the retained `tt` pair (`runs/20261226-213934-1af240`) its
+periods scatter by about 100 ps rms cycle to cycle while the refined
+run's agree to under 1 ps, and the two codes' mean periods move by
+0.079 % and 0.245 % under refinement. The complete default `tt` sweep of
+2026-12-27 has 0.1 to 123.5 ps rms period scatter per code, 12 reversed
+steps and 15 steps over 80 kHz. Of those 12 reversals, only code 0 to 1
+was measured at both settings. Its frequency change was +38.2 kHz default
+and −49.0 kHz refined. From code 1 to 2 the changes were −132.5 and
+−48.7 kHz. All 13 refined adjacent pairs decreased and met the 80 kHz
+bound. The 19 shared codes' mean periods moved by 0.003 to 0.412 %, and
+none of the paired solver comparisons passed.
 
 In the [local probe at `tt`, code 140](oscillator-convergence/runs/20261227-011648-local-probe-tt140/),
 halving the maximum timestep alone left 22.8 ps rms period scatter and a
 mean period 0.24 % from the fully refined run. At the original 0.2 ns step,
 changing `reltol` (1e-3 to 1e-4), `vntol` (1e-6 to 1e-7) and `chgtol`
 (1e-14 to 1e-17) together gave 0.17 ps rms scatter and a mean within
-47 ppm of the fully refined run at 90 % of its runtime. This probe
-measured their combined effect at one code. A default/refined campaign
-at `reltol` 1e-4 and 1e-5 needs verification with its chosen absolute tolerances.
+47 ppm of the fully refined run at 90 % of its runtime. The
+[second probe](oscillator-convergence/runs/20261227-050800-local-probe-tt138-tolerances/),
+at code 138, took the three apart: `reltol` 1e-4 alone leaves 19.6 ps rms,
+`chgtol` 1e-17 alone 40.3 ps, gear order 2 at ngspice's defaults 84 ps
+with the mean 0.85 % off, and the three together 0.22 ps at about half
+the runtime of either alone. The bench therefore declares the three
+together as its default (`testbench/tb.json`), and its refinement is
+`reltol` 1e-5, `vntol` 1e-8, `chgtol` 1e-20 at 0.1 ns; the sweeps are
+retaken at those settings.
 
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 
