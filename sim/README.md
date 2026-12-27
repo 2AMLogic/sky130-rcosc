@@ -39,6 +39,12 @@ extremes of R4's interior-code condition).
 
 The timing example uses code 142, the measured `tt` code nearest 16 MHz.
 The reference sweep produced no `code_opt` because one step reversed direction.
+The revised bank (2026-12-26) has timing readings at the codes its
+arithmetic locates nearest 16 MHz, 140 at `tt`, 218 at `ll` and 54 at `hh`
+(`oscillator-timing/records/20261226-235135-792e34`,
+`20261227-000214-479505`, `20261227-000214-08153d`), and its Section 7.1
+key pairs at `ll` at both settings in
+`oscillator-convergence/records/20261227-001822-4d1fe3`.
 
 ```sh
 # the three corners in one fleet submission, each a full 256-code sweep in
