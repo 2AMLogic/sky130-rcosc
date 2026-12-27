@@ -210,6 +210,32 @@ holds, R10's proposed 200 nA standby limit included:
 
 At `hh` the nearest code is lower than 54 (the fine step there is about
 30 kHz); the sweeps will name it.
+
+**Section 7.1 pairs at `ll` on the revised netlist (batch fleet, both
+settings, 11 key codes).** Record
+[20261227-001822-4d1fe3](../sim/oscillator-convergence/records/20261227-001822-4d1fe3.md).
+The signed step is `f(code) − f(code + 1)`; each entry uses every complete
+period in [5.015, 21.015] µs (417 to 235 periods a code).
+
+| Codes | Step, default | Step, refined |
+|---|---:|---:|
+| 0 to 1 | 36.3 kHz | 54.7 kHz |
+| 1 to 2 | 26.4 kHz | 54.4 kHz |
+| 63 to 64 | 10.0 kHz | 38.8 kHz |
+| 127 to 128 (boundary) | 22.1 kHz | 23.4 kHz |
+| 128 to 129 (largest) | 59.6 kHz | 66.6 kHz |
+| 191 to 192 | 87.5 kHz | 40.5 kHz |
+
+At the refined setting every pair decreases with the code, the largest
+step is 66.6 kHz (0.42 % of 16 MHz, under the 80 kHz bound) and the
+running-clock check holds with every cycle within 0.01 % of the mean. The
+boundary step is 0.7 of a fine step, as before the revision: the range
+branch's gate adds less parasitic than the seven gates it replaces. The
+default setting's mean periods move 0.03 to 0.27 % under refinement, so
+every paired verdict is unresolved and its 191 to 192 step reads 87.5 kHz
+against 40.5 kHz refined: that setting's scatter (about 100 ps a cycle)
+is the size of these steps. At `ll`, 16 MHz lies between codes 192 and 255
+(17.116 and 14.687 MHz): interior, not calibrated.
 - **Interior code (R4).** The reference span reaches 9.385 to 23.121 MHz
   (12.0 to 20.64 MHz proposed), and the passive extremes put the code
   nearest 16 MHz at 182 (`ll`, by inspection) and 82 (`hh`, calibrated),
