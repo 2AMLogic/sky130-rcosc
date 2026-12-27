@@ -801,7 +801,7 @@ def cmd_klt_merge_request(args: argparse.Namespace) -> int:
     request_name, report_name = klt_sim.MERGE_NAMES[args.as_setting]
     try:
         manifest = klt_sim.merge_manifest(members, relative_to=out)
-        request = klt_sim.merged_request([request for request, _ in members])
+        request = klt_sim.merged_request([request for request, _ in members], reports=[path for _, path in members])
         out.mkdir(parents=True, exist_ok=False)
         klt_sim.write_request(manifest, out / klt_sim.MERGE_MANIFEST)
         klt_sim.write_request(request, out / request_name)
@@ -896,7 +896,7 @@ def cmd_osc_record(args: argparse.Namespace) -> int:
             common.update(claim=tb.claim, extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256})
             if mode == "timing":
                 path, rec = oscrecord.record_timing(
-                    report, tb.experiment_dir, refined_report_path=(
+                    report, tb.experiment_dir, tb=tb, refined_report_path=(
                         absolute_path(args.refined_report) if args.refined_report else None), **common)
             else:
                 path, rec = oscrecord.record(report, tb.experiment_dir, full=not args.subset,

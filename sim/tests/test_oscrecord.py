@@ -64,6 +64,26 @@ class OscRecordCliTest(unittest.TestCase):
         self.assertFalse((out / "records").exists())
         self.assertFalse((out / "runs").exists())
 
+    def test_replay_all_retained_timing_pairs(self):
+        experiment = self.root / "sim/oscillator-timing"
+        for corner, stem in (("tt", "20261227-171200-266e01"), ("hh", "20261227-171200-c3d447"),
+                             ("ll", "20261227-164246-771779")):
+            with self.subTest(corner=corner):
+                bundle = SIM / "oscillator-timing/runs" / stem
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    rc = cli.main(["osc-record", str(experiment), str(bundle / "klt-report.json"),
+                                   "--timing", "--corners", corner, "--refined-report",
+                                   str(bundle / "refined-klt-report.json")])
+                self.assertEqual(rc, 0)
+                path = Path(stdout.getvalue().split("record: ")[1].split(" (")[0])
+                replay = json.loads(path.read_text())
+                original = json.loads((SIM / "oscillator-timing/records" / f"{stem}.json").read_text())
+                self.assertEqual(replay["units"], original["units"])
+                self.assertEqual(replay["numerical_check"], original["numerical_check"])
+                self.assertEqual(path.with_suffix(".md").read_text().replace(path.stem, stem),
+                                 (SIM / "oscillator-timing/records" / f"{stem}.md").read_text())
+
     def test_mode_must_match_the_experiment_before_recording(self):
         timing = SIM / "oscillator-timing/runs/20261224-100430-806fb1/klt-report.json"
         sweep = SIM / "oscillator/runs/20261226-182410-b4c2a1/klt-report.json"
@@ -374,7 +394,7 @@ class TimingNumericalCheckTest(unittest.TestCase):
     def record(self, home, setting="default", **kwargs):
         report = home / setting / ("klt-report.json" if setting == "default" else "refined-klt-report.json")
         return oscrecord.record_timing(
-            report, home / "experiment", point=POINT, claim=self.bench.claim,
+            report, home / "experiment", point=POINT, claim=self.bench.claim, tb=self.bench,
             extra={"dut": self.bench.dut, "netlist_sha256": self.bench.netlist_sha256},
             refined_report_path=home / "refined" / "refined-klt-report.json", **kwargs)
 
@@ -397,15 +417,27 @@ class TimingNumericalCheckTest(unittest.TestCase):
             self.assertEqual(len([n for n in code["windows"] if n.startswith("i_standby_")]), 40)
             active = code["windows"]["i_active"]
             self.assertAlmostEqual(active["dI_a"], active["previous_a"] * 1e-3, delta=active["previous_a"] * 1e-9)
-            self.assertAlmostEqual(code["max_standby_dI_a"], code["windows"]["i_standby_peak"]["dI_a"])
+            self.assertEqual(code["standby_peak_dI_a"], code["windows"]["i_standby_peak"]["dI_a"])
+            self.assertEqual(code["max_standby_window_dI_a"], max(
+                w["dI_a"] for n, w in code["windows"].items() if n.startswith("i_standby_") and n != "i_standby_peak"))
+            self.assertLess(code["max_standby_window_dI_a"], code["standby_peak_dI_a"])
             self.assertEqual(code["dF_hz"], 0.0)
             bundle = path.parent.parent / "runs" / rec["record_id"]
             self.assertEqual(sorted(p.name for p in bundle.iterdir()),
-                             ["klt-report.json", "refined-klt-report.json", "refined-request.json"])
+                             ["default-request.json", "klt-report.json", "refined-klt-report.json", "refined-request.json"])
+            for setting in ("default", "refined"):
+                request = json.loads((bundle / f"{setting}-request.json").read_text())
+                self.assertEqual(request["netlist"], "$REQUEST_DIR/frozen/timing.spice")
+            _, replay = oscrecord.record_timing(
+                bundle / "klt-report.json", home / "replay", point=POINT, claim=self.bench.claim, tb=self.bench,
+                refined_report_path=bundle / "refined-klt-report.json")
+            self.assertEqual(replay["numerical_check"], check)
             markdown = path.with_suffix(".md").read_text()
             self.assertIn("## Numerical check of the current integrals (spec Section 7.3)", markdown)
             self.assertIn("| i_active |", markdown)
             self.assertIn("abstol 1e-13", markdown)
+            self.assertIn("largest standby window `dI`", markdown)
+            self.assertIn("standby peak `dI`", markdown)
             # Without the rerun the record carries no check.
             _, plain = oscrecord.record_timing(
                 home / "default" / "klt-report.json", home / "plain", point=POINT, claim=self.bench.claim,
@@ -422,7 +454,7 @@ class TimingNumericalCheckTest(unittest.TestCase):
             home = Path(tmp)
             self.stage(home, "default", "default")
             self.stage(home, "refined", "default")
-            refuses(home, "Section 7.1 rerun")
+            refuses(home, "Section 7.3 rerun")
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             self.stage(home, "default", "default")
@@ -445,6 +477,94 @@ class TimingNumericalCheckTest(unittest.TestCase):
             self.stage(home, "refined", "refined-currents")
             (home / "refined" / "oscillator-timing.request.json").unlink()
             refuses(home, "no staged request")
+
+    def test_timing_rejects_the_convergence_solver_and_wrong_default_bench(self):
+        for solver, message in (("refined", "abstol"), ("refined-currents", "default solver options")):
+            with self.subTest(solver=solver), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                default, _ = self.stage(home, "default", "default")
+                self.stage(home, "refined", solver)
+                if solver == "refined-currents":
+                    body = json.loads(default.read_text())
+                    body["options"]["ngspice_options"] = {"reltol": 1e-3}
+                    default.write_text(json.dumps(body))
+                with self.assertRaisesRegex(ValueError, message):
+                    self.record(home)
+                self.assertFalse((home / "experiment").exists())
+
+    def test_timing_rejects_wrong_refinements(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            default, _ = self.stage(home, "default", "default")
+            refined, _ = self.stage(home, "refined", "refined-currents")
+            before = json.loads(default.read_text())
+            after = json.loads(refined.read_text())
+            for name, value in (("reltol", 1e-3), ("abstol", 1e-12), ("chgtol", 1e-14), ("vntol", 1e-7)):
+                changed = copy.deepcopy(after)
+                changed["options"]["ngspice_options"][name] = value
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                    oscrecord.check_refinement(before, changed, solver="refined-currents")
+            after["analysis"]["args"] = "0.05n 33.1u 0 0.05n"
+            with self.assertRaisesRegex(ValueError, "Section 7.3"):
+                oscrecord.check_refinement(before, after, solver="refined-currents")
+
+    def test_incomplete_or_mismatched_timing_pairs_leave_no_files(self):
+        cases = (
+            ("report status", lambda body: body.update(status="error")),
+            ("unit status", lambda body: body["corners"][0].update(status="error")),
+            ("request planning", lambda body: body["corners"].clear()),
+            ("request planning", lambda body: body["corners"].append(body["corners"][0])),
+            ("f_clk", lambda body: body["corners"][0]["measurements"][1].update(value=None)),
+            ("i_active", lambda body: body["corners"][0]["measurements"][3].update(value=float("nan"))),
+            ("i_standby_00", lambda body: body["corners"][0]["measurements"].pop(4)),
+            ("i_standby_peak", lambda body: next(m for m in body["corners"][0]["measurements"]
+                                                  if m["name"] == "i_standby_peak").update(status="fail")),
+            ("different executed stimuli", lambda body: body["corners"][0]["supply_v"].update(vt0=1.2)),
+            ("same corners and models", lambda body: body["environment"]["corner_section_libs"][0].update(
+                sha256="f" * 64)),
+        )
+        for setting in ("default", "refined"):
+            with tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                _, default = self.stage(home, "default", "default")
+                _, refined = self.stage(home, "refined", "refined-currents")
+                path = default if setting == "default" else refined
+                original = path.read_text()
+                for message, edit in cases:
+                    with self.subTest(setting=setting, message=message):
+                        body = json.loads(original)
+                        edit(body)
+                        path.write_text(json.dumps(body))
+                        with self.assertRaisesRegex(ValueError, message):
+                            self.record(home)
+                        self.assertFalse((home / "experiment").exists())
+
+    def test_fleet_evidence_must_agree_with_the_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self.stage(home, "default", "default", pin=1)
+            _, refined = self.stage(home, "refined", "refined-currents", pin=1)
+            body = json.loads(refined.read_text())
+            job = body["environment"]["remote"]
+            job["runner_corner_section_libs"] = [{"sha256": "f" * 64}]
+            refined.write_text(json.dumps(body))
+            with self.assertRaisesRegex(ValueError, "worker model digests"):
+                self.record(home)
+            del job["runner_corner_section_libs"]
+            job["worker_environment"]["ngspice_init"]["lines"].insert(0, "set num_threads=2")
+            refined.write_text(json.dumps(body))
+            with self.assertRaisesRegex(ValueError, "thread count conflicts"):
+                self.record(home)
+            self.assertFalse((home / "experiment").exists())
+
+    def test_both_workers_must_honor_the_pin_even_if_they_agree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self.stage(home, "default", "default", pin=1, worker_pin=2)
+            self.stage(home, "refined", "refined-currents", pin=1, worker_pin=2)
+            with self.assertRaisesRegex(ValueError, "requested pin 1"):
+                self.record(home)
+            self.assertFalse((home / "experiment").exists())
 
     def test_a_fleet_rerun_needs_a_pinned_thread_setting_on_both_runs(self):
         """A one-unit fleet job's lone worker keeps the ambient thread setting
@@ -471,7 +591,7 @@ class TimingNumericalCheckTest(unittest.TestCase):
             home = Path(tmp)
             self.stage(home, "default", "default", pin=1)
             self.stage(home, "refined", "refined-currents", pin=1, worker_pin=2)
-            with self.assertRaisesRegex(ValueError, "differ in simulator build or threads"):
+            with self.assertRaisesRegex(ValueError, "requested pin 1"):
                 self.record(home)
             self.assertFalse((home / "experiment").exists())
         with tempfile.TemporaryDirectory() as tmp:
@@ -499,7 +619,7 @@ class TimingNumericalCheckTest(unittest.TestCase):
                              {"reltol": 1e-4, "abstol": 1e-13, "vntol": 1e-6, "chgtol": 1e-15})
             self.assertNotIn("ngspice_options", default["options"])
             self.assertEqual(default["measurements"], refined["measurements"])
-            settings = oscrecord.check_refinement(default, refined)
+            settings = oscrecord.check_refinement(default, refined, solver="refined-currents")
             self.assertEqual(settings["refined"]["tmax_s"] * 2, settings["default"]["tmax_s"])
         with self.assertRaisesRegex(ValueError, "solver must be one of"):
             klt_sim.build_request(self.bench, self.PDK, [Corner("tt", ("tt",))], netlist=Path("n.spice"),
@@ -1086,7 +1206,7 @@ class ConvergenceTest(unittest.TestCase):
 
         cases = (
             (lambda j: j["worker_environment"]["simulator"].update(binary_sha256="b" * 64), "differ in simulator"),
-            (lambda j: j["worker_environment"].update(threads_per_worker=8), "differ in simulator"),
+            (lambda j: j["worker_environment"].update(threads_per_worker=8), "requested pin 1"),
             (lambda j: j["worker_environment"].pop("simulator"), "cannot be verified"),
             (lambda j: j["worker_environment"].pop("ngspice_init"), "cannot be verified"),
             (lambda j: j.update(corner_ids=[]), "which fleet job"),
@@ -1354,16 +1474,33 @@ class ConvergenceTest(unittest.TestCase):
                     "schema_version": 1, "shard_count": len(jobs),
                     "shards": [{"id": f"ll-{i}", "request": f"ll-{i}.request.json", "request_sha256": "a" * 64,
                                 "corner_count": 1} for i in range(len(jobs))]}
-                (home / klt_sim.MERGE_MANIFEST).write_text(json.dumps({"schema_version": 1, "shards": []}))
+                shards = [{**shard, "corners": job["corner_ids"]}
+                          for shard, job in zip(body["merge"]["shards"], jobs)]
+                (home / klt_sim.MERGE_MANIFEST).write_text(json.dumps({"schema_version": 1, "shards": shards}))
             if edit:
                 edit(setting, body)
         return self.retained_fast_passive(home, reshape, batch=True)
+
+    def test_replaying_a_mixed_pair_keeps_only_the_default_manifest(self):
+        stem = "20261227-134224-fef058"
+        bundle = SIM / "oscillator-convergence/runs" / stem
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            path, rec = oscrecord.record_convergence(
+                bundle / "klt-report.json", bundle / "refined-klt-report.json",
+                self.output_bench(home), point=POINT, full=True)
+            replay = home / "runs" / path.stem
+            self.assertTrue((replay / "merge-manifest.json").is_file())
+            self.assertFalse((replay / "refined-merge-manifest.json").exists())
+            self.assertNotIn("refined_merge", rec)
 
     def test_a_merged_report_reads_its_fleet_jobs_shard_by_shard(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             path, rec = self.merged_default(home)
             self.assertEqual(rec["merge"]["shard_count"], 2)
+            bundle = path.parent.parent / "runs" / rec["record_id"]
+            self.assertFalse((bundle / "refined-merge-manifest.json").exists())
             self.assertIsInstance(rec["environment"]["remote"], list)
             self.assertEqual([job["job_id"] for job in rec["environment"]["remote"]],
                              ["klt-sim-000000000000", "klt-sim-000000000001"])
@@ -1385,6 +1522,11 @@ class ConvergenceTest(unittest.TestCase):
                 env = body["environment"]
                 env["remote"], env["netlist_sha256"] = [env["remote"]], [env["netlist_sha256"]]
                 body["merge"]["shard_count"] = 1
+                shard = {**body["merge"]["shards"][0], "corner_count": 2}
+                body["merge"]["shards"] = [shard]
+                manifest = {"schema_version": 1,
+                            "shards": [{**shard, "corners": [u["corner_id"] for u in body["corners"]]}]}
+                (home / klt_sim.MERGE_MANIFEST).write_text(json.dumps(manifest))
             if edit:
                 edit(setting, body)
         return self.merged_default(home, nest)
@@ -1486,8 +1628,9 @@ class ConvergenceTest(unittest.TestCase):
                     "shards": [{"id": f"ll-{i}", "request": f"../ll-{i}/ll-{i}.request.json",
                                 "request_sha256": "b" * 64, "corner_count": 1} for i in range(len(jobs))]}
                 if manifest:
-                    (staged / klt_sim.MERGE_MANIFEST).write_text(
-                        json.dumps({"schema_version": 1, "shards": [{"id": f"ll-{i}"} for i in range(len(jobs))]}))
+                    shards = [{**shard, "corners": job["corner_ids"]}
+                              for shard, job in zip(body["merge"]["shards"], jobs)]
+                    (staged / klt_sim.MERGE_MANIFEST).write_text(json.dumps({"schema_version": 1, "shards": shards}))
             if edit:
                 edit(setting, body)
         return self.retained_fast_passive(home, reshape, batch=True, refined_dir=staged)
@@ -1519,6 +1662,22 @@ class ConvergenceTest(unittest.TestCase):
             self.assertEqual(json.loads((again / "refined-merge-manifest.json").read_text())["shards"][0]["id"], "ll-0")
             self.assertEqual(oscrecord.merged_manifest(bundle / "refined-klt-report.json", "refined").name,
                              "refined-merge-manifest.json")
+
+    def test_a_manifest_must_match_the_report_even_under_the_refined_name(self):
+        for field, value in (("id", "other"), ("request_sha256", "0" * 64), ("corners", ["wrong"])):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+
+                def edit(setting, body):
+                    if setting == "refined":
+                        path = home / "refined" / klt_sim.MERGE_MANIFEST
+                        manifest = json.loads(path.read_text())
+                        manifest["shards"][0][field] = value
+                        (path.parent / "refined-merge-manifest.json").write_text(json.dumps(manifest))
+
+                with self.assertRaisesRegex(ValueError, "manifest"):
+                    self.merged_refined(home, edit)
+                self.assertFalse((home / "oscillator-convergence").exists())
 
     def test_a_merged_refined_report_is_refused_without_its_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1618,6 +1777,44 @@ class MergedMembersTest(unittest.TestCase):
             refined = self.member(home, "refined", (51,), solver="refined")
             with self.assertRaisesRegex(ValueError, "differ in more than their supply rows"):
                 klt_sim.merged_request([bare[0], refined[0]])
+
+    def test_a_pinned_singleton_extends_a_sweep_only_with_matching_worker_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            sweep = self.member(home, "sweep", (137, 138), solver="refined")
+            single = self.member(home, "single", (136,), solver="refined", threads_per_worker=1)
+            requests, reports = zip(sweep, single)
+            for path in reports:
+                body = json.loads(path.read_text())
+                job = {"corner_ids": [u["corner_id"] for u in body["corners"]],
+                       "worker_environment": {"threads_per_worker": 1, "simulator": {
+                           "binary_sha256": "a" * 64, "version_banner": "ngspice-47"}}}
+                body["environment"] = {"backend": {"resolved": "batch"}, "remote": job}
+                if path == sweep[1]:
+                    body["environment"]["remote"] = [[job]]
+                path.write_text(json.dumps(body))
+            with self.assertRaisesRegex(ValueError, "differ in more"):
+                klt_sim.merged_request(requests)
+            out = home / "merged"
+            with redirect_stdout(io.StringIO()):
+                rc = cli.main(["klt-merge-request", "oscillator-convergence", *map(str, reports),
+                               "--as", "refined", "--out", str(out)])
+            self.assertEqual(rc, 0)
+            merged = json.loads((out / "refined-request.json").read_text())
+            self.assertEqual(merged["options"]["threads_per_worker"], 1)
+            self.assertEqual(len(merged["corners"]["supply_v"]["vt0"]), 3)
+            self.assertNotIn("threads_per_worker", json.loads(sweep[0].read_text())["options"])
+            for path in reports:
+                body = json.loads(path.read_text())
+                remote = body["environment"]["remote"]
+                worker = (remote[0][0] if isinstance(remote, list) else remote)["worker_environment"]
+                for count, message in ((None, "cannot be verified"), (2, "requested pin 1")):
+                    worker["threads_per_worker"] = count
+                    path.write_text(json.dumps(body))
+                    with self.subTest(path=path, count=count), self.assertRaisesRegex(ValueError, message):
+                        klt_sim.merged_request(requests, reports=reports)
+                worker["threads_per_worker"] = 1
+                path.write_text(json.dumps(body))
 
     def test_a_report_that_is_not_its_request_s_units_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

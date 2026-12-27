@@ -105,20 +105,23 @@ Section 7.3's numerical check of the current integrals (2026-12-27) reruns
 the bench with `--solver refined-currents`: `reltol`, `abstol` and `chgtol`
 tenfold tighter (1e-4, 1e-13, 1e-15) and the maximum timestep halved
 (0.1 ns), `vntol` as it was. `osc-record --timing --refined-report <report>`
-then checks that the rerun is the refinement of the default request (same
-measurements, deck, transient with half the step, `reltol` tenfold tighter,
-one simulator build) and records, for every code at both settings, each
-current window's mean at the previous setting, at the refined one and
-`dI`: the active window, every standby window and the standby peak. Both
+checks the default transient, measurements and options against the selected
+bench. It verifies the three tolerance reductions and half-step, the model
+digests, each supply row and the simulator build. Both runs must have one
+passing unit per requested code with all readings present and finite. The
+recorder refuses an incomplete pair before writing any files. It keeps both
+reports and portable requests and records each current reading and its
+`dI`. The largest standby window difference covers the 1 µs means only.
+The instantaneous standby peak has its own difference. Both
 runs are staged with a `--solver`, so the transient and the measurement
 stamp are echoed per unit and the record can verify them. Both are also
 staged with `--threads-per-worker 1`: klt pins a unit's OpenMP thread count
 only for the units that would share their host, and the one unit of a
 timing job keeps the worker's ambient setting, so its report carries no
-pin and the record cannot verify the thread setting the two runs executed
-with (it refuses such a pair). The charge bound `q` that turns `dI` into
-the margin `u = dI + q/D` is not derived, so the check is recorded
-`unresolved` whatever `dI` reads.
+pin. The recorder checks each worker against the requested pin and refuses
+a fleet pair with missing or conflicting thread counts. The charge bound
+`q` that turns `dI` into the margin `u = dI + q/D` is not derived, so the
+check is recorded `unresolved` whatever `dI` reads.
 
 ```sh
 # the three Section 7.1 codes at both settings, one fleet job a unit
@@ -129,9 +132,17 @@ python3 -m harness.cli klt-set-request oscillator-timing --corners tt --codes 13
     --solver refined-currents --threads-per-worker 1 --timeout-s 1800 --capacity-retries 3 \
     --supply "$(cat oscillator/testbench/supply_codes.txt)" --out "$PWD/oscillator-timing/_klt/s73b/currents/tt-139"
 # run the printed commands, then:
-python3 -m harness.cli osc-record oscillator-timing oscillator-timing/_klt/s73b/default/out/tt/report.json \
-    --timing --corners tt --refined-report oscillator-timing/_klt/s73b/currents/out/tt/report.json
+python3 -m harness.cli osc-record oscillator-timing oscillator-timing/_klt/s73b/default/tt-139/out/tt/report.json \
+    --timing --corners tt --refined-report oscillator-timing/_klt/s73b/currents/tt-139/out/tt/report.json
 ```
+
+For the three paired timing bundles from 2026-12-27 (tt 139, hh 48 and ll
+218), the original recorder omitted the default request. The retained
+`default-request.json` files were reconstructed by staging the commands
+above for each code. The restaged refined requests matched the originals
+after path normalization. Replaying the six fleet reports checked the
+default settings, netlist digests, measurements, supply rows and thread
+counts against the reconstructed requests.
 
 `--timeout-s 60` is about three times the 17 to 19 s a code-sweep unit took
 on the fleet's ngspice 47 (22 s on a local run). A job's units run together
@@ -492,8 +503,9 @@ The members are merged per corner as the default ones are, with
 under the refined names `osc-record --refined-report` reads; an earlier
 merged refined report stands as one shard of a later merge like a default
 one. Both merges are staged in separate directories, each with its own
-`merge-manifest.json`, which the recorder checks and retains (the refined
-one as `refined-merge-manifest.json`).
+`merge-manifest.json`. For each merged report the recorder checks the
+shard IDs, request paths and digests, and ordered corner coverage against
+the report. It retains the refined manifest as `refined-merge-manifest.json`.
 
 ```sh
 # tt's refined sweep, five codes a member, the codes nearest 16 MHz first
@@ -510,6 +522,24 @@ klt sim-merge ...                       # the command klt-merge-request prints
 python3 -m harness.cli osc-record oscillator-convergence \
     <the corner's merged default klt-report.json> --corners tt \
     --refined-report oscillator-convergence/_klt/refined-members/merged-tt/refined-klt-report.json
+```
+
+To extend the existing refined sweep with a singleton, pin it to one
+thread. The merge checks that every unit in both reports passed and that
+every worker, including those in the earlier merge, reported one thread.
+The merged request carries that pin. For `ll` code 215 use the same commands
+with `ll`, `215` and bundle `20261227-182754-eb57ba`.
+
+```sh
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt --codes 136 \
+    --solver refined --threads-per-worker 1 --mem-per-worker-mb 10000 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 3 \
+    --supply "$(cat oscillator/testbench/supply_codes.txt)" --out "$PWD/oscillator-convergence/_klt/tt-136"
+# Run the printed batch command, then stage the merge.
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/runs/20261227-182753-b3d4b9/refined-klt-report.json \
+    oscillator-convergence/_klt/tt-136/out/tt/report.json \
+    --as refined --out "$PWD/oscillator-convergence/_klt/merged-tt-136"
 ```
 
 Stage the members under one root (`<root>/<corner>/<member>/`) and submit

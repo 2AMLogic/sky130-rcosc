@@ -405,7 +405,8 @@
         "f_previous_hz": 15983664.498538887,
         "f_refined_hz": 16001155.997509558,
         "dF_hz": 17491.498970670626,
-        "max_standby_dI_a": 9.088000000000041e-11
+        "max_standby_window_dI_a": 1.7399999999996238e-12,
+        "standby_peak_dI_a": 9.088000000000041e-11
       }
     },
     "codes_missing_from_refined": [],

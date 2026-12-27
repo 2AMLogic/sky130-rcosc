@@ -293,11 +293,11 @@ asks. `osc-record --timing --refined-report` keeps every current window's
 two means and their difference. Three records under
 `sim/oscillator-timing/records/`, each `pass` on the bench's comparisons:
 
-| Corner | Code | `CLK_OUT` default / refined (change) | First rise after `EN` | Duty | Active current | `dI` active | Standby first / last window | Largest standby-window `dI` | Standby peak | Record |
+| Corner | Code | `CLK_OUT` default / refined (change) | First rise after `EN` | Duty | Active current | `dI` active | Standby first / last window | Largest standby-window `dI` | Standby peak / peak `dI` | Record |
 |---|---|---|---:|---|---:|---:|---|---:|---|---|
-| tt | 139 | 15.9837 / 16.0012 MHz (+17.49 kHz, +0.109 %) | 149 ns | 49.57 to 49.84 % | 86.31 uA | 69.3 nA (0.080 %) | 6.758 / 6.748 nA | 1.74 pA | 6.85 nA | `20261227-171200-266e01` |
-| tt_ll (fast passives) | 218 | 16.0128 / 16.0226 MHz (+9.73 kHz, +0.061 %) | 111 ns | 49.49 to 49.88 % | 97.84 uA | 188.6 nA (0.193 %) | 7.120 / 7.108 nA | 0.04 pA | 7.26 nA | `20261227-164246-771779` |
-| tt_hh (slow passives) | 48 | 16.0203 / 16.0276 MHz (+7.28 kHz, +0.045 %) | 192 ns | 49.60 to 49.84 % | 78.22 uA | 121.7 nA (0.156 %) | 5.745 / 5.733 nA | 0.39 pA | 5.82 nA | `20261227-171200-c3d447` |
+| tt | 139 | 15.9837 / 16.0012 MHz (+17.49 kHz, +0.109 %) | 149 ns | 49.57 to 49.84 % | 86.31 uA | 69.3 nA (0.080 %) | 6.758 / 6.748 nA | 1.74 pA | 6.85 nA / 90.88 pA | `20261227-171200-266e01` |
+| tt_ll (fast passives) | 218 | 16.0128 / 16.0226 MHz (+9.73 kHz, +0.061 %) | 111 ns | 49.49 to 49.88 % | 97.84 uA | 188.6 nA (0.193 %) | 7.120 / 7.108 nA | 0.04 pA | 7.26 nA / 142.90 pA | `20261227-164246-771779` |
+| tt_hh (slow passives) | 48 | 16.0203 / 16.0276 MHz (+7.28 kHz, +0.045 %) | 192 ns | 49.60 to 49.84 % | 78.22 uA | 121.7 nA (0.156 %) | 5.745 / 5.733 nA | 0.39 pA | 5.82 nA / 69.57 pA | `20261227-171200-c3d447` |
 
 - **Standby windows.** Every one of the 39 windows at both settings reads
   at most 7.12 nA, under the proposed 200 nA limit by a factor of 28, and
@@ -308,7 +308,7 @@ two means and their difference. Three records under
 - **Active current and frequency.** The active window moves by 0.08 to
   0.19 % of its reading under the refinement, far inside the 1 % margin
   the spec asks of `u`, but `CLK_OUT` moves by 0.045 to 0.109 %, and at
-  `tt` the refined-currents reading of code 139 (16.0012 MHz) sits 86 ppm
+  `tt` the refined-currents reading of code 139 (16.0012 MHz) sits 863 ppm
   above the Section 7.1 refined reading of the same code (15.9874 MHz,
   `reltol` 1e-5 with `vntol` and `chgtol` tightened instead of `abstol`).
   The two refinements are not the same setting, and the current bench

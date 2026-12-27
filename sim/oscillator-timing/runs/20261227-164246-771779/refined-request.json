@@ -1,5 +1,5 @@
 {
-  "netlist": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-15/sim/oscillator-timing/_klt/s73b/currents/ll-218/ll/frozen/timing.spice",
+  "netlist": "$REQUEST_DIR/frozen/timing.spice",
   "models": {
     "pdk": "sky130A",
     "lib": "libs.tech/combined/sky130.lib.spice"
