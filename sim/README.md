@@ -37,7 +37,9 @@ A request holds one corner: `tt` (the reference sweep, tt MOS with nominal
 passives) and `ll` / `hh` (tt MOS, fast and slow passives: the passive
 extremes of R4's interior-code condition).
 
-The timing example uses code 142, the measured `tt` code nearest 16 MHz.
+The timing example uses code 139, the code the Section 7.1 sweeps place
+nearest 16 MHz at `tt` at both solver settings; the records below also hold
+the earlier readings at 142, 140, 218 and 54.
 The reference sweep produced no `code_opt` because one step reversed direction.
 The revised bank (2026-12-26) has timing readings at the codes its
 arithmetic locates nearest 16 MHz, 140 at `tt`, 218 at `ll` and 54 at `hh`
@@ -76,14 +78,29 @@ python3 -m harness.cli klt-request oscillator --corners ll --timeout-s 60 \
     --supply vvdd=1.8,...,vt7=... --out "$PWD/oscillator/_klt/ll-spot"
 python3 -m harness.cli osc-record oscillator oscillator/_klt/ll-spot/report.json --corners ll --subset
 
-# timing readings at code 142 (single unit, may run locally)
-python3 -m harness.cli klt-request oscillator-timing --backend local --timeout-s 900 \
-    --supply vvdd=1.8,vt0=0,vt1=1.8,vt2=1.8,vt3=1.8,vt4=0,vt5=0,vt6=0,vt7=1.8 \
-    --out "$PWD/oscillator-timing/_klt/code142"
+# timing readings at code 139, the Section 7.1 sweep's code nearest 16 MHz at tt
+# (single unit, may run locally; --codes picks the trim code's supply row)
+python3 -m harness.cli klt-request oscillator-timing --backend local --timeout-s 1800 \
+    --supply "$(cat oscillator/testbench/supply_codes.txt)" --codes 139 \
+    --out "$PWD/oscillator-timing/_klt/code139"
 # run the printed `klt sim` command, then:
 python3 -m harness.cli osc-record oscillator-timing \
-    oscillator-timing/_klt/code142/report.json --timing --backend local
+    oscillator-timing/_klt/code139/report.json --timing --backend local
 ```
+
+The timing bench's standby check (2026-12-27) reads 30 µs after disable.
+`EN` falls at 3 µs; 39 one-microsecond windows of the supply current start at
+13.03 µs (10 µs after the `EN` 50 % crossing) every 0.5 µs, the last ending at
+33.03 µs, so every instant of the standby lies in two windows. The record
+keeps the largest, first and last window mean, the window count and the
+standby peak (the most negative `i(vvdd)` over the interval, whose negative
+is the peak DUT draw). Every sliding window's mean is at most that peak, and
+a window starting between two measured starts differs from the measured one
+at the earlier start by at most 0.5 µs times the standby peak-to-peak current,
+so the two readings bound the windows the bench does not measure. `CLK_OUT`
+is read over the whole interval. Section 7.3's refined rerun and charge bound
+are not run; the records are characterization at ngspice's default
+tolerances.
 
 `--timeout-s 60` is about three times the 17 to 19 s a code-sweep unit took
 on the fleet's ngspice 47 (22 s on a local run). A job's units run together
@@ -261,9 +278,14 @@ at the declared settings.
 | hh, shard 43–85 | 43 / 3 | none (codes 47, 49, 51) | 42 default pairs strictly decreasing, largest 36.4 kHz | 48 (15.9966 MHz) / 47 | [20261227-063829-3ed64b](oscillator-convergence/records/20261227-063829-3ed64b.md) |
 | tt, members 86–171 | 86 / 6 | 138–139, 141–142, 142–143 | all `pass`; 85 default pairs strictly decreasing, largest 57.5 kHz (128 to 129) | 139 / 139 | [20261227-094755-bbc908](oscillator-convergence/records/20261227-094755-bbc908.md) |
 | hh, members 0–171 | 172 / 7 | 45–46, 46–47, 49–50, 50–51, 51–52 | all `pass` (35.0 to 36.0 kHz); 171 default pairs strictly decreasing, largest 50.5 kHz (128 to 129) | 48 (15.9966 MHz) / 47 (48 OOM-killed) | [20261227-094722-907ee7](oscillator-convergence/records/20261227-094722-907ee7.md) |
+| tt, complete | 256 / 6 | 138–139, 141–142, 142–143 | all `pass`; 255 default pairs strictly decreasing, largest 57.5 kHz (128 to 129) | 139 (15.9877 MHz) / 139 | [20261227-134224-fef058](oscillator-convergence/records/20261227-134224-fef058.md) |
+| ll, complete | 256 / 3 | 218–219 | `pass` (39.4 / 39.3 kHz); 255 default pairs strictly decreasing, largest 66.7 kHz (128 to 129) | 218 (16.0193 MHz) / 218 | [20261227-124950-a9fc7f](oscillator-convergence/records/20261227-124950-a9fc7f.md) |
+| hh, complete | 256 / 7 | 45–46, 46–47, 49–50, 50–51, 51–52 | all `pass` (35.0 to 36.0 kHz); 255 default pairs strictly decreasing, largest 50.5 kHz (128 to 129) | 48 (15.9966 MHz) / 47 (48 OOM-killed) | [20261227-125012-97eee4](oscillator-convergence/records/20261227-125012-97eee4.md) |
 
-The last two rows are the single-job members of the next section merged with
-each corner's earlier shard. The `hh` refined report of the last row is the
+The three complete rows are the single-job members of the next section merged
+with each corner's earlier record (for `tt` and `hh`, that record's merged
+report as one shard); the two rows before them are the previous set's
+members merged with each corner's earlier shard. The `hh` refined report of the last row is the
 job `klt-sim-24161d193423` the fleet had failed at the job ceiling, collected
 with `--attach`: 7 of its 8 codes ran.
 
@@ -354,11 +376,27 @@ python3 -m harness.cli osc-record oscillator-convergence \
     --refined-report <the corner's refined report>
 ```
 
+`--codes <first>[-<last>][,...]` keeps only those rows of the supply sweep, so
+a corner's open stretches are staged without re-running the codes a record
+already holds, and each member is named by the codes it holds
+(`--codes 0-85,172-255 --member-units 43` stages `tt-000-042`, `tt-043-085`,
+`tt-172-214` and `tt-215-255`). The member size is a `klt-set-request`
+argument, so a set that mixes sizes is staged one call a size and submitted
+as one `--batch-set` over the staged requests; a member's request then sits
+under `<out>/<corner>/<member>/`, where `klt-merge-request` and `osc-record`
+find it beside the one `out/` tree.
+
 `klt-merge-request` writes the merge manifest (`merge-manifest.json`: a
 shard a member, named after its request, pinned by its SHA-256 and carrying
 its report's ordered `corner_id` list) and, as `default-request.json`, the
 request over the members' union; it refuses a report that is not exactly its
-request's units, or two members holding a code. `klt sim-merge` recomputes
+request's units, or two members holding a code. An earlier merged report
+stands as one shard of a later merge: give it that record's `klt-report.json`
+with its `default-request.json` beside it. The members must still agree on
+everything but their supply rows, their `remote` sharding and their capacity
+retries. `klt sim-merge` nests such a shard's job blocks and digests one
+list deep, and the recorder reads them leaf by leaf, so `merge.shards[]`
+shows the earlier merge as one shard and every code still names its job. `klt sim-merge` recomputes
 the rollups over the union and writes `environment.remote` and
 `environment.netlist_sha256` as lists, one entry a shard, plus a `merge`
 block; the recorder reads them shard by shard, so every code still names the
@@ -380,7 +418,28 @@ corner's earlier shard as the last two rows of the table above. The `ll`
 Spot twice and their relaunches, with the two 22-unit members `ll` 0–42 was
 re-staged as, were cancelled through `klt sim --cancel` seconds after they
 started executing; the members launched after 09:30Z were still running
-when the records were written (`design/design-notes.md`).
+when the records were written (`design/design-notes.md`). That worktree's
+staging directory went with it, so the six members still running then were
+never collected: a member is recoverable only through its request and its
+`batch-receipt.json`.
+
+The second set (submitted 11:11Z, 18 members staged with `--codes`: `ll`
+0–255 as twelve 22-unit members, `tt` 0–85 and 172–255 and `hh` 172–255 as
+43-unit members) landed every `ll` and `hh` code and all of `tt` but 43–85
+(`design/design-notes.md`). One Spot reclamation took four `ll` members at
+11:48Z; the set holds each interrupted member's slot through klt's 1800 s
+`interrupted` grace before `--retry-interrupted` resumes it, so the set was
+stopped and the four re-staged in a second `--batch-set` with the five
+members it had not launched. Two members still running were collected on
+their own jobs: `klt sim <request> --backend batch --attach <job id>`
+needs the request as the set submitted it, which is the staged request with
+`batch.capacity_retries` added (the set injects it, and it is not one of the
+submission-only fields klt strips from the receipt digest), and the request
+must sit inside the checkout, or the collected report records its deck as a
+`repo` path where the set's reports record the gitignored deck as
+`external`, and `klt sim-merge` refuses the mixed shards. `--resume` on a
+member's directory does not follow a set's receipt: it submitted the two
+members again, and those duplicate jobs were cancelled.
 
 ngspice's default tolerances do not converge on this bench, at `tt` as at
 `ll`. In the retained `tt` pair (`runs/20261226-213934-1af240`) its

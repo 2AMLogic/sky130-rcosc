@@ -264,6 +264,26 @@ class OscRecordTest(unittest.TestCase):
         self.assertAlmostEqual(result["i_standby_max_a"], 9e-9)
         self.assertIsNone(oscrecord.timing_of(unit(5), 1.8)["comparisons"]["R9_active_le_120uA"])
 
+    def test_standby_windows_read_every_window_and_the_peak(self):
+        u = unit(5, i_active=-80e-6, i_standby_00=-7e-9, i_standby_01=-9.5e-9, i_standby_02=-9e-9,
+                 i_standby_peak=-9.6e-9, clk_standby_max=0.01, voh=1.8, vol=0.0)
+        result = oscrecord.timing_of(u, 1.8)
+        self.assertEqual((result["i_standby_windows"], result["i_standby_first_a"], result["i_standby_last_a"]),
+                         (3, 7e-9, 9e-9))
+        self.assertAlmostEqual(result["i_standby_max_a"], 9.5e-9)
+        self.assertAlmostEqual(result["i_standby_peak_a"], 9.6e-9)
+        self.assertTrue(result["comparisons"]["R10_standby_le_200nA"])
+        self.assertTrue(result["comparisons"]["R10_peak_le_200nA"])
+        unreadable = unit(5, i_standby_00=-7e-9, i_standby_01=None, i_standby_02=-9e-9)
+        self.assertEqual(oscrecord.timing_of(unreadable, 1.8)["i_standby_windows"], 1)
+        bare = oscrecord.timing_of(unit(5), 1.8)
+        self.assertEqual((bare["i_standby_windows"], bare["i_standby_max_a"], bare["i_standby_peak_a"]), (0, None, None))
+        self.assertIsNone(bare["comparisons"]["R10_standby_le_200nA"])
+        self.assertIsNone(bare["comparisons"]["R10_peak_le_200nA"])
+        spike = oscrecord.timing_of(unit(5, i_standby_00=-7e-9, i_standby_peak=-300e-9), 1.8)["comparisons"]
+        self.assertTrue(spike["R10_standby_le_200nA"])
+        self.assertFalse(spike["R10_peak_le_200nA"])
+
     def test_the_record_grades_against_the_shared_targets(self):
         def timing(startup_s, falls):
             u = unit(5, i_active=-80e-6, i_standby_1=-7e-9, i_standby_2=-9e-9,
@@ -1158,11 +1178,59 @@ class ConvergenceTest(unittest.TestCase):
             self.assertEqual(rec["convergence"]["pairs"][0]["solver_verdict"], "pass")
             self.assertNotIn("fleet", rec)
             markdown = path.with_suffix(".md").read_text()
-            self.assertIn("the default setting is 2 fleet job(s) merged by `klt sim-merge`", markdown)
+            self.assertIn("the default setting is 2 fleet job(s) in 2 shard(s) merged by `klt sim-merge`", markdown)
             bundle = path.parent.parent / "runs" / rec["record_id"]
             self.assertTrue((bundle / klt_sim.MERGE_MANIFEST).is_file())
             self.assertEqual(json.loads((bundle / "default-request.json").read_text())["analysis"]["args"],
                              "0.05n 21.015u 0 0.2n")
+
+    def nested_default(self, home, edit=None):
+        """``merged_default`` with its two shards merged again as one shard: the
+        report a later ``klt sim-merge`` writes when an earlier merged report
+        stands as a shard, its job blocks and digests nested one list deep."""
+        def nest(setting, body):
+            if setting == "default":
+                env = body["environment"]
+                env["remote"], env["netlist_sha256"] = [env["remote"]], [env["netlist_sha256"]]
+                body["merge"]["shard_count"] = 1
+            if edit:
+                edit(setting, body)
+        return self.merged_default(home, nest)
+
+    def test_a_merged_report_standing_as_one_shard_of_a_merge_reads_its_fleet_jobs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            path, rec = self.nested_default(home)
+            self.assertEqual(rec["merge"]["shard_count"], 1)
+            self.assertEqual([job["job_id"] for job in rec["environment"]["remote"][0]],
+                             ["klt-sim-000000000000", "klt-sim-000000000001"])
+            self.assertEqual(rec["convergence"]["pairs"][0]["solver_verdict"], "pass")
+            self.assertNotIn("fleet", rec)
+            self.assertIn("the default setting is 2 fleet job(s) in 1 shard(s) merged by `klt sim-merge`",
+                          path.with_suffix(".md").read_text())
+
+    def test_one_nested_shard_of_a_merged_report_on_another_netlist_is_refused(self):
+        def other(setting, body):
+            if setting == "default":
+                body["environment"]["netlist_sha256"][0][1] = "0" * 64
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "netlist digest"):
+                self.nested_default(Path(tmp), other)
+
+    def test_an_unlaunched_job_of_a_nested_shard_is_recorded_under_its_shard(self):
+        def lost(setting, body):
+            if setting == "default":
+                unit = body["corners"][1]
+                unit.update(status="error", measurements=[], diagnostics=[{"code": "lost_shard"}])
+                del unit["analysis_args"]
+                body["environment"]["remote"][0][1].update(resumable=True, unrun_units=1, unlaunched_shards=1)
+        with tempfile.TemporaryDirectory() as tmp:
+            _, rec = self.nested_default(Path(tmp), lost)
+        self.assertEqual(rec["convergence"]["pairs"], [])
+        shards = rec["fleet"]["default"]["shards"]
+        self.assertEqual(len(shards), 1)
+        self.assertEqual((shards[0]["index"], shards[0]["nested"], shards[0]["unlaunched_shards"]),
+                         (0, 1, 1))
 
     def test_a_merged_report_is_refused_without_its_manifest(self):
         def drop(setting, body):
@@ -1252,6 +1320,18 @@ class MergedMembersTest(unittest.TestCase):
             self.assertEqual({k: v for k, v in merged.items() if k not in ("corners", "remote")},
                              {k: v for k, v in first.items() if k not in ("corners", "remote")})
 
+    def test_members_may_differ_in_the_fleet_s_capacity_retries_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            plain = self.member(home, "plain", (48, 49))
+            retried = self.member(home, "retried", (50,), capacity_retries=3)
+            merged = klt_sim.merged_request([plain[0], retried[0]])
+            self.assertNotIn("capacity_retries", merged.get("batch") or {})
+            self.assertEqual(len(merged["corners"]["supply_v"]["vt0"]), 3)
+            ceiling = self.member(home, "ceiling", (51,), job_timeout_s=3000)
+            with self.assertRaisesRegex(ValueError, "differ in more than their supply rows"):
+                klt_sim.merged_request([plain[0], ceiling[0]])
+
     def test_a_report_that_is_not_its_request_s_units_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
@@ -1310,6 +1390,25 @@ class MergedMembersTest(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("no staged request beside", error.getvalue())
             self.assertFalse((home / "again").exists())
+
+    def test_a_member_of_a_set_staged_corner_by_corner_is_found_beside_the_out_tree(self):
+        """A set staged with a ``--member-units`` a corner (``klt-set-request``
+        takes one) keeps each member's request under the set root's corner
+        subdirectory while ``klt sim --batch-set`` writes every report under
+        the one ``out/`` tree."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / "set" / "ll").mkdir(parents=True)
+            request, report = self.member(home / "set" / "ll", "ll-000-001", (48, 49))
+            out = home / "set" / "out" / "ll-000-001"
+            out.mkdir(parents=True)
+            moved = out / "report.json"
+            report.rename(moved)
+            self.assertEqual(oscrecord.staged_request(moved), request)
+            (home / "set" / "tt" / "ll-000-001").mkdir(parents=True)
+            shutil.copy(request, home / "set" / "tt" / "ll-000-001" / request.name)
+            with self.assertRaisesRegex(ValueError, "no staged request beside"):
+                oscrecord.staged_request(moved)
 
     def test_members_staged_elsewhere_or_retained_compare_equal(self):
         with tempfile.TemporaryDirectory() as tmp:

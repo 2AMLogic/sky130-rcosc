@@ -1062,6 +1062,60 @@ class CliTests(PdkTestCase):
                 self.assertIn(expected, stderr)
                 self.assertFalse((self.tmp / "refused").exists())
 
+    def test_klt_set_request_codes_name_members_by_the_codes_they_hold(self):
+        axis = {"vvdd": ["1.8"] * 5, "vt0": ["0", "1.8", "0", "1.8", "0"], "vt1": ["0", "0", "1.8", "1.8", "0"]}
+        supply = ",".join(f"{name}={','.join(values)}" for name, values in axis.items())
+        out = self.tmp / "stretch"
+        rc, stdout, stderr = self.run_cli(
+            "klt-set-request", str(SIM / "oscillator-convergence"), "--corners", "tt", "--supply", supply,
+            "--codes", "1,3-4", "--member-units", "2", "--job-timeout-s", "3600", "--out", str(out),
+        )
+        self.assertEqual((rc, stderr), (0, ""))
+        members = sorted(path for path in out.iterdir() if path.is_dir())
+        self.assertEqual([path.name for path in members], ["tt-001-003", "tt-004-004"])
+        requests = [json.loads((path / f"{path.name}.request.json").read_text()) for path in members]
+        self.assertEqual([r["corners"]["supply_v"]["vt0"] for r in requests], [[1.8, 1.8], [0.0]])
+        self.assertEqual([r["corners"]["supply_v"]["vt1"] for r in requests], [[0.0, 1.8], [0.0]])
+        self.assertEqual(requests[0]["corners"]["supply_v"]["vvdd"], [1.8, 1.8])
+
+    def test_klt_request_codes_keep_only_those_rows(self):
+        axis = {"vvdd": ["1.8"] * 5, "vt0": ["0", "1.8", "0", "1.8", "0"], "vt1": ["0", "0", "1.8", "1.8", "0"]}
+        supply = ",".join(f"{name}={','.join(values)}" for name, values in axis.items())
+        out = self.tmp / "rows"
+        rc, _, stderr = self.run_cli(
+            "klt-request", str(SIM / "oscillator-convergence"), "--corners", "tt", "--supply", supply,
+            "--codes", "2-4", "--out", str(out),
+        )
+        self.assertEqual((rc, stderr), (0, ""))
+        request_path = next(out.glob("*.request.json"))
+        request = json.loads(request_path.read_text())
+        self.assertEqual(request["corners"]["supply_v"]["vt0"], [0.0, 1.8, 0.0])
+        self.assertEqual(request["corners"]["supply_v"]["vt1"], [1.8, 1.8, 0.0])
+        self.assertEqual(request["corners"]["supply_v"]["vvdd"], [1.8, 1.8, 1.8])
+
+    def test_klt_codes_refusals(self):
+        supply = "vvdd=1.8,1.8,1.8,vt0=0,1.8,0"
+        sweep, probe = str(SIM / "oscillator-convergence"), str(self.experiment)
+        for command, experiment, extra, codes, expected in (
+            ("klt-set-request", sweep, ["--supply", supply], "3-4", "code range '3-4' is outside the sweep's 0..2"),
+            ("klt-set-request", sweep, ["--supply", supply], "1-x",
+             "expected <first>[-<last>] code ranges, got '1-x'"),
+            ("klt-set-request", sweep, ["--supply", supply], "2-1", "code range '2-1' is outside the sweep's 0..2"),
+            ("klt-set-request", probe, [], "0-1", "needs a supply sweep: pass --supply <source>=v1,v2,..."),
+            ("klt-request", sweep, ["--supply", supply], "7", "code range '7' is outside the sweep's 0..2"),
+            ("klt-request", probe, [], "0", "needs a supply sweep: pass --supply <source>=v1,v2,..."),
+        ):
+            with self.subTest(command=command, codes=codes, extra=extra):
+                out = self.tmp / f"refused-{command}-{codes}"
+                rc, _, stderr = self.run_cli(
+                    command, experiment, "--corners", "tt" if experiment == sweep else "sf_min_max",
+                    *extra, "--codes", codes, "--out", str(out),
+                )
+                self.assertEqual(rc, 2)
+                self.assertEqual(stderr.strip().splitlines(),
+                                 [f"error: --codes {codes!r}: {expected}"])
+                self.assertFalse(out.exists())
+
     def test_probe_check_takes_a_selection_through_the_cli(self):
         names = ["sf_min_max", "sf_ll", "sf_hh", "sf", "lh"]
         p = self.variant_pdk()

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from statistics import median
 
-from harness.oscrecord import R3_MAX_STEP_HZ, code_of
+from harness.oscrecord import R3_MAX_STEP_HZ
 from harness.targets import TARGET_FREQUENCY_HZ
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -95,9 +95,15 @@ class TrimSweepNotesTest(unittest.TestCase):
         self.assertIsNone(sweep["judge"].get("code_opt"))
         self.assertEqual(timing["units"][0]["code"], nearest)
 
+        # the Section 7.1 sweep at tt names the same code at both solver settings
+        convergence = read_record("oscillator-convergence", "20261227-094755-bbc908")
+        estimates = convergence["judge"]["point_estimates"]
+        self.assertEqual({estimates[s]["nearest_measured_code"] for s in ("default", "refined")}, {139})
+
         readme = (ROOT / "sim/README.md").read_text()
-        self.assertIn(f"code {nearest}, the measured `tt` code nearest 16 MHz", readme)
+        self.assertIn("code 139, the Section 7.1 sweep's code nearest 16 MHz at tt", readme)
         self.assertIn("The reference sweep produced no `code_opt`", readme)
-        supply = re.search(r"klt-request oscillator-timing[^\n]*\n +--supply \S*?(vt0=\S+)", readme)
-        self.assertIsNotNone(supply)
-        self.assertEqual(code_of(supply[1].replace(",", "_")), nearest)
+        codes = re.search(r"klt-request oscillator-timing[^\n]*\n[^\n]*--codes (\d+)", readme)
+        self.assertIsNotNone(codes)
+        self.assertEqual(int(codes[1]), 139)
+        self.assertIn("--supply \"$(cat oscillator/testbench/supply_codes.txt)\"", readme)
