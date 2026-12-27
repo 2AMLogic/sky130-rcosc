@@ -303,9 +303,12 @@ two means and their difference. Three records under
   at most 7.12 nA, under the proposed 200 nA limit by a factor of 28, and
   the refinement moves a window mean by at most 1.74 pA; the standby peak
   moves by 143 pA at most (a single-sample reading, 6.85 to 6.76 nA at
-  `tt`). `CLK_OUT` stays at most 0.16 uV over the whole 30 us at both
+  `tt`). `CLK_OUT` stays at most 0.16 uV over 13.03 to 33.03 us, a
+  20 us measurement interval within the 30 us standby run, at both
   settings. The sliding-window and peak readings of the local runs stand.
-- **Active current and frequency.** The active window moves by 0.08 to
+- **Active current and frequency.** `dI` covers one fixed 1 to 3 us
+  window, not the three settled, period-aligned R9 windows, which are
+  outstanding. That window moves by 0.08 to
   0.19 % of its reading under the refinement, far inside the 1 % margin
   the spec asks of `u`, but `CLK_OUT` moves by 0.045 to 0.109 %, and at
   `tt` the refined-currents reading of code 139 (16.0012 MHz) sits 863 ppm
@@ -836,25 +839,34 @@ sized so that neither option clips it.
   since 2026-12-27, with `reltol` 1e-5 as its refinement, and the sweeps
   are retaken at those settings. The recorded sweeps at ngspice's
   defaults fail the §7.1 comparison and stay as that setting's records.
-- **No paired sweep at the declared settings.** The three default-setting
-  sweeps at the declared settings are complete (2026-12-27, batch fleet):
-  every adjacent step strictly decreasing and under 80 kHz at `tt`, `ll`
-  and `hh`, 139, 218 and 48 nearest 16 MHz (15.9877, 16.0193 and
-  15.9966 MHz). The refined setting holds 6, 3 and 7 codes at `tt`, `ll`
-  and `hh`, each adjacent pair measured at both settings passing the solver
-  comparison with every shared code within 32 ppm under refinement. The
-  `tt` and `ll` point estimates agree at both settings, `hh` names 48 and
-  47; the complete refined sweeps that Section 6.3 needs before a
-  `code_opt` is calibrated are open at every corner, as are the
-  independent enclosures.
-- **Standby current after disable (recorded, met locally over 30 us).**
+- **No complete paired sweep at the declared settings.** The three
+  default-setting sweeps at the declared settings are complete (2026-12-27,
+  batch fleet): every adjacent step strictly decreasing and under 80 kHz at
+  `tt`, `ll` and `hh`, 139, 218 and 48 nearest 16 MHz (15.9877, 16.0193 and
+  15.9966 MHz). The refined setting holds 38, 14 and 29 codes at `tt`, `ll`
+  and `hh` (records `20261227-182753-b3d4b9`, `20261227-182754-eb57ba` and
+  `20261227-182730-9e9cdd`). Of the 35, 12 and 27 adjacent pairs measured at
+  both settings, 33, 10 and 27 pass the solver comparison and the rest are
+  `unresolved` on an edge count; every shared code moves under 36 ppm under
+  refinement. All three corners name the same nearest code at both settings.
+  The complete refined sweeps that Section 6.3 needs before a `code_opt` is
+  calibrated are open at every corner, as are the independent enclosures.
+- **Standby current after disable (recorded, met over a 30 us standby).**
   R10's proposed limit holds at the three codes measured on the committed
   netlist after the keepers were added, and at the Section 7.1 codes
   (`tt` 139, `ll` 218, `hh` 48) over 39 half-overlapping one-microsecond
-  windows spanning 10 to 30 us after disable, with the standby peak within
-  0.15 nA of the largest window mean. It is not yet shown at a calibrated
-  code (`code_opt` is not calibrated), the fleet has not run it, Section
-  7.3's refined rerun is not run, and standby beyond 33.1 us is unmeasured.
+  windows spanning 13.03 to 33.03 us, both locally (default setting) and
+  on the fleet (default and refined-currents settings). It is not yet shown at a calibrated
+  code (`code_opt` is not calibrated), Section 7.3's charge bound is not
+  derived, so that check is `unresolved`, and standby beyond 33.1 us is
+  unmeasured.
+- **Retained requests of two earlier records.** The `refined-request.json`
+  retained by `20261227-094722-907ee7` and `20261227-125012-97eee4` plans
+  codes 44 to 51, while the refined report beside it holds 45 to 52. The
+  records take each code from the report's own units, but their refined
+  provenance is wrong and `osc-record` now refuses to replay either bundle.
+  Both are kept as written; `20261227-182730-9e9cdd` is the current `hh`
+  record.
 - **Trim monotonicity remains open (R3).** On the previous netlist, the
   [1, 3] µs sweep showed one reversed step at `tt` (48 to 49, +6.4 kHz)
   and four at `ll` (up to +20 kHz). The two pairs rechecked on the keeper

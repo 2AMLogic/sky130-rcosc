@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import statistics
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -346,7 +347,8 @@ class TimingNumericalCheckTest(unittest.TestCase):
     windows: the bench at its own settings and at ``--solver refined-currents``
     recorded together, every shared window's two means and their ``dI`` kept."""
 
-    PDK = type("P", (), {"model_lib_rel": "lib", "variant": "sky130A", "design_include_rel": None})()
+    PDK = type("P", (), {"model_lib_rel": "libs.tech/combined/sky130.lib.spice", "variant": "sky130A",
+                         "design_include_rel": None})()
     RETAINED = SIM / "oscillator-timing/runs/20261227-112531-7a66c5/klt-report.json"
 
     def setUp(self):
@@ -371,6 +373,7 @@ class TimingNumericalCheckTest(unittest.TestCase):
         env = body["environment"]
         env["ngspice_init"]["lines"] = list(request["options"]["ngspice_init"])
         env["ngspice_options"] = request["options"].get("ngspice_options", {})
+        env["threads_per_worker"] = 1
         for unit in body["corners"]:
             unit["analysis_args"] = request["analysis"]["args"]
             for m in unit["measurements"]:
@@ -538,6 +541,41 @@ class TimingNumericalCheckTest(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, message):
                             self.record(home)
                         self.assertFalse((home / "experiment").exists())
+
+    def test_both_requests_must_read_the_corner_s_own_models(self):
+        def section(body):
+            body["corners"]["process"][0]["sections"][0]["section"] = "ss"
+
+        def library(body):
+            body["corners"]["process"][0]["sections"][0]["lib"] = "other.lib.spice"
+
+        for edit in (section, library, lambda body: body["models"].update(lib="other.lib.spice")):
+            with tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                requests = [self.stage(home, "default", "default")[0],
+                            self.stage(home, "refined", "refined-currents")[0]]
+                for path in requests:
+                    body = json.loads(path.read_text())
+                    edit(body)
+                    path.write_text(json.dumps(body))
+                with self.assertRaisesRegex(ValueError, "model (library|sections)"):
+                    self.record(home)
+                self.assertFalse((home / "experiment").exists())
+
+    def test_a_local_pair_needs_an_identified_build_and_thread_count(self):
+        for edit in (lambda env: env.pop("threads_per_worker"), lambda env: env.pop("engine_version"),
+                     lambda env: env.pop("engine_build")):
+            with tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                reports = [self.stage(home, "default", "default")[1],
+                           self.stage(home, "refined", "refined-currents")[1]]
+                for path in reports:
+                    body = json.loads(path.read_text())
+                    edit(body["environment"])
+                    path.write_text(json.dumps(body))
+                with self.assertRaisesRegex(ValueError, "cannot be verified"):
+                    self.record(home)
+                self.assertFalse((home / "experiment").exists())
 
     def test_fleet_evidence_must_agree_with_the_report(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -741,7 +779,7 @@ class MeasureFormsRequestTest(unittest.TestCase):
         sim = Path(__file__).resolve().parents[1]
         for name in ("oscillator", "oscillator-timing"):
             tb = testbench.load(sim / name)
-            pdk = type("P", (), {"model_lib_rel": "lib", "variant": "sky130A",
+            pdk = type("P", (), {"model_lib_rel": "libs.tech/combined/sky130.lib.spice", "variant": "sky130A",
                                  "design_include_rel": None})()
             request = klt_sim.build_request(tb, pdk, [Corner("tt", ("tt",))],
                                             netlist=Path("n.spice"))
@@ -755,7 +793,7 @@ class MeasureFormsRequestTest(unittest.TestCase):
     def test_sharding_and_capacity_retries_reach_the_request(self):
         sim = Path(__file__).resolve().parents[1]
         tb = testbench.load(sim / "oscillator")
-        pdk = type("P", (), {"model_lib_rel": "lib", "variant": "sky130A",
+        pdk = type("P", (), {"model_lib_rel": "libs.tech/combined/sky130.lib.spice", "variant": "sky130A",
                               "design_include_rel": None})()
         request = klt_sim.build_request(tb, pdk, [Corner("tt", ("tt",))], netlist=Path("n.spice"),
                                         timeout_s=60, hosts=5, capacity_retries=0)
@@ -883,7 +921,7 @@ class ConvergenceTest(unittest.TestCase):
     def staged(self, tmp, solver, experiment="oscillator-convergence", **request_options):
         sim = Path(__file__).resolve().parents[1]
         tb = testbench.load(sim / experiment)
-        pdk = type("P", (), {"model_lib_rel": "lib", "variant": "sky130A",
+        pdk = type("P", (), {"model_lib_rel": "libs.tech/combined/sky130.lib.spice", "variant": "sky130A",
                              "design_include_rel": None})()
         request = klt_sim.build_request(tb, pdk, [Corner("tt", ("tt",))], netlist=Path("n.spice"),
                                         solver=solver, **request_options)
@@ -927,7 +965,7 @@ class ConvergenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 klt_sim.build_request(testbench.load(Path(__file__).resolve().parents[1]
                                                      / "oscillator-convergence"),
-                                      type("P", (), {"model_lib_rel": "lib", "variant": "sky130A",
+                                      type("P", (), {"model_lib_rel": "libs.tech/combined/sky130.lib.spice", "variant": "sky130A",
                                                      "design_include_rel": None})(),
                                       [Corner("tt", ("tt",))], netlist=Path("n.spice"), solver="loose")
 
@@ -984,8 +1022,13 @@ class ConvergenceTest(unittest.TestCase):
     def write_run(self, out, solver, body, **request_options):
         """Synthetic execution with a complete sequence of rising edges in the declared window."""
         out.mkdir()
-        request = json.loads(self.staged(out, solver, **request_options).read_text())
         body = copy.deepcopy(body)
+        codes = [oscrecord.code_of(u["corner_id"]) for u in body["corners"]]
+        axis = request_options.setdefault("supply_v", self.code_supply(codes))
+        request = json.loads(self.staged(out, solver, **request_options).read_text())
+        for index, u in enumerate(body["corners"]):
+            u.update(process="tt", temperature_c=request["corners"]["temperature_c"][0],
+                     supply_v={source: values[index] for source, values in axis.items()})
         body["environment"].setdefault("netlist_sha256", self.bench.netlist_sha256)
         body["environment"].update(engine="ngspice", ngspice_options=request["options"].get("ngspice_options", {}),
                                    ngspice_init={"source": "request", "lines": request["options"]["ngspice_init"]})
@@ -1040,6 +1083,20 @@ class ConvergenceTest(unittest.TestCase):
             request["measurements"][0]["crossings"]["from"] = "6u"
             request_path.write_text(json.dumps(request))
             refused("grading window")
+
+    def test_each_report_must_hold_its_own_request_s_rows(self):
+        inputs = report(unit(48, f_clk=20.55e6, voh=1.9, vol=-0.1), unit(49, f_clk=20.50e6, voh=1.9, vol=-0.1))
+        for setting in ("default", "refined"):
+            with self.subTest(setting=setting), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                paths = [self.write_run(home / name, name, inputs) for name in ("default", "refined")]
+                request = home / setting / f"{setting}.request.json"
+                body = json.loads(request.read_text())
+                body["corners"]["supply_v"] = self.code_supply((49, 48))
+                request.write_text(json.dumps(body))
+                with self.assertRaisesRegex(ValueError, f"{setting}: unit 0 is not row 0"):
+                    oscrecord.record_convergence(*paths, self.output_bench(home / "exp"), full=False, point=POINT)
+                self.assertFalse((home / "exp" / "records").exists())
 
     def test_paired_short_transients_cannot_grade_a_long_window(self):
         retained = SIM / "oscillator-convergence/runs/20261226-214227-976c3c"
@@ -1706,7 +1763,8 @@ class ConvergenceTest(unittest.TestCase):
 class MergedMembersTest(unittest.TestCase):
     """Staging the ``klt sim-merge`` of one corner's single-job members."""
 
-    PDK = type("P", (), {"model_lib_rel": "lib", "variant": "sky130A", "design_include_rel": None})()
+    PDK = type("P", (), {"model_lib_rel": "libs.tech/combined/sky130.lib.spice", "variant": "sky130A",
+                         "design_include_rel": None})()
 
     def setUp(self):
         self.bench = testbench.load(SIM / "oscillator-convergence")
@@ -1720,7 +1778,8 @@ class MergedMembersTest(unittest.TestCase):
         directory.mkdir()
         request_path = klt_sim.write_request(request, directory / f"{name}.request.json")
         units = [{"corner_id": corner_id(code), "process": "tt", "temperature_c": 25.0, "status": "pass",
-                  "supply_v": {source: values[index] for source, values in axis.items()}, "measurements": []}
+                  "supply_v": {source: values[index] for source, values in axis.items()}, "measurements": [],
+                  "diagnostics": []}
                  for index, code in enumerate(codes)]
         report_path = directory / "report.json"
         report_path.write_text(json.dumps(report(*units)))
@@ -1908,6 +1967,43 @@ class MergedMembersTest(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("differ in more than their supply rows", mixed.getvalue())
             self.assertFalse((home / "mixed").exists())
+
+    def test_two_prior_merges_get_distinct_shard_ids_and_merge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+
+            def merge(name, reports):
+                out = home / name
+                with redirect_stdout(io.StringIO()):
+                    rc = cli.main(["klt-merge-request", "oscillator-convergence", *map(str, reports),
+                                   "--out", str(out), "--as", "refined"])
+                self.assertEqual(rc, 0)
+                return out, out / klt_sim.MERGE_NAMES["refined"][1]
+
+            def run(out, reports, merged):
+                done = subprocess.run(["klt", "sim-merge", str(out / klt_sim.MERGE_MANIFEST), *map(str, reports),
+                                       "--format", "json"], capture_output=True, text=True)
+                # exit 4 is ``not_checked``: these synthetic units request no measurement
+                self.assertIn(done.returncode, (0, 4), done.stdout + done.stderr)
+                self.assertIn("merge", json.loads(done.stdout))
+                merged.write_text(done.stdout)
+
+            priors = []
+            for name, codes in (("lo", ((48,), (49,))), ("hi", ((50,), (51,)))):
+                members = [self.member(home, f"{name}{i}", c, solver="refined")[1] for i, c in enumerate(codes)]
+                out, merged = merge(name, members)
+                if shutil.which("klt"):
+                    run(out, members, merged)
+                else:
+                    merged.write_text(json.dumps({"corners": [
+                        unit for member in members for unit in json.loads(member.read_text())["corners"]]}))
+                priors.append(merged)
+            out, merged = merge("all", priors)
+            manifest = json.loads((out / klt_sim.MERGE_MANIFEST).read_text())
+            self.assertEqual([s["id"] for s in manifest["shards"]], ["refined-request", "refined-request-2"])
+            if shutil.which("klt"):
+                run(out, priors, merged)
+                self.assertEqual(len(json.loads(merged.read_text())["corners"]), 4)
 
     def test_a_member_of_a_set_staged_corner_by_corner_is_found_beside_the_out_tree(self):
         """A set staged with a ``--member-units`` a corner (``klt-set-request``

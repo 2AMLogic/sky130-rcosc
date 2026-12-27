@@ -638,14 +638,23 @@ def worker_identity(corner_id: str, job: Mapping) -> tuple:
     return identity
 
 
-def execution_identities(report: Mapping, pin: int | None) -> set[tuple]:
-    """Check any requested thread count against the workers that supplied passing units."""
+def execution_identities(report: Mapping, pin: int | None, *, verified: bool = False) -> set[tuple]:
+    """Check any requested thread count against the workers that supplied passing units.
+
+    ``verified`` also refuses a local run that does not identify its simulator
+    build and thread count, which a fleet worker must do in any case
+    (:func:`worker_identity`): two unknown settings are not a matching pair.
+    """
     env = report["environment"]
     if env["backend"]["resolved"] == "batch":
         identities = {worker_identity(*pair) for pair in unit_jobs(report)}
     else:
-        identities = {(env.get("engine_version"), json.dumps(env.get("engine_build"), sort_keys=True),
-                       env.get("threads_per_worker"))}
+        build = env.get("engine_build") or {}
+        threads = env.get("threads_per_worker")
+        if verified and not (env.get("engine_version") and build.get("binary_sha256")
+                             and build.get("version_banner") and type(threads) is int and threads >= 1):
+            raise ValueError("the simulator build or thread setting of the local run cannot be verified")
+        identities = {(env.get("engine_version"), json.dumps(env.get("engine_build"), sort_keys=True), threads)}
     if pin is not None and (type(pin) is not int or pin < 1 or any(
             type(count) is not int or count != pin for _, _, count in identities)):
         raise ValueError(f"executed threads_per_worker differs from the requested pin {pin}")
@@ -685,7 +694,7 @@ def merge_manifest(members: Sequence[tuple[Path, Path]], *, relative_to: Path) -
     request's units in order (each unit's process, supply row and temperature
     checked against the request), or when two members hold the same corner.
     """
-    shards, seen = [], set()
+    shards, seen, ids = [], set(), set()
     for request_path, report_path in members:
         request_path, report_path = Path(request_path), Path(report_path)
         request = json.loads(request_path.read_text())
@@ -696,9 +705,16 @@ def merge_manifest(members: Sequence[tuple[Path, Path]], *, relative_to: Path) -
             if unit["corner_id"] in seen:
                 raise ValueError(f"{report_path}: {unit['corner_id']} is held by two members")
             seen.add(unit["corner_id"])
+        name = (request_path.name[: -len(".request.json")] if request_path.name.endswith(".request.json")
+                else request_path.stem)
+        # prior merges all stage their request under one name; ids must differ
+        shard_id, number = name, 1
+        while shard_id in ids:
+            number += 1
+            shard_id = f"{name}-{number}"
+        ids.add(shard_id)
         shards.append({
-            "id": request_path.name[: -len(".request.json")] if request_path.name.endswith(".request.json")
-            else request_path.stem,
+            "id": shard_id,
             "request": os.path.relpath(request_path, relative_to),
             "request_sha256": hashlib.sha256(request_path.read_bytes()).hexdigest(),
             "corners": [unit["corner_id"] for unit in units],

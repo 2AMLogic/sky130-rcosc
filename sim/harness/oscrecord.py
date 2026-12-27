@@ -26,7 +26,8 @@ from pathlib import Path
 
 from . import klt_sim
 from .cornerprobe import executed_model_digests, retain_report
-from .corners import PvtPoint
+from .corners import Corner, CornerLibrary, PvtPoint
+from .pdk import SIM_DIR, _load_config
 from .report import record_exists
 from .targets import DUTY_MAX, DUTY_MIN, STARTUP_MAX_S, TARGET_FREQUENCY_HZ
 from .testbench import Testbench, load
@@ -400,7 +401,38 @@ def _reported_stimuli(report: Mapping) -> dict:
             for unit in report["corners"] if unit.get("status") == "pass"}
 
 
-def verify_execution(report: Mapping, request: Mapping) -> set[tuple]:
+def pdk_config() -> dict:
+    """``sim/pdk.json`` (and its local override); no PDK install is needed."""
+    return _load_config(SIM_DIR)
+
+
+def verify_corner_models(request: Mapping, corner: Corner) -> None:
+    """The request must read ``corner``'s own model sections: its name alone
+    does not say what ran. The PDK's library and variant are ``sim/pdk.json``'s."""
+    config = pdk_config()
+    library = config["model_lib"]
+    models = request.get("models") or {}
+    if (models.get("lib") != library
+            or models.get("pdk") != (config.get("variant") or config.get("default_variant"))):
+        raise ValueError(f"the request's model library is not the configured {library}")
+    entries = (request.get("corners") or {}).get("process") or []
+    expected = list(zip(corner.sections, corner.libraries or (None,) * len(corner.sections)))
+    sections = entries[0].get("sections") if len(entries) == 1 and isinstance(entries[0], Mapping) else None
+    matches = (sections is not None and entries[0].get("name") == corner.name
+               and len(sections) == len(expected))
+    for got, (section, source) in zip(sections or [], expected):
+        lib = str(got.get("lib"))
+        if isinstance(source, CornerLibrary):
+            # written beside the request, wherever that was staged
+            same = Path(lib).name == source.filename
+        else:
+            same = lib == (source or library)
+        matches = matches and got.get("section") == section and same
+    if not matches:
+        raise ValueError(f"the request's model sections and libraries are not corner {corner.name!r}'s")
+
+
+def verify_execution(report: Mapping, request: Mapping, *, verified: bool = False) -> set[tuple]:
     """Check the execution evidence and return the builds and thread counts used."""
     env = report["environment"]
     if env.get("engine") != "ngspice":
@@ -419,7 +451,8 @@ def verify_execution(report: Mapping, request: Mapping) -> set[tuple]:
     # In a batch report the client's init is only a placeholder. Read the
     # observed init of each job that supplied a passing unit.
     batch = env["backend"]["resolved"] == "batch"
-    identities = klt_sim.execution_identities(report, request["options"].get("threads_per_worker"))
+    identities = klt_sim.execution_identities(report, request["options"].get("threads_per_worker"),
+                                              verified=verified)
     if batch:
         jobs = klt_sim.unit_jobs(report)
         inits = [(job.get("worker_environment") or {}).get("ngspice_init") or {} for _, job in jobs]
@@ -444,8 +477,12 @@ def verify_execution(report: Mapping, request: Mapping) -> set[tuple]:
 
 
 def verify_pair(tb: Testbench, report: Mapping, refined_report: Mapping,
-                default_request: Mapping, refined_request: Mapping, *, solver: str) -> dict:
-    """Bind both settings to one bench, operating point and execution environment."""
+                default_request: Mapping, refined_request: Mapping, *, solver: str,
+                corner: Corner) -> dict:
+    """Bind both settings to one bench, operating point and execution environment.
+
+    Each request must select ``corner``'s models, and each report must hold
+    its own request's rows in order; the two grids may differ in coverage."""
     if default_request["measurements"] != refined_request["measurements"]:
         raise ValueError("the measurement definitions or grading window differ between settings")
     settings = check_refinement(default_request, refined_request, solver=solver)
@@ -471,7 +508,13 @@ def verify_pair(tb: Testbench, report: Mapping, refined_report: Mapping,
             raise ValueError(f"code {code}: different executed stimuli at the two solver settings")
     if report["environment"].get("engine_version") != refined_report["environment"].get("engine_version"):
         raise ValueError("the two solver settings ran different simulator builds")
-    identities = verify_execution(report, default_request) | verify_execution(refined_report, refined_request)
+    for setting, body, request in (("default", report, default_request),
+                                   ("refined", refined_report, refined_request)):
+        verify_corner_models(request, corner)
+        klt_sim.verify_supply_rows(request, body, name=setting)
+    verified = solver == "refined-currents"
+    identities = (verify_execution(report, default_request, verified=verified)
+                  | verify_execution(refined_report, refined_request, verified=verified))
     if len(identities) > 1:
         raise ValueError("the workers that ran the two solver settings differ in simulator build or threads")
     return settings
@@ -909,7 +952,7 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
         default_request = json.loads(default_path.read_text())
         refined_request = json.loads(refined_path.read_text())
         settings = verify_pair(tb, report, refined_report, default_request, refined_request,
-                               solver="refined-currents")
+                               solver="refined-currents", corner=point.corner)
         previous = timing_readings(report, default_request, point, "default")
         rerun = timing_readings(refined_report, refined_request, point, "refined")
         numerical = numerical_check(previous, rerun, settings)
@@ -1252,7 +1295,8 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
     for manifest, body in manifests:
         verify_manifest(manifest, body)
     default_request, refined_request = (json.loads(path.read_text()) for path in requests.values())
-    settings = verify_pair(tb, report, refined_report, default_request, refined_request, solver="refined")
+    settings = verify_pair(tb, report, refined_report, default_request, refined_request, solver="refined",
+                           corner=point.corner)
     units = report.get("corners", [])
     refined_units = refined_report.get("corners", [])
     problems = unit_problems(units) + [f"refined: {line}" for line in unit_problems(refined_units)]
