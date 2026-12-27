@@ -294,6 +294,24 @@ in flight against the fleet's 224), so no unit ran; the request stays
 staged under `sim/oscillator-convergence/_klt/` only until the tree is
 cleaned, and `sim/README.md` sizes the campaign.
 
+**Fleet, revised bank (2026-12-26 23:02Z to 2026-12-27).** The Section 7.1
+default sweeps of the three corners (four jobs of 64 units a corner) and
+the refined key codes (two jobs a corner) were submitted together with
+`--wait-for-capacity 600`. The fleet ran one default shard each for `ll`
+and `tt` and three for `hh` in about an hour (85 to 92 s a unit, 12 min a
+shard on a c7i.4xlarge) and refused every other launch
+(`batch_no_capacity`, limit `shared_vcpu_budget`: 96 vCPU in use and 128
+to 160 reserved of 224, the oldest reservation 46 h old). The refined `ll`
+key codes ran (370 to 560 s a unit) and, with the default rerun of the
+same eleven codes, gave the paired record above; the pending `tt` and `hh`
+jobs were cancelled so they hold no capacity. The default-only shards
+are not recorded: the paired recorder wants both settings' requests to
+carry the same corners, and a default sweep paired with a refined subset
+of it is refused ("the two solver settings did not use the same corners
+and models"). One member report of the set described its fleet-run units
+as `local-parallel` (klayout-tools#11407); an `--attach --collect-partial`
+report of the same shards was labelled correctly.
+
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and
@@ -344,9 +362,11 @@ sized so that neither option clips it.
   thing #16 must reduce (a regenerative second stage or more tail current).
 - **Trim step bound (recorded).** R3's proposed step bound failed at all
   three measured corners on the previous bank. The revised bank halves the
-  upper band's step by construction (`sim/tests/test_trim_bank.py`) and its
-  local spot checks are under the bound, but its Section 7.1 sweeps at both
-  settings are not yet recorded, so R3 is undecided for it.
+  upper band's step by construction (`sim/tests/test_trim_bank.py`); its
+  local spot checks are under the bound, and at `ll`, the binding passive
+  corner, its six Section 7.1 key pairs at the refined setting are strictly
+  decreasing with a largest step of 66.6 kHz. The full sweeps at both
+  settings are not recorded, so R3 is undecided for it.
 - **The default solver setting is not converged at `tt` (recorded).** On
   the `tt` pair above the default setting's periods scatter by about
   100 ps rms cycle to cycle against under 1 ps refined, and the two codes'
@@ -356,10 +376,10 @@ sized so that neither option clips it.
   which is what the spot checks above are not.
 - **No full sweep of the committed netlist.** The four full sweeps are of
   the netlist before the keepers, the three timing records and two
-  Section 7.1 pairs of the keeper netlist, and the revised bank has the
-  six local spot checks above. Until its sweeps are taken on the Section
-  7.1 window at both settings, no `code_opt` is calibrated and R3 is
-  undecided for it.
+  Section 7.1 pairs of the keeper netlist, and the revised bank has eight
+  local spot checks, three timing readings and the `ll` Section 7.1 key
+  pairs above. Until its sweeps are taken on the Section 7.1 window at
+  both settings, no `code_opt` is calibrated and R3 is undecided for it.
 - **Standby current after disable (recorded, met locally).** R10's
   proposed limit holds at the three codes measured on the committed
   netlist after the keepers were added; it is not yet shown at a
