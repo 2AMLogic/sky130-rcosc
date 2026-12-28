@@ -681,29 +681,63 @@ def verify_supply_rows(request: Mapping, report: Mapping, *, name: str) -> None:
             raise ValueError(f"{name}: unit {index} is not row {index} of the request")
 
 
-def merge_manifest(members: Sequence[tuple[Path, Path]], *, relative_to: Path) -> dict:
-    """The ``klt sim-merge`` manifest of ``members``, ``(request path, report
-    path)`` pairs: one grid that was submitted as several requests, each a
+@dataclass(frozen=True)
+class Member:
+    """One merge member as read once by :func:`read_member`: the bytes of its
+    request (what the manifest's digest pins), the request they parse to
+    and its report. The manifest and the union are both built from the one
+    capture, so each describes the request the other validated however the
+    file changes after the read. The request is kept in its portable form,
+    its own staging directory (the directory it was staged in) as
+    ``$REQUEST_DIR``, the form a retained request keeps
+    (:func:`cornerprobe.retain_report`); a request already in that form, or
+    naming nothing in its directory, is unchanged, so a member staged
+    elsewhere (or committed earlier) compares equal. A member read for its
+    request alone (``report`` is ``None``) can join a union but not a
+    manifest."""
+
+    request_path: Path
+    raw: bytes
+    body: dict
+    report_path: Path | None = None
+    report: dict | None = None
+
+
+def read_member(request_path: Path, report_path: Path | None = None) -> Member:
+    """The :class:`Member` of the request at ``request_path``, read once,
+    and, when ``report_path`` is given, of its report, read once too."""
+    request_path = Path(request_path)
+    raw = request_path.read_bytes()
+    text = raw.decode("utf-8").replace(str(request_path.parent.resolve()) + "/", "$REQUEST_DIR/")
+    report_path = None if report_path is None else Path(report_path)
+    report = None if report_path is None else read_report(report_path)
+    return Member(request_path, raw, json.loads(text), report_path, report)
+
+
+def merge_manifest(members: Sequence[Member], *, relative_to: Path) -> dict:
+    """The ``klt sim-merge`` manifest of ``members``, each read with its
+    report: one grid that was submitted as several requests, each a
     single-job shard, is recorded as one report over their union.
 
-    Each shard is named after its request file, pinned by the SHA-256 of its
-    bytes and carrying the ordered ``corner_id`` list of its report, which is
-    how ``klt sim-merge`` matches a report to its shard; the request path is
-    written relative to ``relative_to``, the directory the manifest lands in.
-    A report is refused rather than merged when it does not carry exactly its
-    request's units in order (each unit's process, supply row and temperature
-    checked against the request), or when two members hold the same corner.
+    Each shard is named after its request file, pinned by the SHA-256 of the
+    request's bytes as read and carrying the ordered ``corner_id`` list of
+    its report, which is how ``klt sim-merge`` matches a report to its
+    shard; the request path is written relative to ``relative_to``, the
+    directory the manifest lands in. A report is refused rather than merged
+    when it does not carry exactly its request's units in order (each
+    unit's process, supply row and temperature checked against the request),
+    or when two members hold the same corner.
     """
     shards, seen, ids = [], set(), set()
-    for request_path, report_path in members:
-        request_path, report_path = Path(request_path), Path(report_path)
-        request = json.loads(request_path.read_text())
-        report = read_report(report_path)
-        verify_supply_rows(request, report, name=str(report_path))
+    for member in members:
+        request_path, report = member.request_path, member.report
+        if report is None:
+            raise ValueError(f"{request_path}: a manifest needs the member's report; read the member with it")
+        verify_supply_rows(member.body, report, name=str(member.report_path))
         units = report["corners"]
         for unit in units:
             if unit["corner_id"] in seen:
-                raise ValueError(f"{report_path}: {unit['corner_id']} is held by two members")
+                raise ValueError(f"{member.report_path}: {unit['corner_id']} is held by two members")
             seen.add(unit["corner_id"])
         name = (request_path.name[: -len(".request.json")] if request_path.name.endswith(".request.json")
                 else request_path.stem)
@@ -716,50 +750,39 @@ def merge_manifest(members: Sequence[tuple[Path, Path]], *, relative_to: Path) -
         shards.append({
             "id": shard_id,
             "request": os.path.relpath(request_path, relative_to),
-            "request_sha256": hashlib.sha256(request_path.read_bytes()).hexdigest(),
+            "request_sha256": hashlib.sha256(member.raw).hexdigest(),
             "corners": [unit["corner_id"] for unit in units],
         })
     return {"schema_version": 1, "shards": shards}
 
 
-def portable_request(path: Path) -> dict:
-    """The request at ``path`` with its own staging directory (the directory
-    it was staged in) as ``$REQUEST_DIR``, the form a retained request keeps
-    (:func:`cornerprobe.retain_report`); a request already in that form, or
-    naming nothing in its directory, is unchanged."""
-    path = Path(path)
-    text = path.read_text()
-    return json.loads(text.replace(str(path.parent.resolve()) + "/", "$REQUEST_DIR/"))
-
-
-def merged_request(requests: Sequence[Path], *, reports: Sequence[Path] | None = None) -> dict:
-    """The request over the union of the member ``requests``, in their order:
-    the first member's request with the supply rows of every member
+def merged_request(members: Sequence[Member]) -> dict:
+    """The request over the union of the ``members``, in their order: the
+    first member's request with the supply rows of every member
     concatenated, submitted as one job a member. Members must agree on
     everything but their supply rows, their ``remote`` sharding, the
     fleet's capacity retries (``batch.capacity_retries``, a submission policy
     that never reaches the deck) and the worker pool's memory sizing
     (``options.mem_per_worker_mb``, a scheduling hint that narrows the pool
     and never reaches the deck either; the merged request keeps the first
-    member's); each is read with its own staging directory
-    as ``$REQUEST_DIR``, as a retained request has it, so a member staged
-    elsewhere (or committed earlier) compares equal. The merged request is
-    written in that form.
+    member's); each is compared, and the merged request is written, in the
+    portable form of :class:`Member`.
 
     A pinned member can extend an older, unpinned sweep only with execution
     evidence. Check each worker against the pin before putting that common
-    thread count in the union. Without reports, require identical pins.
+    thread count in the union. Members read without their reports must
+    carry identical pins.
     """
-    bodies = [portable_request(path) for path in requests]
+    bodies = [json.loads(json.dumps(member.body)) for member in members]
     pins = {body.get("options", {}).get("threads_per_worker") for body in bodies} - {None}
-    if reports is not None and pins:
-        if len(pins) != 1 or len(reports) != len(bodies):
+    if pins and any(member.report is not None for member in members):
+        if len(pins) != 1 or any(member.report is None for member in members):
             raise ValueError("a pinned merge needs one thread count and a report for each member")
         pin, = pins
-        for body, path in zip(bodies, reports):
-            report = read_report(path)
+        for body, member in zip(bodies, members):
+            report = member.report
             if not report["corners"] or any(u.get("status") != "pass" for u in report["corners"]):
-                raise ValueError(f"{path}: a pinned merge requires every unit to pass")
+                raise ValueError(f"{member.report_path}: a pinned merge requires every unit to pass")
             execution_identities(report, pin)
             body["options"]["threads_per_worker"] = pin
     first, *rest = bodies
@@ -781,12 +804,13 @@ def merged_request(requests: Sequence[Path], *, reports: Sequence[Path] | None =
         return (scheduling(a) == scheduling(b) and batch(a) == batch(b)
                 and apart(a["corners"], ("supply_v",)) == apart(b["corners"], ("supply_v",)))
 
-    for body, path in zip(rest, requests[1:]):
+    for body, member in zip(rest, members[1:]):
+        path = member.request_path
         if planned_supply(body) is None:
             raise ValueError(f"{path}: a merge takes single-corner, single-temperature requests")
         if not same_grid(body, first):
             raise ValueError(f"{path}: the member requests differ in more than their supply rows")
-    merged = json.loads(json.dumps(first))
+    merged = first
     supply = first["corners"]["supply_v"]
     merged["corners"]["supply_v"] = {
         name: [value for body in bodies for value in body["corners"]["supply_v"][name]] for name in supply}

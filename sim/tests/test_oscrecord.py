@@ -1769,6 +1769,27 @@ class MergedMembersTest(unittest.TestCase):
     def setUp(self):
         self.bench = testbench.load(SIM / "oscillator-convergence")
 
+    @staticmethod
+    def captured(*members):
+        """Each ``(request, report)`` member read once, with its report."""
+        return [klt_sim.read_member(request, report) for request, report in members]
+
+    @staticmethod
+    def request_only(*members):
+        """The members read for their requests alone, to compare them
+        without execution evidence."""
+        return [klt_sim.read_member(request) for request, _ in members]
+
+    @staticmethod
+    def fleet_run(body, nested=False):
+        """``body`` as a fleet job ran it: ``environment.remote`` names a
+        worker with one thread on an identified simulator build (``nested``:
+        as a prior merge's shard list)."""
+        job = {"corner_ids": [u["corner_id"] for u in body["corners"]],
+               "worker_environment": {"threads_per_worker": 1, "simulator": {
+                   "binary_sha256": "a" * 64, "version_banner": "ngspice-47"}}}
+        return {**body, "environment": {"backend": {"resolved": "batch"}, "remote": [[job]] if nested else job}}
+
     def member(self, home, name, codes, solver="default", **request_options):
         """A staged single-job request over ``codes`` and the report carrying exactly its units."""
         axis = ConvergenceTest.code_supply(codes)
@@ -1791,14 +1812,14 @@ class MergedMembersTest(unittest.TestCase):
             members = [self.member(home, "lo", (48, 49, 50)), self.member(home, "hi", (51, 52))]
             out = home / "merged"
             out.mkdir()
-            manifest = klt_sim.merge_manifest(members, relative_to=out)
+            manifest = klt_sim.merge_manifest(self.captured(*members), relative_to=out)
             self.assertEqual([s["id"] for s in manifest["shards"]], ["lo", "hi"])
             self.assertEqual([s["corners"] for s in manifest["shards"]],
                              [[corner_id(c) for c in (48, 49, 50)], [corner_id(c) for c in (51, 52)]])
             self.assertEqual([s["request"] for s in manifest["shards"]], ["../lo/lo.request.json", "../hi/hi.request.json"])
             for shard, (request_path, _) in zip(manifest["shards"], members):
                 self.assertEqual(shard["request_sha256"], hashlib.sha256(request_path.read_bytes()).hexdigest())
-            merged = klt_sim.merged_request([request for request, _ in members])
+            merged = klt_sim.merged_request(self.request_only(*members))
             self.assertEqual(merged["corners"]["supply_v"]["vt0"], [0.0, 1.8, 0.0, 1.8, 0.0])
             self.assertEqual(merged["corners"]["supply_v"]["vt5"], [1.8, 1.8, 1.8, 1.8, 1.8])
             self.assertEqual(merged["remote"], {"hosts": 2})
@@ -1811,12 +1832,12 @@ class MergedMembersTest(unittest.TestCase):
             home = Path(tmp)
             plain = self.member(home, "plain", (48, 49))
             retried = self.member(home, "retried", (50,), capacity_retries=3)
-            merged = klt_sim.merged_request([plain[0], retried[0]])
+            merged = klt_sim.merged_request(self.request_only(plain, retried))
             self.assertNotIn("capacity_retries", merged.get("batch") or {})
             self.assertEqual(len(merged["corners"]["supply_v"]["vt0"]), 3)
             ceiling = self.member(home, "ceiling", (51,), job_timeout_s=3000)
             with self.assertRaisesRegex(ValueError, "differ in more than their supply rows"):
-                klt_sim.merged_request([plain[0], ceiling[0]])
+                klt_sim.merged_request(self.request_only(plain, ceiling))
 
     def test_members_may_differ_in_the_worker_pool_s_memory_sizing(self):
         """``mem_per_worker_mb`` narrows the fleet's worker pool and never
@@ -1828,32 +1849,25 @@ class MergedMembersTest(unittest.TestCase):
             sized = self.member(home, "sized", (48,), mem_per_worker_mb=10000)
             other = self.member(home, "other", (49,), mem_per_worker_mb=8000)
             bare = self.member(home, "bare", (50,))
-            merged = klt_sim.merged_request([sized[0], other[0], bare[0]])
+            merged = klt_sim.merged_request(self.request_only(sized, other, bare))
             self.assertEqual(merged["options"]["mem_per_worker_mb"], 10000)
             self.assertEqual(len(merged["corners"]["supply_v"]["vt0"]), 3)
-            merged = klt_sim.merged_request([bare[0], sized[0]])
+            merged = klt_sim.merged_request(self.request_only(bare, sized))
             self.assertNotIn("mem_per_worker_mb", merged["options"])
             refined = self.member(home, "refined", (51,), solver="refined")
             with self.assertRaisesRegex(ValueError, "differ in more than their supply rows"):
-                klt_sim.merged_request([bare[0], refined[0]])
+                klt_sim.merged_request(self.request_only(bare, refined))
 
     def test_a_pinned_singleton_extends_a_sweep_only_with_matching_worker_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             sweep = self.member(home, "sweep", (137, 138), solver="refined")
             single = self.member(home, "single", (136,), solver="refined", threads_per_worker=1)
-            requests, reports = zip(sweep, single)
+            reports = [sweep[1], single[1]]
             for path in reports:
-                body = json.loads(path.read_text())
-                job = {"corner_ids": [u["corner_id"] for u in body["corners"]],
-                       "worker_environment": {"threads_per_worker": 1, "simulator": {
-                           "binary_sha256": "a" * 64, "version_banner": "ngspice-47"}}}
-                body["environment"] = {"backend": {"resolved": "batch"}, "remote": job}
-                if path == sweep[1]:
-                    body["environment"]["remote"] = [[job]]
-                path.write_text(json.dumps(body))
+                path.write_text(json.dumps(self.fleet_run(json.loads(path.read_text()), nested=path == sweep[1])))
             with self.assertRaisesRegex(ValueError, "differ in more"):
-                klt_sim.merged_request(requests)
+                klt_sim.merged_request(self.request_only(sweep, single))
             out = home / "merged"
             with redirect_stdout(io.StringIO()):
                 rc = cli.main(["klt-merge-request", "oscillator-convergence", *map(str, reports),
@@ -1871,7 +1885,7 @@ class MergedMembersTest(unittest.TestCase):
                     worker["threads_per_worker"] = count
                     path.write_text(json.dumps(body))
                     with self.subTest(path=path, count=count), self.assertRaisesRegex(ValueError, message):
-                        klt_sim.merged_request(requests, reports=reports)
+                        klt_sim.merged_request(self.captured(sweep, single))
                 worker["threads_per_worker"] = 1
                 path.write_text(json.dumps(body))
 
@@ -1880,8 +1894,10 @@ class MergedMembersTest(unittest.TestCase):
             home = Path(tmp)
             good = self.member(home, "lo", (48, 49))
             (home / "merged").mkdir()
-            manifest = klt_sim.merge_manifest([good], relative_to=home / "merged")
+            manifest = klt_sim.merge_manifest(self.captured(good), relative_to=home / "merged")
             self.assertEqual(len(manifest["shards"]), 1)
+            with self.assertRaisesRegex(ValueError, "needs the member's report"):
+                klt_sim.merge_manifest(self.request_only(good), relative_to=home / "merged")
             body = json.loads(good[1].read_text())
             cases = (
                 ("supply", "unit 0 is not row 0", lambda b: b["corners"][0]["supply_v"].update(vt4=0.0)),
@@ -1894,20 +1910,20 @@ class MergedMembersTest(unittest.TestCase):
                     change(changed)
                     good[1].write_text(json.dumps(changed))
                     with self.assertRaisesRegex(ValueError, re.escape(expected)):
-                        klt_sim.merge_manifest([good], relative_to=home / "merged")
+                        klt_sim.merge_manifest(self.captured(good), relative_to=home / "merged")
             good[1].write_text(json.dumps(body))
             other = self.member(home, "hi", (49, 50))
             with self.assertRaisesRegex(ValueError, "held by two members"):
-                klt_sim.merge_manifest([good, other], relative_to=home / "merged")
+                klt_sim.merge_manifest(self.captured(good, other), relative_to=home / "merged")
             with self.assertRaisesRegex(ValueError, "differ in more than their supply rows"):
-                klt_sim.merged_request([good[0], self.member(home, "opt", (60,), timeout_s=99)[0]])
+                klt_sim.merged_request(self.request_only(good, self.member(home, "opt", (60,), timeout_s=99)))
             two_corners = copy.deepcopy(json.loads(good[0].read_text()))
             two_corners["corners"]["process"] *= 2
             (home / "two.request.json").write_text(json.dumps(two_corners))
             with self.assertRaisesRegex(ValueError, "single-corner"):
-                klt_sim.merged_request([Path(home / "two.request.json")])
+                klt_sim.merged_request([klt_sim.read_member(Path(home / "two.request.json"))])
             with self.assertRaisesRegex(ValueError, "single-corner"):
-                klt_sim.merge_manifest([(Path(home / "two.request.json"), good[1])], relative_to=home)
+                klt_sim.merge_manifest(self.captured((Path(home / "two.request.json"), good[1])), relative_to=home)
 
     def test_klt_merge_request_stages_the_manifest_and_prints_the_merge(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1933,6 +1949,69 @@ class MergedMembersTest(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("no staged request beside", error.getvalue())
             self.assertFalse((home / "again").exists())
+
+    def test_a_request_replaced_after_its_read_cannot_split_the_manifest_from_the_union(self):
+        """Each member's request is read once, as the bytes the manifest
+        pins: a request replaced on disk right after that read leaves the
+        digest and the union's rows on the request the report was verified
+        against, not on the replacement."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            lo, hi = self.member(home, "lo", (48, 49)), self.member(home, "hi", (50, 51))
+            out = home / "merged"
+            validated = lo[0].read_bytes()
+            replaced = json.loads(validated)
+            axis = replaced["corners"]["supply_v"]
+            replaced["corners"]["supply_v"] = {name: values[::-1] for name, values in axis.items()}
+            read_bytes = Path.read_bytes
+
+            def read_then_replace(path):
+                data = read_bytes(path)
+                if path == lo[0]:
+                    path.write_text(json.dumps(replaced))
+                return data
+
+            with patch.object(Path, "read_bytes", read_then_replace), redirect_stdout(io.StringIO()):
+                rc = cli.main(["klt-merge-request", "oscillator-convergence", str(lo[1]), str(hi[1]),
+                               "--out", str(out)])
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(lo[0].read_text()), replaced)
+            manifest = json.loads((out / klt_sim.MERGE_MANIFEST).read_text())
+            self.assertEqual([s["request_sha256"] for s in manifest["shards"]],
+                             [hashlib.sha256(validated).hexdigest(), hashlib.sha256(hi[0].read_bytes()).hexdigest()])
+            self.assertEqual([s["corners"] for s in manifest["shards"]],
+                             [[corner_id(c) for c in (48, 49)], [corner_id(c) for c in (50, 51)]])
+            merged = json.loads((out / "default-request.json").read_text())
+            self.assertEqual(merged["corners"]["supply_v"]["vt0"], [0.0, 1.8, 0.0, 1.8])
+
+    def test_a_report_replaced_after_its_read_cannot_split_the_manifest_from_the_union(self):
+        """A pinned merge reads each report once too: the union's pin is
+        checked against the report the manifest verified, so worker evidence
+        that lands on disk only after that read is not taken."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            lo = self.member(home, "lo", (48, 49), threads_per_worker=1)
+            hi = self.member(home, "hi", (50,), threads_per_worker=1)
+            fleet = [self.fleet_run(json.loads(path.read_text())) for _, path in (lo, hi)]
+            hi[1].write_text(json.dumps(fleet[1]))  # lo's report on disk still names no worker
+            out = home / "merged"
+            read_text = Path.read_text
+
+            def read_then_replace(path, *args, **kwargs):
+                text = read_text(path, *args, **kwargs)
+                if path == lo[1]:
+                    path.write_text(json.dumps(fleet[0]))
+                return text
+
+            error = io.StringIO()
+            with patch.object(Path, "read_text", read_then_replace), redirect_stderr(error), \
+                    redirect_stdout(io.StringIO()):
+                rc = cli.main(["klt-merge-request", "oscillator-convergence", str(lo[1]), str(hi[1]),
+                               "--out", str(out)])
+            self.assertEqual(rc, 1)
+            self.assertIn("requested pin 1", error.getvalue())
+            self.assertFalse(out.exists())
+            self.assertEqual(json.loads(lo[1].read_text()), fleet[0])
 
     def test_klt_merge_request_as_refined_names_the_merge_for_the_refined_setting(self):
         """The refined members of a corner merge into the report and request
@@ -2037,13 +2116,13 @@ class MergedMembersTest(unittest.TestCase):
 
             fresh = staged(home / "a", home / "a/frozen/code_sweep.spice")
             retained = staged(home / "b", "$REQUEST_DIR/frozen/code_sweep.spice")
-            merged = klt_sim.merged_request([fresh, retained])
+            merged = klt_sim.merged_request([klt_sim.read_member(fresh), klt_sim.read_member(retained)])
             self.assertEqual(merged["netlist"], "$REQUEST_DIR/frozen/code_sweep.spice")
             self.assertEqual(merged["corners"]["supply_v"]["vt0"], [0.0, 0.0])
-            self.assertEqual(klt_sim.portable_request(retained)["netlist"], "$REQUEST_DIR/frozen/code_sweep.spice")
+            self.assertEqual(klt_sim.read_member(retained).body["netlist"], "$REQUEST_DIR/frozen/code_sweep.spice")
             other = staged(home / "c", home / "c/frozen/other.spice")
             with self.assertRaisesRegex(ValueError, "differ in more than their supply rows"):
-                klt_sim.merged_request([fresh, other])
+                klt_sim.merged_request([klt_sim.read_member(fresh), klt_sim.read_member(other)])
 
     def test_merge_manifest_name_and_retained_report_are_git_ignored_scratch_mates(self):
         self.assertEqual(klt_sim.MERGE_MANIFEST, "merge-manifest.json")
