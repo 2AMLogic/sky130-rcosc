@@ -70,9 +70,11 @@ class InventoryTest(unittest.TestCase):
     def test_plan_accounts_for_every_device_of_the_netlist(self):
         plan = json.loads((SIM_DIR / "noise-stimulus" / "plan.json").read_text())
         devices = nb.parse_devices((REPO_ROOT / plan["dut"]["path"]).read_text())
-        names, left = nb.inventory(devices, plan["included"])
+        names, left = nb.inventory(devices, plan["included"], plan["point"]["trim_code"])
         self.assertEqual(len(names) + sum(map(len, left.values())), len(devices))
         self.assertNotIn("other", left)
+        self.assertEqual(len(names), 88)
+        self.assertIn(f"trim transmission gate that is off at code {plan['point']['trim_code']}", left)
         self.assertEqual(nb.terminals(devices["XM_cmp_h_in_l"]), ("cmp_h_dl", "cmp_h_src"))
         self.assertEqual(nb.terminals(devices["XR_tim"]), ("CAP", "DRV"))
 

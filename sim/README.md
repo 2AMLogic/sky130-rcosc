@@ -12,6 +12,7 @@ Testbenches and PVT corner results (ngspice). harness/ carries the generic sim-h
 | `phasetime.py` | Core phase times (spec Section 6.3 step 3): per phase the ramp start voltage, trip crossing, comparator decision, latch and drive-switch events, the delay share `d` of Section 5, and the ramp-law sum against the measured core period. |
 | `oscmodel.py` | The synthetic behavioural RC oscillator the hermetic tests run against, with planted faults (startup transient, deterministic period jitter, asymmetric duty cycle, stalled output). |
 | `noisestim.py` / `noisebench.py` | The R11 transient-noise stimulus (spec Section 7.4): per-device bias bounds, the replayable multi-rate generator, the ngspice injection check, and the density and coherency estimator. See [noise-stimulus/README.md](noise-stimulus/README.md); needs numpy (`requirements-noise.txt`). |
+| `jitter.py` / `jitterbench.py` | The R11 fixed-window period jitter (spec Section 7.4): crossing enclosures, the period and RMS interval, the clock checks (gaps, period count, output levels, one falling crossing a period), the composed grade and the NC-5 and NC-17 controls; the bench runs the oscillator with the qualified sources injected. See [oscillator-jitter/README.md](oscillator-jitter/README.md); needs numpy (`requirements-noise.txt`). |
 | `targets.py` | The draft target numbers the extractors default to; every extractor takes them as keyword overrides. |
 | `joint_corners.py` | The 45 joint `(MOS, R, C)` process corners of spec Section 6.1 as the `joint` corner set: 24 named by the PDK library, 21 composed at run time into a bench-local library with exactly the Section 6.1 substitutions; the include comparison against the pinned MOS template, the deck A probe comparisons within 0.1 %, and the NC-21 control. |
 | `klt_sim.py` | `klt sim` wiring: a request built from a testbench and its corners, the command that runs it on the batch fleet, and the report read back as readings. |
@@ -25,6 +26,15 @@ library, kept decks and logs) under pdk-corner-probes/corners/. See
 [pdk-corner-probes/README.md](pdk-corner-probes/README.md); the grid runs
 through `klt sim` (`harness.cli klt-request`, then `harness.cli probe-check`),
 not through the harness's local `run_grid`.
+
+## Experiments: `oscillator-jitter/`
+
+The oscillator at one code with the qualified noise sources injected, one
+local unit of each kind (`noise-on`, `noise-off`, `noise-on-half`), read
+against the `[5, 261]` us window of spec Section 7.4 over whatever interval
+the units reached; a shorter run is an incomplete window and R11 stays
+`unresolved`. Commands and the measured cost are in
+[oscillator-jitter/README.md](oscillator-jitter/README.md).
 
 ## Experiments: `oscillator/` and `oscillator-timing/`
 
