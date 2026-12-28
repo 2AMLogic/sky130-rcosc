@@ -1238,6 +1238,71 @@ staged by the same `klt-set-request` calls above with `--codes` set to the
 open stretches (`tt` 0-28,249-255`; `hh` 213-255`; `ll` 1-70,103-104`),
 two codes a member, pinned to one thread.
 
+### The refined sweeps extended a ninth time (`--codes`, 2026-12-28, night)
+
+The eighth session left `ll` 103–104 running; it was attached on its
+re-staged request under `_klt/refined13/ll/` (`klt-sim-5f684131f97d`, both
+units `pass`). Every other code then open was staged under
+`oscillator-convergence/_klt/refined14/<corner>/`, two codes a member and
+pinned to one thread: `tt` 249–255 and 0–28 in 18 members, `hh` 213–255 in
+22 and `ll` 1–70 in 35, 75 members, submitted as one `--batch-set` of
+thirty-two in flight at 20:31Z:
+
+```sh
+SUP="$(cat oscillator/testbench/supply_codes.txt)"
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 2 --supply "$SUP" \
+    --codes 249-255,0-28 --out "$PWD/oscillator-convergence/_klt/refined14/tt"
+# hh: --codes 213-255; ll: --codes 1-70
+klt sim --batch-set <the 75 requests> --max-in-flight 32 \
+    --capacity-retries 2 --retry-interrupted 2 --format json --portable-paths \
+    --wait-for-capacity 1800 -o "$PWD/oscillator-convergence/_klt/refined14/out" \
+    --report-out "$PWD/oscillator-convergence/_klt/refined14/set-report.json"
+# after the client is stopped: attach each launched member not yet home
+klt sim <member>.request.json --backend batch --attach <job-id> \
+    --format json --portable-paths -o "$PWD/oscillator-convergence/_klt/refined14/out/<member>"
+# per corner, as before: the earlier merged refined report as one shard
+# beside the collected members (ll also takes refined13/out/ll-103-104)
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/runs/20261228-194117-b3d4b9/refined-klt-report.json \
+    oscillator-convergence/_klt/refined14/out/tt-*/report.json \
+    --as refined --out "$PWD/oscillator-convergence/_klt/refined14/merged-final/tt"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/runs/20261228-194117-b3d4b9/klt-report.json --corners tt \
+    --refined-report oscillator-convergence/_klt/refined14/merged-final/tt/refined-klt-report.json
+```
+
+| Corner | Codes, default / refined | Refined pairs | Pairs added at both settings | Nearest measured code to 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 256 / 242 | 240: 230 `pass`, 10 `unresolved`; all strictly decreasing, largest 57.4 kHz (128→129) | 15–29 and 248–255: 21 (19 `pass`, 2 `unresolved`), 27.3 to 45.4 kHz | 139 (15.9877 MHz) / 139 (15.9874 MHz) | [20261228-224502-b3d4b9](oscillator-convergence/records/20261228-224502-b3d4b9.md) |
+| hh | 256 / 235 | 231: all `pass`; all strictly decreasing, largest 50.6 kHz (128→129) | 215–232, 235–236 and 239–240: 19, all `pass`, 24.8 to 28.4 kHz | 48 (15.9966 MHz) / 48 (15.9962 MHz) | [20261228-223856-9e9cdd](oscillator-convergence/records/20261228-223856-9e9cdd.md) |
+| ll | 256 / 228 | 223: 215 `pass`, 8 `unresolved`; all strictly decreasing, largest 66.7 kHz (128→129) | 21–22, 25–26, 31–34, 37–71 and 102–105: 42, all `pass`, 36.2 to 49.9 kHz | 218 (16.0193 MHz) / 218 (16.0188 MHz) | [20261228-224909-eb57ba](oscillator-convergence/records/20261228-224909-eb57ba.md) |
+
+The two new `unresolved` pairs (`tt` 20–21 and 21–22) are of the
+edge-count kind: code 21 counts 327 rises at the default setting and 326 at
+the refined one. 44 members (43 of this set and `ll` 103–104) hold the 88
+new units, every unit `pass`: 852 to 2179 s a unit on `c7i.4xlarge`, 1113
+to 2792 s on `c6i.4xlarge`, 2543 to 2551 s on `m6i.4xlarge`. No unit was
+lost to Spot reclamation or the 3600 s ceiling.
+
+The fleet was at its vCPU budget for much of the run (seven launches of the
+set were refused for capacity and waited). The client was stopped at about
+22:12Z so that no launched member would outlive the session. Its 22 jobs
+still `pending` then were cancelled, ten members were never submitted, and a
+second set over `tt` 1–14 (seven members, submitted at 22:23Z) was stopped
+when the fleet refused it for capacity, and its jobs cancelled. One of
+those, `klt-sim-37155575f8ea`, launched as its client was stopped: the job
+reads `cancelled`, but `klt sim --cancel` reported that it could not
+terminate its instance `i-03d07e319d1684d17`, and this host's role cannot
+query or terminate instances. Nothing from that job is used.
+
+Open at the refined setting: `tt` 1–14; `hh` 213–214, 233–234, 237–238 and
+241–255; `ll` 1–20, 23–24, 27–30 and 35–36 (63 codes); then the Section 7.1
+enclosures. Stage them with the calls above, `--codes` set to those
+stretches.
+
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 
 The core phase-time check at the nominal point (tt, 25 C, 1.80 V, TRIM code
