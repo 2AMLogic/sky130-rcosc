@@ -496,8 +496,14 @@ of 1727 to 1796 s each, 100 s under the fleet's 3600 s ceiling, and a
 member of nine or more codes runs past it and is lost. Stage five codes a
 member, then; a member the fleet places on a 32 GiB instance runs two
 rounds and is lost too.
-`--codes` orders the members by what they bring: the codes nearest 16 MHz
-at each corner first (and the codes an earlier bracket lost), then outward.
+`--codes` keeps its ranges in the order given and pairs consecutive codes
+into a member (`--codes 118-135,171-182,104-107,136 --member-units 2`
+stages `tt-118-119` to `tt-134-135`, `tt-171-172` to `tt-181-182`,
+`tt-104-105`, `tt-106-107` and the singleton `tt-136-136`; a singleton is
+placed last so no member pairs two stretches). The set launches its members
+in the order their requests stand on the `--batch-set` command line, so
+that line, not `--codes`, is where the codes nearest 16 MHz at each corner
+go first (interleaved corner by corner), then outward.
 The members are merged per corner as the default ones are, with
 `klt-merge-request --as refined`, which writes the merged report and request
 under the refined names `osc-record --refined-report` reads; an earlier
@@ -615,6 +621,72 @@ The refined setting now holds `tt` 108–117 and 137–170, `hh` 28–68 and
 `ll` 205–224 without a gap inside each stretch. All three records are
 `fail` only because the refined setting holds a subset; the complete
 refined sweeps and the independent enclosures remain open.
+
+### The refined sweeps extended a third time (`--codes`, 2026-12-27, night)
+
+`tt`'s gap between its two refined stretches (118 to 136, the unpinned
+singleton 136 rerun pinned) and the codes next to each corner's stretch
+were staged two codes a member under one root
+(`oscillator-convergence/_klt/refined8/<corner>/`), every member pinned to
+one thread, and submitted as one `--batch-set` in the order the `tt` gap,
+then `ll` and `hh` outward from 16 MHz:
+
+```sh
+SUP="$(cat oscillator/testbench/supply_codes.txt)"
+# tt: nine members over 118–135, six over 171–182, two over 104–107 and the
+# singleton 136 last; hh: --codes 69-80,22-27,81-86; ll: --codes 225-236,195-204,237-242
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 3 --supply "$SUP" \
+    --codes 118-135,171-182,104-107,136 --out "$PWD/oscillator-convergence/_klt/refined8/tt"
+# one --batch-set over the staged requests in that order; the 600 s wait
+# stalled (below), so the unlaunched members were resubmitted with a longer one
+klt sim --batch-set <requests, nearest 16 MHz first> --max-in-flight 10 \
+    --capacity-retries 2 --retry-interrupted 2 --format json --portable-paths \
+    --wait-for-capacity 1800 -o "$PWD/oscillator-convergence/_klt/refined8/out2" \
+    --report-out "$PWD/oscillator-convergence/_klt/refined8/set-report2.json"
+# per corner: the earlier merged refined report stands as one shard
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/runs/20261227-215505-b3d4b9/refined-klt-report.json \
+    oscillator-convergence/_klt/refined8/out/tt-136-136/report.json \
+    oscillator-convergence/_klt/refined8/out2/tt-118-119/report.json ... \
+    --as refined --out "$PWD/oscillator-convergence/_klt/refined8/merged/tt"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/runs/20261227-215505-b3d4b9/klt-report.json --corners tt \
+    --refined-report oscillator-convergence/_klt/refined8/merged/tt/refined-klt-report.json
+```
+
+| Corner | Codes, default / refined | Refined pairs | Pairs added at both settings | Nearest measured code to 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 256 / 65 | 64: 62 `pass`, 2 `unresolved`; all strictly decreasing, largest 57.4 kHz (128→129) | 118–137 and 170–172: 22 `pass` (23.0 to 57.4 kHz) | 139 (15.9877 MHz) / 139 (15.9874 MHz) | [20261228-002554-b3d4b9](oscillator-convergence/records/20261228-002554-b3d4b9.md) |
+| hh | 256 / 61 | 60: all `pass`; all strictly decreasing, largest 40.2 kHz (22→23) | 22–28 and 68–82: 20 `pass` (30.7 to 40.2 kHz) | 48 (15.9966 MHz) / 48 (15.9962 MHz) | [20261228-002555-9e9cdd](oscillator-convergence/records/20261228-002555-9e9cdd.md) |
+| ll | 256 / 42 | 41: 39 `pass`, 2 `unresolved`; all strictly decreasing, largest 44.4 kHz (195→196) | 195–205 and 224–236: 22 `pass` (36.1 to 44.4 kHz) | 218 (16.0193 MHz) / 218 (16.0188 MHz) | [20261228-002556-eb57ba](oscillator-convergence/records/20261228-002556-eb57ba.md) |
+
+The refined setting now holds `tt` 108–172, `hh` 22–82 and `ll` 195–236,
+each one stretch. A unit took 1260 to 1527 s on `c7i.4xlarge` (49 units),
+1888 to 1958 s on `c6i.4xlarge` and 1664 to 1930 s on `m6i.4xlarge`; the
+pinned singleton `tt` 136 took 1382 s and
+reports a 9.85 GiB peak. The members staged for `tt` 173–182 and 104–107,
+`hh` 83–86 and `ll` 237–242 were not submitted.
+
+Under an oversubscribed fleet (2026-12-27, 22:20Z: 640 vCPU budget at
+-96, 15 launch reservations) the set's 600 s wait stalls it. Two of its
+first eight members launched; the other six exhausted their wait in four
+launch attempts each, the set wrote them `not_launched`, and their jobs
+stayed `pending` in S3 with no client retrying their launch, so the set
+started none of the 36 members behind them. Nothing in the log says so:
+`<out>/set-manifest.json` shows the `error` / `not_launched` entries. The
+remedy: stop the client (its launched jobs keep running), cancel each
+pending job (`klt sim --cancel <job id>`), collect the launched members
+with `--attach`, and resubmit the rest with `--wait-for-capacity 1800` and
+set-level `--capacity-retries 2`; ten members then launched within three
+minutes. A set with `--capacity-retries N` submits each member's request
+with `batch.capacity_retries` N in place of the staged value, so `--attach`
+on a member it launched needs the staged request rewritten to that value
+(`resume_fingerprint_mismatch` otherwise); check it with
+`klayout_tools.sim_batch_shards.receipt_request_sha256` against the
+member's `batch-receipt.json`.
 
 ngspice's default tolerances do not converge on this bench, at `tt` as at
 `ll`. In the retained `tt` pair (`runs/20261226-213934-1af240`) its
