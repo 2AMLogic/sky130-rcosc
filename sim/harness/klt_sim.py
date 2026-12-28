@@ -710,7 +710,7 @@ def read_member(request_path: Path, report_path: Path | None = None) -> Member:
     raw = request_path.read_bytes()
     text = raw.decode("utf-8").replace(str(request_path.parent.resolve()) + "/", "$REQUEST_DIR/")
     report_path = None if report_path is None else Path(report_path)
-    report = None if report_path is None else read_report(report_path)
+    report = None if report_path is None else read_report(report_path).body
     return Member(request_path, raw, json.loads(text), report_path, report)
 
 
@@ -877,15 +877,38 @@ def prepare(
     return request_path, report_path, artifacts
 
 
-def read_report(path: Path) -> dict:
-    """A ``klt sim`` JSON report, or ``ValueError`` naming what it is not."""
+@dataclass(frozen=True)
+class Capture:
+    """A JSON file as read once by :func:`read_json`: its path, its bytes
+    and the object they parse to. A record takes everything it keeps of the
+    file from the one capture: the verdict from ``body``, the record ID's
+    digest suffix and the redacted retained copy from ``raw``, so each
+    describes the file the others were judged on however it changes on disk
+    after the read."""
+
+    path: Path
+    raw: bytes
+    body: dict
+
+
+def read_json(path: Path) -> Capture:
+    """The :class:`Capture` of the JSON file at ``path``, read once."""
+    path = Path(path)
+    raw = path.read_bytes()
+    return Capture(path, raw, json.loads(raw.decode("utf-8")))
+
+
+def read_report(path: Path) -> Capture:
+    """A ``klt sim`` JSON report read once (:class:`Capture`), or
+    ``ValueError`` naming what it is not."""
     try:
-        report = json.loads(Path(path).read_text())
+        captured = read_json(path)
     except ValueError as exc:
         raise ValueError(f"{path}: not a klt sim report: {exc}") from None
+    report = captured.body
     if not isinstance(report, dict) or not isinstance(report.get("corners"), list):
         raise ValueError(f"{path}: not a klt sim corner report (no 'corners' list)")
-    return report
+    return captured
 
 
 def report_readings(report: Mapping) -> dict[str, dict[str, float]]:

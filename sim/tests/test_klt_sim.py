@@ -432,7 +432,7 @@ class ReportTests(unittest.TestCase):
                 with self.subTest(text=text), self.assertRaisesRegex(ValueError, "not a klt sim"):
                     klt_sim.read_report(path)
             path.write_text(json.dumps(klt_report(self.readings())))
-            self.assertEqual(klt_sim.read_report(path)["corner_count"], 1)
+            self.assertEqual(klt_sim.read_report(path).body["corner_count"], 1)
 
     def test_report_diagnostics_are_kept_in_full_and_redacted_or_empty(self):
         home = str(Path.home())
