@@ -348,6 +348,22 @@ the fleet pairs above:
 | tt_ll (fast passives) | 218 | default | 2.36 uV | 0.80 uV | 9.5 uV | 0.16 uV | 7.120 / 7.108 nA | `20261228-012611-8c55af` |
 | tt_ll (fast passives) | 218 | refined-currents | 2.36 uV | 0.80 uV | 9.5 uV | 0.16 uV | 7.120 / 7.108 nA | `20261228-012611-8c55af` |
 
+The same records carry the timing readings at the three codes (default
+setting; the refined-currents `CLK_OUT` follows each). Startup time is
+the bench's `t_start`: the first rising `CLK_OUT` crossing of 0.9 V after
+the `EN` rising 50 % crossing at 15 ns, with `VDD` and the trim already
+stable and no imposed initial condition on `CAP`. R7's sustained-cycle
+definition (spec Section 7.2) is not graded; the first rise is the
+reading. Duty cycle is the high time over each complete rise-to-rise
+period of `CLK_OUT` in [1, 3] us, with the 20 fF load, and the active
+current the charge-based mean supply current over that window.
+
+| Corner | Code | Startup, first rise | Duty range | Active current | `CLK_OUT` default / refined-currents |
+|---|---|---:|---|---:|---|
+| tt | 139 | 149.1 ns | 49.55 to 49.88 % | 86.32 uA | 15.9863 / 16.0011 MHz |
+| tt_hh (slow passives) | 48 | 191.7 ns | 49.56 to 49.81 % | 78.21 uA | 16.0148 / 16.0275 MHz |
+| tt_ll (fast passives) | 218 | 110.7 ns | 49.54 to 49.90 % | 97.80 uA | 16.0181 / 16.0226 MHz |
+
 No charging command, drive or timing-node excursion occurs in the 20 us
 interval at any of the three codes, at either setting: `CAP` stays within
 11.3 uV of ground, more than four orders below the low threshold `V_L` = 0.6 V, and
@@ -365,9 +381,9 @@ probes and replay against the retained copy of that bench
   the last (an exponential approach with a time constant near 10 us, which
   no RC decay of the disabled state accounts for and which is not
   attributed to a path here); read as such, about 2 pA remain between the
-  last window and the DC value, and the current after 33.03 us cannot exceed
-  the last window only while the approach stays monotone, which the falling
-  rate supports and no bound yet proves. The records carry the monotone
+  last window and the DC value. If the approach stays monotone, no window
+  after 33.03 us exceeds the last one; the falling rate supports that and
+  no bound proves it. The records carry the monotone
   reading (`i_standby_monotone`). The states Section 7.3 also asks for,
   power-up with `EN` low and disable during startup, are not run.
 - **Charge resolution (the premises of `q`, not the bound).** The graded
@@ -924,6 +940,30 @@ setting holds a subset:
   submitted it, which for this set is the staged request with
   `batch.capacity_retries` 2.
 
+**The refined sweeps extended a fourth time (2026-12-28, night, batch
+fleet, schematic stage, append-only; netlist `adc604e0…`, unchanged).**
+The stretches the night before left unstaged were staged the same way, two
+codes a member and pinned to one thread, 55 members in one `--batch-set`
+with the 1800 s wait. The fleet sat at its instance cap and 400 to 700
+vCPU oversubscribed for the whole submission, so that of the ten members
+kept in flight eight waited through most of their capacity window and were
+resubmitted; eleven came home in the session's two hours, every unit
+`pass`, up to 1697 s a member on `m6i.4xlarge`, and the rest were still
+running or unlaunched when the records were taken. Three records under
+`sim/oscillator-convergence/records/`, each `fail` only because the
+refined setting holds a subset:
+
+| Corner | Codes at the refined setting (fleet jobs) | Adjacent steps there | Largest step | Pairs added, both settings | Nearest 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|---|
+| tt | 108–172 and 175–182 (30) | 71, all strictly decreasing; 69 `pass`, 2 `unresolved` | 57.4 kHz (128→129) | 175–182: 7 `pass`, 40.5 to 41.8 kHz | 139 (15.9877 / 15.9874 MHz) | [20261228-030510-b3d4b9](../sim/oscillator-convergence/records/20261228-030510-b3d4b9.md) |
+| tt_hh (slow passives) | 22–90 (28) | 68, all strictly decreasing, every pair `pass` | 40.2 kHz (22→23) | 82–90: 8 `pass`, 29.6 to 30.5 kHz | 48 (15.9966 / 15.9962 MHz) | [20261228-030617-9e9cdd](../sim/oscillator-convergence/records/20261228-030617-9e9cdd.md) |
+| tt_ll (fast passives) | 195–242 (24) | 47, all strictly decreasing; 45 `pass`, 2 `unresolved` | 44.4 kHz (195→196) | 236–242: 6 `pass`, 35.1 to 35.9 kHz | 218 (16.0193 / 16.0188 MHz) | [20261228-030513-eb57ba](../sim/oscillator-convergence/records/20261228-030513-eb57ba.md) |
+
+The 21 pairs added are all `pass`, the four `unresolved` pairs are
+unchanged, and the nearest codes are as before at both settings. Still
+open at the refined setting: `tt` 0–107, 173–174 and 183–255; `hh` 0–21
+and 91–255; `ll` 0–194 and 243–255, and the enclosures.
+
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and
@@ -1003,12 +1043,13 @@ sized so that neither option clips it.
   default-setting sweeps at the declared settings are complete (2026-12-27,
   batch fleet): every adjacent step strictly decreasing and under 80 kHz at
   `tt`, `ll` and `hh`, 139, 218 and 48 nearest 16 MHz (15.9877, 16.0193 and
-  15.9966 MHz). The refined setting holds 65, 42 and 61 codes at `tt`, `ll`
-  and `hh` (records `20261228-002554-b3d4b9`, `20261228-002556-eb57ba` and
-  `20261228-002555-9e9cdd`, which extend `20261227-215505-b3d4b9`,
-  `20261227-215506-eb57ba` and `20261227-220506-9e9cdd`). Of the 64, 41 and
-  60 adjacent pairs measured at
-  both settings, 62, 39 and 60 pass the solver comparison and the rest are
+  15.9966 MHz). The refined setting holds 73, 48 and 69 codes at `tt`, `ll`
+  and `hh` (records `20261228-030510-b3d4b9`, `20261228-030513-eb57ba` and
+  `20261228-030617-9e9cdd`, which extend `20261228-002554-b3d4b9`,
+  `20261228-002556-eb57ba` and `20261228-002555-9e9cdd`: `tt` 108–172 and
+  175–182, `hh` 22–90 and `ll` 195–242, every added pair passing the
+  solver comparison). Of the 71, 47 and 68 adjacent pairs measured at
+  both settings, 69, 45 and 68 pass the solver comparison and the rest are
   `unresolved` on an edge count; every shared code moves under 40 ppm under
   refinement. All three corners name the same nearest code at both settings.
   The complete refined sweeps that Section 6.3 needs before a `code_opt` is

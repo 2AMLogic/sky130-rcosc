@@ -714,6 +714,57 @@ pinned singleton `tt` 136 took 1382 s and
 reports a 9.85 GiB peak. The members staged for `tt` 173–182 and 104–107,
 `hh` 83–86 and `ll` 237–242 were not submitted.
 
+### The refined sweeps extended a fourth time (`--codes`, 2026-12-28, night)
+
+The same open stretches were staged again under one root
+(`oscillator-convergence/_klt/refined9/<corner>/`), two codes a member and
+pinned to one thread, and submitted as one `--batch-set` of 55 members in
+the order `tt` 173–182, 104–107, 183–192 and 94–103, `hh` 83–92, 12–21,
+93–98 and 2–11, and `ll` 237–246, 185–194, 247–254, 175–184 and 255,
+interleaved corner by corner outward from 16 MHz:
+
+```sh
+SUP="$(cat oscillator/testbench/supply_codes.txt)"
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 3 --supply "$SUP" \
+    --codes 173-182,104-107,183-192,94-103 --out "$PWD/oscillator-convergence/_klt/refined9/tt"
+# hh: --codes 83-92,12-21,93-98,2-11; ll: --codes 237-246,185-194,247-254,175-184,255
+#   (a singleton must close the list: 175-184,255 pairs 255 with 175 otherwise)
+klt sim --batch-set <the 55 requests in priority order> --max-in-flight 10 \
+    --capacity-retries 2 --retry-interrupted 2 --format json --portable-paths \
+    --wait-for-capacity 1800 -o "$PWD/oscillator-convergence/_klt/refined9/out" \
+    --report-out "$PWD/oscillator-convergence/_klt/refined9/set-report.json"
+# per corner: the earlier merged refined report stands as one shard
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/runs/20261228-002554-b3d4b9/refined-klt-report.json \
+    oscillator-convergence/_klt/refined9/out/tt-175-176/report.json ... \
+    --as refined --out "$PWD/oscillator-convergence/_klt/refined9/merged/tt-final"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/runs/20261228-002554-b3d4b9/klt-report.json --corners tt \
+    --refined-report oscillator-convergence/_klt/refined9/merged/tt-final/refined-klt-report.json
+```
+
+| Corner | Codes, default / refined | Refined pairs | Pairs added at both settings | Nearest measured code to 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 256 / 73 | 71: 69 `pass`, 2 `unresolved`; all strictly decreasing, largest 57.4 kHz (128→129) | 175–182: 7 `pass` (40.5 to 41.8 kHz) | 139 (15.9877 MHz) / 139 (15.9874 MHz) | [20261228-030510-b3d4b9](oscillator-convergence/records/20261228-030510-b3d4b9.md) |
+| hh | 256 / 69 | 68: all `pass`; all strictly decreasing, largest 40.2 kHz (22→23) | 82–90: 8 `pass` (29.6 to 30.5 kHz) | 48 (15.9966 MHz) / 48 (15.9962 MHz) | [20261228-030617-9e9cdd](oscillator-convergence/records/20261228-030617-9e9cdd.md) |
+| ll | 256 / 48 | 47: 45 `pass`, 2 `unresolved`; all strictly decreasing, largest 44.4 kHz (195→196) | 236–242: 6 `pass` (35.1 to 35.9 kHz) | 218 (16.0193 MHz) / 218 (16.0188 MHz) | [20261228-030513-eb57ba](oscillator-convergence/records/20261228-030513-eb57ba.md) |
+
+The refined setting now holds `tt` 108–172 and 175–182, `hh` 22–90 and
+`ll` 195–242, 22 codes more than the night before; every added pair passes
+the solver comparison, and the three codes nearest 16 MHz are unchanged at
+both settings. The fleet was at its instance cap (50) and 400 to 700 vCPU
+oversubscribed for the whole submission: of the ten members the set kept in
+flight, eight waited through most of the 1800 s capacity window and were
+resubmitted, and eleven of the 55 came home in the two hours of the session
+(`tt` 175–182, `hh` 83–90, `ll` 237–242, every unit `pass`, up to 1697 s a
+member on `m6i.4xlarge`). The members the fleet had launched and not
+finished, and the ones it had not yet launched when the records were
+written, are listed on the issue for the next session to `--attach` or
+cancel before staging the stretch again.
+
 Under an oversubscribed fleet (2026-12-27, 22:20Z: 640 vCPU budget at
 -96, 15 launch reservations) the set's 600 s wait stalls it. Two of its
 first eight members launched; the other six exhausted their wait in four
