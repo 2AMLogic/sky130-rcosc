@@ -1075,6 +1075,63 @@ refined setting holds a subset:
   2229 s a unit on `c7i.4xlarge`, 1578 to 2088 s on `c6i.4xlarge` and 1521
   to 2138 s on `m6i.4xlarge`; no unit was lost at the 3600 s ceiling.
 
+**The refined sweeps extended a seventh time (2026-12-28, midday, batch
+fleet, schematic stage, append-only; netlist `adc604e0…`, unchanged,
+`design/netlist.sh --check` clean).** The morning set's six launched
+members all finished on the fleet (`tt` 75–76 and 203–204, `hh` 117–120,
+`ll` 159–162; every unit `pass`) and are attached on their re-staged
+requests, and every refined code still open was staged as one 211-member
+set (two codes a member, pinned to one thread, outward from 16 MHz corner
+by corner, sixteen in flight). 60 members came home before the client was
+stopped and four that finished after it were attached by hand; the 64 are
+merged with each corner's earlier refined report. Three
+records under `sim/oscillator-convergence/records/`, each `fail` only
+because the refined setting holds a subset:
+
+| Corner | Codes at the refined setting (fleet jobs) | Adjacent steps there | Largest step | Pairs added, both settings | Nearest 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|---|
+| tt | 53–224 (172) | 171, all strictly decreasing; 163 `pass`, 8 `unresolved` | 57.4 kHz (128→129) | 53–76, 83 and 203–224: 48 (44 `pass`, 4 `unresolved`), 31.5 to 38.5 kHz | 139 (15.9877 / 15.9874 MHz, −0.077 / −0.079 %) | [20261228-130441-b3d4b9](../sim/oscillator-convergence/records/20261228-130441-b3d4b9.md) |
+| tt_hh (slow passives) | 0–164 (165) | 164, all strictly decreasing, every pair `pass` | 50.6 kHz (128→129) | 117–164: 48 `pass`, 21.8 to 50.6 kHz | 48 (15.9966 / 15.9962 MHz, −0.022 / −0.024 %) | [20261228-130442-9e9cdd](../sim/oscillator-convergence/records/20261228-130442-9e9cdd.md) |
+| tt_ll (fast passives) | 0, 115–116, 119–122 and 125–255 (138) | 134, all strictly decreasing; 126 `pass`, 8 `unresolved` | 66.7 kHz (128→129) | 115–116, 119–122 and 125–162: 42 (38 `pass`, 4 `unresolved`), 23.4 to 66.7 kHz | 218 (16.0193 / 16.0188 MHz, +0.120 / +0.117 %) | [20261228-130442-eb57ba](../sim/oscillator-convergence/records/20261228-130442-eb57ba.md) |
+
+- **Direction and step at the refined setting (R3).** Every adjacent step
+  of every stretch is strictly decreasing at both settings, and the 138
+  pairs added are 130 `pass` and 8 `unresolved`: 31.5 to 38.5 kHz at `tt`,
+  21.8 to 50.6 kHz at `hh` and 23.4 to 66.7 kHz at `ll`, each with a
+  solver interval of 0.2 to 2.3 kHz. The eight new pairs left
+  `unresolved` on an edge count (`tt` 67–68, 68–69, 71–72 and 72–73; `ll`
+  119–120, 120–121, 134–135 and 135–136) are of the same kind as the
+  earlier eight: one code of the pair counts one rise fewer at one
+  setting than at the other (`tt` 68 and 72, `ll` 120 and 135), with the two steps
+  agreeing within 0.1 kHz. The largest step at `ll` is now the 128→129
+  bank boundary at 66.7 kHz, the same boundary that sets the largest step
+  at `tt` and `hh`; the earlier `ll` records held no code below 163 beside
+  it. It is under the 80 kHz bound with 13.3 kHz to spare, and the
+  steps next to it (`ll` 134→135 and 135→136) read 64.0 and 63.5 kHz. The
+  running-clock check holds for every refined code, and no step exceeds
+  80 kHz at either setting.
+- **Calibration.** 139 at `tt`, 48 at `hh` and 218 at `ll` at both
+  settings, as before. Formal calibration stays unresolved: the
+  independent enclosures of Section 7.1 are missing, and the refined
+  setting now holds 172 of 256 codes at `tt`, 165 at `hh` and 138 at `ll`
+  (`tt` 53 to 224 and `hh` 0 to 164 each in one stretch). At `tt`, code 53
+  reads 19.0894 MHz at the default setting and 19.0886 MHz refined, the
+  lowest code measured at the reference corner.
+- **Still open.** `tt` 0–52 and 225–255; `hh` 165–255; `ll` 1–114,
+  117–118 and 123–124, at the refined setting, and the enclosures. Seven
+  members of the set were still running at 13:05Z and five were reclaimed
+  by Spot
+  (`sim/README.md`).
+- **Fleet.** The first sixteen launched within three minutes of the 10:37Z
+  submission; from 11:10Z the fleet ran 16 to 160 vCPU over its budget and
+  the members behind them waited through 39 launch refusals, each admitted
+  within its 1800 s window. Spot reclaimed five members at 12:48Z, which
+  the set would have held through its 1800 s grace, so the client was
+  stopped at 12:53Z and four finished members attached by hand. 70 members
+  hold 139 units, every unit `pass`, 1388 to 2373 s a unit on `m6i.4xlarge`, 1408
+  to 2199 s on `c6i.4xlarge` and 1058 to 1941 s on `c7i.4xlarge`; no unit
+  was lost at the 3600 s ceiling and no `pending` job was left.
+
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and
