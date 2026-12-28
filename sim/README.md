@@ -972,6 +972,99 @@ No job was lost at the 3600 s ceiling. The five members the fleet was
 still running at 10:05Z are listed on the issue for the next session to
 `--attach`; no `pending` job was left.
 
+### The refined sweeps extended a seventh time (`--codes`, 2026-12-28, midday)
+
+The sixth set's client was stopped with six members launched and none
+collected; all six finished on the fleet (`tt` 075–076 and 203–204, `hh`
+117–120, `ll` 159–162; every unit `pass`, `ll` 161–162 on the instance the
+fleet gave it after a first Spot reclamation), so their requests were
+staged again where that set had staged them
+(`oscillator-convergence/_klt/refined11/<corner>/`, `batch.capacity_retries`
+2, the second set's value) and the jobs attached into that root's `out/`
+tree. Every code then open at the refined setting was staged in one pass
+under `oscillator-convergence/_klt/refined12/<corner>/`, two codes a
+member and pinned to one thread: `tt` 205–255, 0–74 and 83 in 64 members
+(`tt-205-206` to `tt-253-254`, `tt-255-000` over the two ends of the range,
+`tt-001-002` to `tt-073-074` and the singleton `tt-083-083`), `hh` 121–255
+in 68 (`hh-255-255` last) and `ll` 1–158 in 79, 211 members, submitted as
+one `--batch-set` of sixteen in flight at 10:37Z: the `tt` gap singleton
+first, then outward from 16 MHz, interleaved corner by corner (`tt` 073–074
+and 205–206 alternating below and above the covered stretch, `hh` 121–122
+upward, `ll` 157–158 downward):
+
+```sh
+SUP="$(cat oscillator/testbench/supply_codes.txt)"
+# a member the 07:57Z / 08:25Z sets launched for an earlier client: stage
+# its request where that set staged it and attach the job into <root>/out/<member>
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 2 --supply "$SUP" \
+    --codes 75-76,203-204 --out "$PWD/oscillator-convergence/_klt/refined11/tt"
+klt sim oscillator-convergence/_klt/refined11/tt/tt-075-076/tt-075-076.request.json \
+    --backend batch --attach klt-sim-04a73a302d62 --format json --portable-paths \
+    -o "$PWD/oscillator-convergence/_klt/refined11/out/tt-075-076"
+# tt-203-204 klt-sim-dcac3a39d1a7; hh (staged --codes 117-120): hh-117-118
+#   klt-sim-94a21c9e0f6f, hh-119-120 klt-sim-9861767ec600; ll (--codes 159-162):
+#   ll-159-160 klt-sim-7c2026d8992e, ll-161-162 klt-sim-04f5a932d87a
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 2 --supply "$SUP" \
+    --codes 205-255,0-74,83 --out "$PWD/oscillator-convergence/_klt/refined12/tt"
+# hh: --codes 121-255; ll: --codes 1-158
+klt sim --batch-set <the 211 requests, nearest 16 MHz first> --max-in-flight 16 \
+    --capacity-retries 2 --retry-interrupted 2 --format json --portable-paths \
+    --wait-for-capacity 1800 -o "$PWD/oscillator-convergence/_klt/refined12/out" \
+    --report-out "$PWD/oscillator-convergence/_klt/refined12/set-report.json"
+# per corner: the earlier merged refined report stands as one shard beside
+# the attached members and the members the set collected
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/runs/20261228-100526-b3d4b9/refined-klt-report.json \
+    oscillator-convergence/_klt/refined11/out/tt-075-076/report.json ... \
+    oscillator-convergence/_klt/refined12/out/tt-083-083/report.json ... \
+    --as refined --out "$PWD/oscillator-convergence/_klt/refined12/merged-final/tt"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/runs/20261228-100526-b3d4b9/klt-report.json --corners tt \
+    --refined-report oscillator-convergence/_klt/refined12/merged-final/tt/refined-klt-report.json
+```
+
+| Corner | Codes, default / refined | Refined pairs | Pairs added at both settings | Nearest measured code to 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 256 / 172 | 171: 163 `pass`, 8 `unresolved`; all strictly decreasing, largest 57.4 kHz (128→129) | 53–76, 83 and 203–224: 48 (44 `pass`, 4 `unresolved`), 31.5 to 38.5 kHz | 139 (15.9877 MHz) / 139 (15.9874 MHz) | [20261228-130441-b3d4b9](oscillator-convergence/records/20261228-130441-b3d4b9.md) |
+| hh | 256 / 165 | 164: all `pass`; all strictly decreasing, largest 50.6 kHz (128→129) | 117–164: 48 `pass` (21.8 to 50.6 kHz) | 48 (15.9966 MHz) / 48 (15.9962 MHz) | [20261228-130442-9e9cdd](oscillator-convergence/records/20261228-130442-9e9cdd.md) |
+| ll | 256 / 138 | 134: 126 `pass`, 8 `unresolved`; all strictly decreasing, largest 66.7 kHz (128→129) | 115–116, 119–122 and 125–162: 42 (38 `pass`, 4 `unresolved`), 23.4 to 66.7 kHz | 218 (16.0193 MHz) / 218 (16.0188 MHz) | [20261228-130442-eb57ba](oscillator-convergence/records/20261228-130442-eb57ba.md) |
+
+The refined setting now holds `tt` 53–224 in one stretch, `hh` 0–164 in
+one stretch and `ll` 0, 115–116, 119–122 and 125–255, 139 codes more than
+the morning's records; the 138 pairs added are 130 `pass` and 8
+`unresolved`,
+all strictly decreasing, none over 80 kHz at either setting, and the three
+codes nearest 16 MHz are unchanged at both settings. The eight new
+`unresolved` pairs (`tt` 67–68, 68–69, 71–72 and 72–73; `ll` 119–120,
+120–121, 134–135 and 135–136) are of the edge-count kind: one code of the
+pair counts one rise fewer at one setting than at the other (`tt` 68, 72;
+`ll` 120, 135), while the two steps agree within 0.1 kHz. The largest step at
+`ll` is now the 128→129 bank boundary, 66.7 kHz, which the earlier
+`ll` records could not reach because they held no code below 163 beside it.
+
+The first sixteen launched within three minutes of the 10:37Z submission on
+a fleet with 640 vCPU free. From 11:10Z the fleet filled to 16 to 160 vCPU
+over its budget, and the members behind them waited on capacity: 39
+launch refusals, each admitted within its 1800 s window. Spot reclaimed
+five members at 12:48Z (`ll` 123–124, `tt` 225–226, `hh` 165–166, `ll`
+113–114 and `tt` 051–052), which the set would have held through its 1800 s
+grace; the client was stopped at 12:53Z instead, after 60 members had come
+home, and the four that finished after it (`ll` 119–120 and 121–122, `tt`
+053–054, `ll` 115–116) were attached by hand. 70 members (the six attached
+and the 64 collected) hold 139 units, every unit `pass`, 1388 to 2373 s a
+unit on `m6i.4xlarge`, 1408 to 2199 s on `c6i.4xlarge` and 1058 to 1941 s
+on `c7i.4xlarge`; no unit was lost at the 3600 s ceiling and no `pending`
+job was left. The seven members the fleet was still running at
+13:05Z (`ll` 117–118, `hh` 167–168, `ll` 111–112, `tt` 227–228, `hh`
+169–170, `ll` 109–110 and `tt` 049–050) are listed on the issue for the next session to `--attach` on their re-staged requests
+under `_klt/refined12/<corner>/<member>/`, and the five Spot reclaimed
+need a rerun.
+
 ngspice's default tolerances do not converge on this bench, at `tt` as at
 `ll`. In the retained `tt` pair (`runs/20261226-213934-1af240`) its
 periods scatter by about 100 ps rms cycle to cycle while the refined
