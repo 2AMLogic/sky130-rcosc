@@ -813,6 +813,58 @@ each `fail` only because the refined setting holds a subset:
   job was lost at the ceiling and no unit was killed. Two isolated units
   report their peak RSS (9.27 GiB at `tt` 159, 10.04 GiB at `ll` 215).
 
+**The refined sweeps extended a third time as two-code members (2026-12-27,
+night, batch fleet, schematic stage, append-only; netlist `adc604e0…`,
+unchanged, `design/netlist.sh --check` clean).** The gap between `tt`'s two
+refined stretches (118 to 136, with the unpinned singleton 136 rerun pinned
+to one thread) and the codes next to each corner's refined stretch were
+staged two codes a member, every member pinned to one thread, and submitted
+as one `--batch-set` with the members nearest 16 MHz first. Each corner's
+members are merged with its earlier refined report and recorded against its
+complete default sweep. Three convergence records under
+`sim/oscillator-convergence/records/`, each `fail` only because the refined
+setting holds a subset:
+
+| Corner | Codes at the refined setting (fleet jobs) | Adjacent steps there | Largest step | Pairs added, both settings | Nearest 16 MHz, default / refined | Period change | Record |
+|---|---|---|---|---|---|---|---|
+| tt | 108–172 (22) | 64, all strictly decreasing; 62 `pass`, 2 `unresolved` | 57.4 kHz (128→129) | 118–136 and its two bounds, 170–172: 22 `pass`, 23.0 to 57.4 kHz | 139 (15.9877 / 15.9874 MHz, −0.077 / −0.079 %) | 0.0035 % | [20261228-002554-b3d4b9](../sim/oscillator-convergence/records/20261228-002554-b3d4b9.md) |
+| tt_hh (slow passives) | 22–82 (22) | 60, all strictly decreasing, every pair `pass` | 40.2 kHz (22→23) | 22–28 and 68–82: 20 `pass`, 30.7 to 40.2 kHz | 48 (15.9966 / 15.9962 MHz, −0.022 / −0.024 %) | 0.0030 % | [20261228-002555-9e9cdd](../sim/oscillator-convergence/records/20261228-002555-9e9cdd.md) |
+| tt_ll (fast passives) | 195–236 (18) | 41, all strictly decreasing; 39 `pass`, 2 `unresolved` | 44.4 kHz (195→196) | 195–205 and 224–236: 22 `pass`, 36.1 to 44.4 kHz | 218 (16.0193 / 16.0188 MHz, +0.120 / +0.117 %) | 0.0037 % | [20261228-002556-eb57ba](../sim/oscillator-convergence/records/20261228-002556-eb57ba.md) |
+
+- **Direction and step at the refined setting (R3).** Every adjacent step
+  of every stretch is strictly decreasing at both settings, and the 64
+  pairs added are all `pass`: 23.0 to 57.4 kHz at `tt` (the largest is the
+  range branch's first step, 128 to 129, measured before), 30.7 to 40.2 kHz
+  at `hh` and 36.1 to 44.4 kHz at `ll`, each with a solver interval of 0.5
+  to 1.2 kHz. The four pairs left `unresolved` on an edge count are
+  unchanged (`tt` 115–116 and 116–117, `ll` 207–208 and 208–209). The
+  running-clock check holds for every refined code, and no step exceeds
+  80 kHz at either setting.
+- **Calibration.** 139 at `tt`, 48 at `hh` and 218 at `ll` at both
+  settings, as before. Formal calibration stays unresolved: the
+  independent enclosures of Section 7.1 are missing, and the refined
+  setting now holds 65 of 256 codes at `tt` (108 to 172 in one stretch),
+  61 at `hh` (22 to 82) and 42 at `ll` (195 to 236).
+- **Still open.** `tt` 0–107 and 173–255; `hh` 0–21 and 83–255; `ll` 0–194
+  and 237–255, at the refined setting, and the enclosures. The members
+  staged for `tt` 173–182 and 104–107, `hh` 83–86 and `ll` 237–242 were
+  not submitted: the session's time budget closed before they could land.
+- **Fleet.** The first set (`--wait-for-capacity 600`) launched two
+  members in its first 20 minutes and gave up on six whose jobs then sat
+  `pending` in S3 with no client retrying their launch, so the set started
+  nothing behind them; those six were cancelled and the set stopped. The
+  remaining 42 members were resubmitted as one set with
+  `--wait-for-capacity 1800` and set-level `--capacity-retries 2`: ten
+  launched within three minutes of the fleet freeing budget and the next
+  ten as those finished. Thirty-two members came home, every unit `pass`,
+  1260 to 1527 s a unit on `c7i.4xlarge` (49 units), 1888 to 1958 s on
+  `c6i.4xlarge` and 1664 to 1930 s on `m6i.4xlarge`; no job was lost at the
+  ceiling and no unit was killed. A member the set launched but did not
+  collect before the client
+  was stopped is collected with `--attach` on the request as the set
+  submitted it, which for this set is the staged request with
+  `batch.capacity_retries` 2.
+
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and
@@ -892,13 +944,13 @@ sized so that neither option clips it.
   default-setting sweeps at the declared settings are complete (2026-12-27,
   batch fleet): every adjacent step strictly decreasing and under 80 kHz at
   `tt`, `ll` and `hh`, 139, 218 and 48 nearest 16 MHz (15.9877, 16.0193 and
-  15.9966 MHz). The refined setting holds 44, 20 and 41 codes at `tt`, `ll`
-  and `hh` (records `20261227-215505-b3d4b9`, `20261227-215506-eb57ba` and
-  `20261227-220506-9e9cdd`, which extend `20261227-182753-b3d4b9`,
-  `20261227-182754-eb57ba` and `20261227-182730-9e9cdd`). Of the 42, 19 and
-  40 adjacent pairs measured at
-  both settings, 40, 17 and 40 pass the solver comparison and the rest are
-  `unresolved` on an edge count; every shared code moves under 36 ppm under
+  15.9966 MHz). The refined setting holds 65, 42 and 61 codes at `tt`, `ll`
+  and `hh` (records `20261228-002554-b3d4b9`, `20261228-002556-eb57ba` and
+  `20261228-002555-9e9cdd`, which extend `20261227-215505-b3d4b9`,
+  `20261227-215506-eb57ba` and `20261227-220506-9e9cdd`). Of the 64, 41 and
+  60 adjacent pairs measured at
+  both settings, 62, 39 and 60 pass the solver comparison and the rest are
+  `unresolved` on an edge count; every shared code moves under 40 ppm under
   refinement. All three corners name the same nearest code at both settings.
   The complete refined sweeps that Section 6.3 needs before a `code_opt` is
   calibrated are open at every corner, as are the independent enclosures.
@@ -916,7 +968,7 @@ sized so that neither option clips it.
   codes 44 to 51, while the refined report beside it holds 45 to 52. The
   records take each code from the report's own units, but their refined
   provenance is wrong and `osc-record` now refuses to replay either bundle.
-  Both are kept as written; `20261227-182730-9e9cdd` is the current `hh`
+  Both are kept as written; `20261228-002555-9e9cdd` is the current `hh`
   record.
 - **Trim monotonicity remains open (R3).** On the previous netlist, the
   [1, 3] µs sweep showed one reversed step at `tt` (48 to 49, +6.4 kHz)
