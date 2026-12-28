@@ -327,6 +327,81 @@ two means and their difference. Three records under
   `20261227-154012-5104bc`) ran without the thread pin and without the
   rerun; they stand as the unpinned default-setting readings.
 
+**The core stopped in standby (2026-12-28, local, one unit each, both
+solver settings).** A low `CLK_OUT` and a low supply current do not show
+that the timing core stopped: the divider's `EN`-gated stages hold the pin
+whatever the core does. The timing bench therefore also reads, over the
+same 13.03 to 33.03 us standby interval, the largest `CHG` (the latch's
+charging command), `DRV` (the timing resistor's drive) and `CAP` (the
+timing node), all upstream of the divider. With `EN` low, `S-bar`, `R-bar`
+and `CHGB` are high whatever the comparators do, so `CHG` is low, `DRV` is
+low, and `CAP` discharges through `R_tim` (7.5 kOhm, tens of nanoseconds
+against the timing capacitance) to 0 V. Three records under `sim/oscillator-timing/records/`
+pair the bench at ngspice's defaults with `--solver refined-currents`, as
+the fleet pairs above:
+
+| Corner | Code | Setting | `CHG` max | `DRV` max | `CAP` max | `CLK_OUT` max | Standby first / last window | Record |
+|---|---|---|---:|---:|---:|---:|---|---|
+| tt | 139 | default | 2.36 uV | 0.76 uV | 10.4 uV | 0.16 uV | 6.757 / 6.748 nA | `20261228-012049-69fe74` |
+| tt | 139 | refined-currents | 2.36 uV | 0.76 uV | 10.4 uV | 0.16 uV | 6.760 / 6.748 nA | `20261228-012049-69fe74` |
+| tt_hh (slow passives) | 48 | default | 2.36 uV | 0.74 uV | 11.3 uV | 0.16 uV | 5.745 / 5.733 nA | `20261228-012049-388a0c` |
+| tt_hh (slow passives) | 48 | refined-currents | 2.36 uV | 0.74 uV | 11.3 uV | 0.16 uV | 5.745 / 5.733 nA | `20261228-012049-388a0c` |
+| tt_ll (fast passives) | 218 | default | 2.36 uV | 0.80 uV | 9.5 uV | 0.16 uV | 7.120 / 7.108 nA | `20261228-012611-8c55af` |
+| tt_ll (fast passives) | 218 | refined-currents | 2.36 uV | 0.80 uV | 9.5 uV | 0.16 uV | 7.120 / 7.108 nA | `20261228-012611-8c55af` |
+
+The same records carry the timing readings at the three codes (default
+setting; the refined-currents `CLK_OUT` follows each). Startup time is
+the bench's `t_start`: the first rising `CLK_OUT` crossing of 0.9 V after
+the `EN` rising 50 % crossing at 15 ns, with `VDD` and the trim already
+stable and no imposed initial condition on `CAP`. R7's sustained-cycle
+definition (spec Section 7.2) is not graded; the first rise is the
+reading. Duty cycle is the high time over each complete rise-to-rise
+period of `CLK_OUT` in [1, 3] us, with the 20 fF load, and the active
+current the charge-based mean supply current over that window.
+
+| Corner | Code | Startup, first rise | Duty range | Active current | `CLK_OUT` default / refined-currents |
+|---|---|---:|---|---:|---|
+| tt | 139 | 149.1 ns | 49.55 to 49.88 % | 86.32 uA | 15.9863 / 16.0011 MHz |
+| tt_hh (slow passives) | 48 | 191.7 ns | 49.56 to 49.81 % | 78.21 uA | 16.0148 / 16.0275 MHz |
+| tt_ll (fast passives) | 218 | 110.7 ns | 49.54 to 49.90 % | 97.80 uA | 16.0181 / 16.0226 MHz |
+
+No charging command, drive or timing-node excursion occurs in the 20 us
+interval at any of the three codes, at either setting: `CAP` stays within
+11.3 uV of ground, more than four orders below the low threshold `V_L` = 0.6 V, and
+the core is stopped there. The records grade it (`R10_core_stopped`: all
+three maxima below 0.1 VDD); a unit that lacks one of the three readings
+is ungraded and fails the record. The 2026-12-27 fleet pairs predate the
+probes and replay against the retained copy of that bench
+(`sim/tests/fixtures/timing-bench-20261227`) as written.
+
+- **Standby beyond the measured transient.** Every one of the 39 window
+  means falls from the window before it, at all three codes and both
+  settings, locally and on the fleet: the standby approaches its DC value
+  from above, with no late peak in the 20 us. The rate falls from 0.77 to
+  1.0 pA per 0.5 us in the first window to 0.09 to 0.11 pA per 0.5 us in
+  the last (an exponential approach with a time constant near 10 us, which
+  no RC decay of the disabled state accounts for and which is not
+  attributed to a path here); read as such, about 2 pA remain between the
+  last window and the DC value. If the approach stays monotone, no window
+  after 33.03 us exceeds the last one; the falling rate supports that and
+  no bound proves it. The records carry the monotone
+  reading (`i_standby_monotone`). The states Section 7.3 also asks for,
+  power-up with `EN` low and disable during startup, are not run.
+- **Charge resolution (the premises of `q`, not the bound).** The graded
+  standby windows hold no switching event (the probes above), so there is
+  no narrow supply pulse for either setting to miss there. The saved
+  current trace is at 0.05 ns and the solver's largest step is 0.1 ns at
+  the refined setting (0.2 ns at the default), four orders below the
+  fastest change the standby readings show. Every VDD-to-VSS path in the
+  disabled state is broken by an OFF device whose gate a source, or an
+  `EN`/`ENB`-gated logic state, holds at a rail (`XM_bias_sw`, `XM_ref_sw`,
+  the comparators' tails and mirrors, the drive inverter's pull-up), so each
+  path's current is that device's subthreshold current, a smooth function of
+  the node voltages the solver holds to within `reltol`·`v` + `vntol`. What
+  the bound still needs is a per-device OFF-current bound from the PDK model
+  and the factor between the solver's tolerance and its voltage error; `q`
+  stays underived and the Section 7.3 check `unresolved`.
+
 **Solver convergence (spec Section 7.1).** Both pairs were rerun on the
 keeper netlist at 25 °C and 1.80 V, with 20 fF on `CLK_OUT`. The signed
 step is `f(code) − f(code + 1)`. Each entry uses every complete period in
@@ -866,6 +941,30 @@ setting holds a subset:
   submitted it, which for this set is the staged request with
   `batch.capacity_retries` 2.
 
+**The refined sweeps extended a fourth time (2026-12-28, night, batch
+fleet, schematic stage, append-only; netlist `adc604e0…`, unchanged).**
+The stretches the night before left unstaged were staged the same way, two
+codes a member and pinned to one thread, 55 members in one `--batch-set`
+with the 1800 s wait. The fleet sat at its instance cap and 400 to 700
+vCPU oversubscribed for the whole submission, so that of the ten members
+kept in flight eight waited through most of their capacity window and were
+resubmitted; eleven came home in the session's two hours, every unit
+`pass`, up to 1697 s a member on `m6i.4xlarge`, and the rest were still
+running or unlaunched when the records were taken. Three records under
+`sim/oscillator-convergence/records/`, each `fail` only because the
+refined setting holds a subset:
+
+| Corner | Codes at the refined setting (fleet jobs) | Adjacent steps there | Largest step | Pairs added, both settings | Nearest 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|---|
+| tt | 108–172 and 175–182 (30) | 71, all strictly decreasing; 69 `pass`, 2 `unresolved` | 57.4 kHz (128→129) | 175–182: 7 `pass`, 40.5 to 41.8 kHz | 139 (15.9877 / 15.9874 MHz) | [20261228-030510-b3d4b9](../sim/oscillator-convergence/records/20261228-030510-b3d4b9.md) |
+| tt_hh (slow passives) | 22–90 (28) | 68, all strictly decreasing, every pair `pass` | 40.2 kHz (22→23) | 82–90: 8 `pass`, 29.6 to 30.5 kHz | 48 (15.9966 / 15.9962 MHz) | [20261228-030617-9e9cdd](../sim/oscillator-convergence/records/20261228-030617-9e9cdd.md) |
+| tt_ll (fast passives) | 195–242 (24) | 47, all strictly decreasing; 45 `pass`, 2 `unresolved` | 44.4 kHz (195→196) | 236–242: 6 `pass`, 35.1 to 35.9 kHz | 218 (16.0193 / 16.0188 MHz) | [20261228-030513-eb57ba](../sim/oscillator-convergence/records/20261228-030513-eb57ba.md) |
+
+The 21 pairs added are all `pass`, the four `unresolved` pairs are
+unchanged, and the nearest codes are as before at both settings. Still
+open at the refined setting: `tt` 0–107, 173–174 and 183–255; `hh` 0–21
+and 91–255; `ll` 0–194 and 243–255, and the enclosures.
+
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and
@@ -993,12 +1092,13 @@ sized so that neither option clips it.
   default-setting sweeps at the declared settings are complete (2026-12-27,
   batch fleet): every adjacent step strictly decreasing and under 80 kHz at
   `tt`, `ll` and `hh`, 139, 218 and 48 nearest 16 MHz (15.9877, 16.0193 and
-  15.9966 MHz). The refined setting holds 65, 42 and 61 codes at `tt`, `ll`
-  and `hh` (records `20261228-002554-b3d4b9`, `20261228-002556-eb57ba` and
-  `20261228-002555-9e9cdd`, which extend `20261227-215505-b3d4b9`,
-  `20261227-215506-eb57ba` and `20261227-220506-9e9cdd`). Of the 64, 41 and
-  60 adjacent pairs measured at
-  both settings, 62, 39 and 60 pass the solver comparison and the rest are
+  15.9966 MHz). The refined setting holds 73, 48 and 69 codes at `tt`, `ll`
+  and `hh` (records `20261228-030510-b3d4b9`, `20261228-030513-eb57ba` and
+  `20261228-030617-9e9cdd`, which extend `20261228-002554-b3d4b9`,
+  `20261228-002556-eb57ba` and `20261228-002555-9e9cdd`: `tt` 108–172 and
+  175–182, `hh` 22–90 and `ll` 195–242, every added pair passing the
+  solver comparison). Of the 71, 47 and 68 adjacent pairs measured at
+  both settings, 69, 45 and 68 pass the solver comparison and the rest are
   `unresolved` on an edge count; every shared code moves under 40 ppm under
   refinement. All three corners name the same nearest code at both settings.
   The complete refined sweeps that Section 6.3 needs before a `code_opt` is
@@ -1008,10 +1108,15 @@ sized so that neither option clips it.
   netlist after the keepers were added, and at the Section 7.1 codes
   (`tt` 139, `ll` 218, `hh` 48) over 39 half-overlapping one-microsecond
   windows spanning 13.03 to 33.03 us, both locally (default setting) and
-  on the fleet (default and refined-currents settings). It is not yet shown at a calibrated
-  code (`code_opt` is not calibrated), Section 7.3's charge bound is not
-  derived, so that check is `unresolved`, and standby beyond 33.1 us is
-  unmeasured.
+  on the fleet (default and refined-currents settings). Since 2026-12-28
+  the bench also reads `CHG`, `DRV` and `CAP` over that interval, and at
+  the same three codes (local, both settings) none of the three leaves the
+  microvolt range: the core is stopped there, and the 39 window means fall
+  from one window to the next at every code and setting. It is not yet
+  shown at a calibrated code (`code_opt` is not calibrated), Section 7.3's
+  charge bound is not derived, so that check is `unresolved`, the approach
+  to the DC value is not bounded beyond 33.1 us, and power-up with `EN`
+  low and disable during startup are not run.
 - **Retained requests of two earlier records.** The `refined-request.json`
   retained by `20261227-094722-907ee7` and `20261227-125012-97eee4` plans
   codes 44 to 51, while the refined report beside it holds 45 to 52. The

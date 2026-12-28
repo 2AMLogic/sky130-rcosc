@@ -1,0 +1,17 @@
+* oscillator timing bench: startup, duty cycle, active and standby current.
+* EN is high for one run of about 3 us (50 % rise at 15 ns), then low until the
+* end.  The trim sources select one code, set with --supply; the design netlist
+* is embedded at the marker from design/rcosc.spice (manifest "dut").
+Vvdd VDD 0 1.8
+Vvss VSS 0 0
+Ven EN 0 PULSE(0 1.8 10n 10n 10n 3u 60u)
+Vt0 TRIM0 0 0
+Vt1 TRIM1 0 0
+Vt2 TRIM2 0 0
+Vt3 TRIM3 0 0
+Vt4 TRIM4 0 0
+Vt5 TRIM5 0 0
+Vt6 TRIM6 0 0
+Vt7 TRIM7 0 0
+Cload CLK_OUT 0 20f
+* @dut@

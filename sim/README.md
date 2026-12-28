@@ -98,8 +98,25 @@ is the peak DUT draw). Every sliding window's mean is at most that peak, and
 a window starting between two measured starts differs from the measured one
 at the earlier start by at most 0.5 µs times the standby peak-to-peak current,
 so the two readings bound the windows the bench does not measure. `CLK_OUT`
-is read over the whole interval. The records are characterization at
+is read over the whole interval. The record also says whether the window
+means fall from one window to the next (`i_standby_monotone`): a standby
+that approaches its DC value from above has no late peak in the measured
+standby. The records are characterization at
 ngspice's default tolerances; Section 7.3's charge bound is not derived.
+
+The core-stopped probes (2026-12-28). A low `CLK_OUT` and a low supply
+current do not show that the timing core stopped: the divider's `EN`-gated
+stages hold the pin whatever the core does. The bench therefore also reads
+the largest `CHG` (the latch's charging command), `DRV` (the timing
+resistor's drive) and `CAP` (the timing node) over the same 13.03 to 33.03 µs
+interval. With `EN` low, `CHG` low holds `DRV` low and `DRV` low discharges
+`CAP` through the timing resistor, so a maximum below 0.1·VDD at all three
+(`R10_core_stopped`) shows no charging command, drive or timing-node
+excursion in the interval; one probe above it fails the record, and a unit
+that lacks one of the three leaves the comparison ungraded, which also fails
+it. The three fleet pairs of 2026-12-27 predate the probes and replay against
+the retained copy of that bench, `tests/fixtures/timing-bench-20261227`
+(the DUT and deck are unchanged), without the reading and the comparison.
 
 Section 7.3's numerical check of the current integrals (2026-12-27) reruns
 the bench with `--solver refined-currents`: `reltol`, `abstol` and `chgtol`
@@ -143,6 +160,33 @@ above for each code. The restaged refined requests matched the originals
 after path normalization. Replaying the six fleet reports checked the
 default settings, netlist digests, measurements, supply rows and thread
 counts against the reconstructed requests.
+
+With the core probes (2026-12-28), the same three pairs ran locally, one
+unit at a time and both settings, and were recorded the same way:
+
+```sh
+# one code, both settings, one local unit each (the single-unit form of
+# the fleet commands above); then the paired record
+python3 -m harness.cli klt-request oscillator-timing --corners tt --backend local --solver default \
+    --threads-per-worker 1 --timeout-s 3600 --supply "$(cat oscillator/testbench/supply_codes.txt)" \
+    --codes 139 --out "$PWD/oscillator-timing/_klt/core/default-tt139"
+python3 -m harness.cli klt-request oscillator-timing --corners tt --backend local --solver refined-currents \
+    --threads-per-worker 1 --timeout-s 3600 --supply "$(cat oscillator/testbench/supply_codes.txt)" \
+    --codes 139 --out "$PWD/oscillator-timing/_klt/core/refined-tt139"
+# run the two printed `klt sim` commands, then:
+python3 -m harness.cli osc-record oscillator-timing oscillator-timing/_klt/core/default-tt139/report.json \
+    --timing --corners tt --backend local \
+    --refined-report oscillator-timing/_klt/core/refined-tt139/report.json
+```
+
+| Corner | Code | Setting | `CHG` max | `DRV` max | `CAP` max | Standby first / last window | Record |
+|---|---|---|---:|---:|---:|---|---|
+| tt | 139 | default / refined-currents | 2.36 / 2.36 uV | 0.76 / 0.76 uV | 10.4 / 10.4 uV | 6.757 / 6.748 nA; 6.760 / 6.748 nA | [20261228-012049-69fe74](oscillator-timing/records/20261228-012049-69fe74.md) |
+| hh | 48 | default / refined-currents | 2.36 / 2.36 uV | 0.74 / 0.74 uV | 11.3 / 11.3 uV | 5.745 / 5.733 nA; 5.745 / 5.733 nA | [20261228-012049-388a0c](oscillator-timing/records/20261228-012049-388a0c.md) |
+| ll | 218 | default / refined-currents | 2.36 / 2.36 uV | 0.80 / 0.80 uV | 9.5 / 9.5 uV | 7.120 / 7.108 nA; 7.120 / 7.108 nA | [20261228-012611-8c55af](oscillator-timing/records/20261228-012611-8c55af.md) |
+
+Each record is `pass` with `R10_core_stopped` graded and `i_standby_monotone`
+true; the Section 7.3 check stays `unresolved` as before.
 
 `--timeout-s 60` is about three times the 17 to 19 s a code-sweep unit took
 on the fleet's ngspice 47 (22 s on a local run). A job's units run together
@@ -669,6 +713,57 @@ each one stretch. A unit took 1260 to 1527 s on `c7i.4xlarge` (49 units),
 pinned singleton `tt` 136 took 1382 s and
 reports a 9.85 GiB peak. The members staged for `tt` 173–182 and 104–107,
 `hh` 83–86 and `ll` 237–242 were not submitted.
+
+### The refined sweeps extended a fourth time (`--codes`, 2026-12-28, night)
+
+The same open stretches were staged again under one root
+(`oscillator-convergence/_klt/refined9/<corner>/`), two codes a member and
+pinned to one thread, and submitted as one `--batch-set` of 55 members in
+the order `tt` 173–182, 104–107, 183–192 and 94–103, `hh` 83–92, 12–21,
+93–98 and 2–11, and `ll` 237–246, 185–194, 247–254, 175–184 and 255,
+interleaved corner by corner outward from 16 MHz:
+
+```sh
+SUP="$(cat oscillator/testbench/supply_codes.txt)"
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 3 --supply "$SUP" \
+    --codes 173-182,104-107,183-192,94-103 --out "$PWD/oscillator-convergence/_klt/refined9/tt"
+# hh: --codes 83-92,12-21,93-98,2-11; ll: --codes 237-246,185-194,247-254,175-184,255
+#   (a singleton must close the list: 175-184,255 pairs 255 with 175 otherwise)
+klt sim --batch-set <the 55 requests in priority order> --max-in-flight 10 \
+    --capacity-retries 2 --retry-interrupted 2 --format json --portable-paths \
+    --wait-for-capacity 1800 -o "$PWD/oscillator-convergence/_klt/refined9/out" \
+    --report-out "$PWD/oscillator-convergence/_klt/refined9/set-report.json"
+# per corner: the earlier merged refined report stands as one shard
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/runs/20261228-002554-b3d4b9/refined-klt-report.json \
+    oscillator-convergence/_klt/refined9/out/tt-175-176/report.json ... \
+    --as refined --out "$PWD/oscillator-convergence/_klt/refined9/merged/tt-final"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/runs/20261228-002554-b3d4b9/klt-report.json --corners tt \
+    --refined-report oscillator-convergence/_klt/refined9/merged/tt-final/refined-klt-report.json
+```
+
+| Corner | Codes, default / refined | Refined pairs | Pairs added at both settings | Nearest measured code to 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 256 / 73 | 71: 69 `pass`, 2 `unresolved`; all strictly decreasing, largest 57.4 kHz (128→129) | 175–182: 7 `pass` (40.5 to 41.8 kHz) | 139 (15.9877 MHz) / 139 (15.9874 MHz) | [20261228-030510-b3d4b9](oscillator-convergence/records/20261228-030510-b3d4b9.md) |
+| hh | 256 / 69 | 68: all `pass`; all strictly decreasing, largest 40.2 kHz (22→23) | 82–90: 8 `pass` (29.6 to 30.5 kHz) | 48 (15.9966 MHz) / 48 (15.9962 MHz) | [20261228-030617-9e9cdd](oscillator-convergence/records/20261228-030617-9e9cdd.md) |
+| ll | 256 / 48 | 47: 45 `pass`, 2 `unresolved`; all strictly decreasing, largest 44.4 kHz (195→196) | 236–242: 6 `pass` (35.1 to 35.9 kHz) | 218 (16.0193 MHz) / 218 (16.0188 MHz) | [20261228-030513-eb57ba](oscillator-convergence/records/20261228-030513-eb57ba.md) |
+
+The refined setting now holds `tt` 108–172 and 175–182, `hh` 22–90 and
+`ll` 195–242, 22 codes more than the night before; every added pair passes
+the solver comparison, and the three codes nearest 16 MHz are unchanged at
+both settings. The fleet was at its instance cap (50) and 400 to 700 vCPU
+oversubscribed for the whole submission: of the ten members the set kept in
+flight, eight waited through most of the 1800 s capacity window and were
+resubmitted, and eleven of the 55 came home in the two hours of the session
+(`tt` 175–182, `hh` 83–90, `ll` 237–242, every unit `pass`, up to 1697 s a
+member on `m6i.4xlarge`). The members the fleet had launched and not
+finished, and the ones it had not yet launched when the records were
+written, are listed on the issue for the next session to `--attach` or
+cancel before staging the stretch again.
 
 Under an oversubscribed fleet (2026-12-27, 22:20Z: 640 vCPU budget at
 -96, 15 launch reservations) the set's 600 s wait stalls it. Two of its

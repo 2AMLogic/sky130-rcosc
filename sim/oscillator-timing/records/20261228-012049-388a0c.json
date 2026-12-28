@@ -1,0 +1,334 @@
+{
+  "record_id": "20261228-012049-388a0c",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: schematic-stage single-code startup, duty-cycle and supply-current readings. No spec row is signed off by this record.",
+  "status": "pass",
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1",
+      "body_sha256": "97e6c7fe0e7359657750b181f2bbb5d51a92e9d7a33d93cca0ce2c961c012a72"
+    },
+    "netlist_sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368"
+  },
+  "backend": "local",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "54503ff7a523544871bc853b01746327ad4b86c92165ba5636e74729ec051368",
+    "remote": null
+  },
+  "provenance": {
+    "klt_version": "0.10.14.dev1513+gb59cebbb0021",
+    "klt_git_commit": "b59cebbb002158934b79b648760e391344ae3036",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-26T06:19:48Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "hh_25c_1.80v",
+  "units": [
+    {
+      "code": 48,
+      "status": "pass",
+      "f_clk_hz": 16014838.645064533,
+      "startup_s": 1.917466266265155e-07,
+      "duty_min": 0.49556281598480356,
+      "duty_max": 0.49814849761219027,
+      "i_active_a": 7.82072e-05,
+      "i_standby_max_a": 5.74527e-09,
+      "i_standby_first_a": 5.74527e-09,
+      "i_standby_last_a": 5.73332e-09,
+      "i_standby_windows": 39,
+      "i_standby_peak_a": 5.75888e-09,
+      "clk_standby_max_v": 1.5829e-07,
+      "i_standby_monotone": true,
+      "chg_standby_max": 2.35671e-06,
+      "drv_standby_max": 7.40105e-07,
+      "cap_standby_max": 1.12584e-05,
+      "core_standby_max_v": 1.12584e-05,
+      "voh_v": 1.9369252112,
+      "vol_v": -0.1106061553,
+      "comparisons": {
+        "R7_first_rise_le_2us": true,
+        "R8_duty_48_to_52pct": true,
+        "R9_active_le_120uA": true,
+        "R10_standby_le_200nA": true,
+        "R10_peak_le_200nA": true,
+        "R10_clk_below_0.1VDD": true,
+        "levels_0.1VDD_to_0.9VDD": true,
+        "R10_core_stopped": true
+      }
+    }
+  ],
+  "numerical_check": {
+    "solver_settings": {
+      "default": {
+        "reltol": 0.001,
+        "abstol": 1e-12,
+        "vntol": 1e-06,
+        "chgtol": 1e-14,
+        "tmax_s": 2.0000000000000003e-10,
+        "analysis": "tran 0.05n 33.1u 0 0.2n"
+      },
+      "refined": {
+        "reltol": 0.0001,
+        "abstol": 1e-13,
+        "vntol": 1e-06,
+        "chgtol": 1e-15,
+        "tmax_s": 1.0000000000000002e-10,
+        "analysis": "tran 0.05n 33.1u 0 0.1n"
+      }
+    },
+    "codes": {
+      "48": {
+        "windows": {
+          "i_active": {
+            "previous_a": 7.82072e-05,
+            "refined_a": 7.80924e-05,
+            "dI_a": 1.1480000000000778e-07
+          },
+          "i_standby_00": {
+            "previous_a": 5.74527e-09,
+            "refined_a": 5.74471e-09,
+            "dI_a": 5.600000000006681e-13
+          },
+          "i_standby_01": {
+            "previous_a": 5.74428e-09,
+            "refined_a": 5.74374e-09,
+            "dI_a": 5.400000000000829e-13
+          },
+          "i_standby_02": {
+            "previous_a": 5.74342e-09,
+            "refined_a": 5.74288e-09,
+            "dI_a": 5.399999999992557e-13
+          },
+          "i_standby_03": {
+            "previous_a": 5.74266e-09,
+            "refined_a": 5.74212e-09,
+            "dI_a": 5.400000000000829e-13
+          },
+          "i_standby_04": {
+            "previous_a": 5.74197e-09,
+            "refined_a": 5.74144e-09,
+            "dI_a": 5.299999999993768e-13
+          },
+          "i_standby_05": {
+            "previous_a": 5.74135e-09,
+            "refined_a": 5.74083e-09,
+            "dI_a": 5.199999999994978e-13
+          },
+          "i_standby_06": {
+            "previous_a": 5.7408e-09,
+            "refined_a": 5.74028e-09,
+            "dI_a": 5.199999999994978e-13
+          },
+          "i_standby_07": {
+            "previous_a": 5.74029e-09,
+            "refined_a": 5.73978e-09,
+            "dI_a": 5.10000000000446e-13
+          },
+          "i_standby_08": {
+            "previous_a": 5.73981e-09,
+            "refined_a": 5.73931e-09,
+            "dI_a": 5.00000000000567e-13
+          },
+          "i_standby_09": {
+            "previous_a": 5.73935e-09,
+            "refined_a": 5.73887e-09,
+            "dI_a": 4.799999999999818e-13
+          },
+          "i_standby_10": {
+            "previous_a": 5.73893e-09,
+            "refined_a": 5.73846e-09,
+            "dI_a": 4.700000000001028e-13
+          },
+          "i_standby_11": {
+            "previous_a": 5.73855e-09,
+            "refined_a": 5.73809e-09,
+            "dI_a": 4.599999999993966e-13
+          },
+          "i_standby_12": {
+            "previous_a": 5.73819e-09,
+            "refined_a": 5.73774e-09,
+            "dI_a": 4.5000000000034483e-13
+          },
+          "i_standby_13": {
+            "previous_a": 5.73786e-09,
+            "refined_a": 5.7374e-09,
+            "dI_a": 4.600000000002238e-13
+          },
+          "i_standby_14": {
+            "previous_a": 5.73755e-09,
+            "refined_a": 5.73709e-09,
+            "dI_a": 4.600000000002238e-13
+          },
+          "i_standby_15": {
+            "previous_a": 5.73725e-09,
+            "refined_a": 5.7368e-09,
+            "dI_a": 4.4999999999951765e-13
+          },
+          "i_standby_16": {
+            "previous_a": 5.73697e-09,
+            "refined_a": 5.73653e-09,
+            "dI_a": 4.3999999999963866e-13
+          },
+          "i_standby_17": {
+            "previous_a": 5.73671e-09,
+            "refined_a": 5.73627e-09,
+            "dI_a": 4.3999999999963866e-13
+          },
+          "i_standby_18": {
+            "previous_a": 5.73646e-09,
+            "refined_a": 5.73603e-09,
+            "dI_a": 4.3000000000058685e-13
+          },
+          "i_standby_19": {
+            "previous_a": 5.73623e-09,
+            "refined_a": 5.7358e-09,
+            "dI_a": 4.2999999999975967e-13
+          },
+          "i_standby_20": {
+            "previous_a": 5.736e-09,
+            "refined_a": 5.73558e-09,
+            "dI_a": 4.199999999998807e-13
+          },
+          "i_standby_21": {
+            "previous_a": 5.73579e-09,
+            "refined_a": 5.73537e-09,
+            "dI_a": 4.199999999998807e-13
+          },
+          "i_standby_22": {
+            "previous_a": 5.7356e-09,
+            "refined_a": 5.73517e-09,
+            "dI_a": 4.2999999999975967e-13
+          },
+          "i_standby_23": {
+            "previous_a": 5.7354e-09,
+            "refined_a": 5.73498e-09,
+            "dI_a": 4.199999999998807e-13
+          },
+          "i_standby_24": {
+            "previous_a": 5.73522e-09,
+            "refined_a": 5.73481e-09,
+            "dI_a": 4.100000000000017e-13
+          },
+          "i_standby_25": {
+            "previous_a": 5.73503e-09,
+            "refined_a": 5.73464e-09,
+            "dI_a": 3.900000000002437e-13
+          },
+          "i_standby_26": {
+            "previous_a": 5.73487e-09,
+            "refined_a": 5.73447e-09,
+            "dI_a": 3.999999999992955e-13
+          },
+          "i_standby_27": {
+            "previous_a": 5.73471e-09,
+            "refined_a": 5.73432e-09,
+            "dI_a": 3.900000000002437e-13
+          },
+          "i_standby_28": {
+            "previous_a": 5.73456e-09,
+            "refined_a": 5.73417e-09,
+            "dI_a": 3.900000000002437e-13
+          },
+          "i_standby_29": {
+            "previous_a": 5.73441e-09,
+            "refined_a": 5.73402e-09,
+            "dI_a": 3.900000000002437e-13
+          },
+          "i_standby_30": {
+            "previous_a": 5.73426e-09,
+            "refined_a": 5.73389e-09,
+            "dI_a": 3.6999999999965854e-13
+          },
+          "i_standby_31": {
+            "previous_a": 5.73413e-09,
+            "refined_a": 5.73376e-09,
+            "dI_a": 3.700000000004857e-13
+          },
+          "i_standby_32": {
+            "previous_a": 5.734e-09,
+            "refined_a": 5.73363e-09,
+            "dI_a": 3.700000000004857e-13
+          },
+          "i_standby_33": {
+            "previous_a": 5.73388e-09,
+            "refined_a": 5.73351e-09,
+            "dI_a": 3.6999999999965854e-13
+          },
+          "i_standby_34": {
+            "previous_a": 5.73376e-09,
+            "refined_a": 5.7334e-09,
+            "dI_a": 3.5999999999977955e-13
+          },
+          "i_standby_35": {
+            "previous_a": 5.73364e-09,
+            "refined_a": 5.73329e-09,
+            "dI_a": 3.4999999999990056e-13
+          },
+          "i_standby_36": {
+            "previous_a": 5.73353e-09,
+            "refined_a": 5.73318e-09,
+            "dI_a": 3.4999999999990056e-13
+          },
+          "i_standby_37": {
+            "previous_a": 5.73343e-09,
+            "refined_a": 5.73307e-09,
+            "dI_a": 3.5999999999977955e-13
+          },
+          "i_standby_38": {
+            "previous_a": 5.73332e-09,
+            "refined_a": 5.73297e-09,
+            "dI_a": 3.4999999999990056e-13
+          },
+          "i_standby_peak": {
+            "previous_a": 5.75888e-09,
+            "refined_a": 5.74598e-09,
+            "dI_a": 1.2900000000000235e-11
+          }
+        },
+        "f_previous_hz": 16014838.645064533,
+        "f_refined_hz": 16027520.320326991,
+        "dF_hz": 12681.675262458622,
+        "max_standby_window_dI_a": 5.600000000006681e-13,
+        "standby_peak_dI_a": 1.2900000000000235e-11,
+        "refined_core_probes_v": {
+          "chg_standby_max": 2.35664e-06,
+          "drv_standby_max": 7.40105e-07,
+          "cap_standby_max": 1.12584e-05
+        },
+        "refined_core_standby_max_v": 1.12584e-05
+      }
+    },
+    "codes_missing_from_refined": [],
+    "codes_missing_from_default": [],
+    "charge_bound_q_c": null,
+    "margin_u_a": null,
+    "status": "unresolved",
+    "reason": "the charge bound q on each refined window's net charge is not derived, so the margin u = dI + q/D and the Section 7.3 grade stay unresolved"
+  },
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "51aadfa3b248cd094065d3907df42b3c8677fff6",
+    "short": "51aadfa",
+    "branch": "feature/issue-15",
+    "dirty": true
+  },
+  "report_redacted": true
+}

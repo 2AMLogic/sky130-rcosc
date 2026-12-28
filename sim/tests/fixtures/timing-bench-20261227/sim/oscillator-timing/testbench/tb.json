@@ -1,0 +1,499 @@
+{
+  "nominal_supply_v": 1.8,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    25
+  ],
+  "corners": [
+    "tt"
+  ],
+  "netlist_provenance": "schematic",
+  "dut": {
+    "path": "../../../design/rcosc.spice",
+    "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1"
+  },
+  "name": "oscillator-timing",
+  "netlist": "timing.spice",
+  "description": "Startup time, CLK_OUT duty cycle, active current and standby current of design/rcosc.spice at one TRIM code (issue #15), tt, 25 C, 1.80 V, 20 fF load. One unit per run; the code is set with --supply. EN falls at 3 us; the standby is read over 30 us.",
+  "claim": "Characterization only: schematic-stage single-code startup, duty-cycle and supply-current readings. No spec row is signed off by this record.",
+  "analyses": [
+    "tran 0.05n 33.1u 0 0.2n"
+  ],
+  "measure": {
+    "voh": "vecmax(tran1.v(clk_out))",
+    "vol": "vecmin(tran1.v(clk_out))"
+  },
+  "measure_forms": [
+    {
+      "name": "t_start",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "0",
+        "to": "1u",
+        "max": 400
+      }
+    },
+    {
+      "name": "f_clk",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "1u",
+        "to": "3u",
+        "max": 400,
+        "reduce": [
+          "period"
+        ],
+        "value_from": "frequency"
+      },
+      "unit": "Hz"
+    },
+    {
+      "name": "n_fall",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "fall",
+        "from": "1u",
+        "to": "3u",
+        "max": 400
+      }
+    },
+    {
+      "name": "i_active",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "1u",
+        "to": "3u"
+      }
+    },
+    {
+      "name": "i_standby_00",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "13.03u",
+        "to": "14.03u"
+      }
+    },
+    {
+      "name": "i_standby_01",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "13.53u",
+        "to": "14.53u"
+      }
+    },
+    {
+      "name": "i_standby_02",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "14.03u",
+        "to": "15.03u"
+      }
+    },
+    {
+      "name": "i_standby_03",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "14.53u",
+        "to": "15.53u"
+      }
+    },
+    {
+      "name": "i_standby_04",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "15.03u",
+        "to": "16.03u"
+      }
+    },
+    {
+      "name": "i_standby_05",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "15.53u",
+        "to": "16.53u"
+      }
+    },
+    {
+      "name": "i_standby_06",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "16.03u",
+        "to": "17.03u"
+      }
+    },
+    {
+      "name": "i_standby_07",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "16.53u",
+        "to": "17.53u"
+      }
+    },
+    {
+      "name": "i_standby_08",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "17.03u",
+        "to": "18.03u"
+      }
+    },
+    {
+      "name": "i_standby_09",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "17.53u",
+        "to": "18.53u"
+      }
+    },
+    {
+      "name": "i_standby_10",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "18.03u",
+        "to": "19.03u"
+      }
+    },
+    {
+      "name": "i_standby_11",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "18.53u",
+        "to": "19.53u"
+      }
+    },
+    {
+      "name": "i_standby_12",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "19.03u",
+        "to": "20.03u"
+      }
+    },
+    {
+      "name": "i_standby_13",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "19.53u",
+        "to": "20.53u"
+      }
+    },
+    {
+      "name": "i_standby_14",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "20.03u",
+        "to": "21.03u"
+      }
+    },
+    {
+      "name": "i_standby_15",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "20.53u",
+        "to": "21.53u"
+      }
+    },
+    {
+      "name": "i_standby_16",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "21.03u",
+        "to": "22.03u"
+      }
+    },
+    {
+      "name": "i_standby_17",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "21.53u",
+        "to": "22.53u"
+      }
+    },
+    {
+      "name": "i_standby_18",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "22.03u",
+        "to": "23.03u"
+      }
+    },
+    {
+      "name": "i_standby_19",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "22.53u",
+        "to": "23.53u"
+      }
+    },
+    {
+      "name": "i_standby_20",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "23.03u",
+        "to": "24.03u"
+      }
+    },
+    {
+      "name": "i_standby_21",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "23.53u",
+        "to": "24.53u"
+      }
+    },
+    {
+      "name": "i_standby_22",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "24.03u",
+        "to": "25.03u"
+      }
+    },
+    {
+      "name": "i_standby_23",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "24.53u",
+        "to": "25.53u"
+      }
+    },
+    {
+      "name": "i_standby_24",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "25.03u",
+        "to": "26.03u"
+      }
+    },
+    {
+      "name": "i_standby_25",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "25.53u",
+        "to": "26.53u"
+      }
+    },
+    {
+      "name": "i_standby_26",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "26.03u",
+        "to": "27.03u"
+      }
+    },
+    {
+      "name": "i_standby_27",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "26.53u",
+        "to": "27.53u"
+      }
+    },
+    {
+      "name": "i_standby_28",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "27.03u",
+        "to": "28.03u"
+      }
+    },
+    {
+      "name": "i_standby_29",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "27.53u",
+        "to": "28.53u"
+      }
+    },
+    {
+      "name": "i_standby_30",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "28.03u",
+        "to": "29.03u"
+      }
+    },
+    {
+      "name": "i_standby_31",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "28.53u",
+        "to": "29.53u"
+      }
+    },
+    {
+      "name": "i_standby_32",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "29.03u",
+        "to": "30.03u"
+      }
+    },
+    {
+      "name": "i_standby_33",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "29.53u",
+        "to": "30.53u"
+      }
+    },
+    {
+      "name": "i_standby_34",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "30.03u",
+        "to": "31.03u"
+      }
+    },
+    {
+      "name": "i_standby_35",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "30.53u",
+        "to": "31.53u"
+      }
+    },
+    {
+      "name": "i_standby_36",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "31.03u",
+        "to": "32.03u"
+      }
+    },
+    {
+      "name": "i_standby_37",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "31.53u",
+        "to": "32.53u"
+      }
+    },
+    {
+      "name": "i_standby_38",
+      "unit": "A",
+      "windowed": {
+        "reduce": "avg",
+        "of": "i(vvdd)",
+        "from": "32.03u",
+        "to": "33.03u"
+      }
+    },
+    {
+      "name": "i_standby_peak",
+      "unit": "A",
+      "windowed": {
+        "reduce": "min",
+        "of": "i(vvdd)",
+        "from": "13.03u",
+        "to": "33.03u"
+      }
+    },
+    {
+      "name": "clk_standby_max",
+      "unit": "V",
+      "windowed": {
+        "reduce": "max",
+        "of": "v(clk_out)",
+        "from": "13.03u",
+        "to": "33.03u"
+      }
+    }
+  ],
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated",
+    "extra": {
+      "stage": "schematic",
+      "signoff": "none",
+      "units": "t_start: first CLK_OUT rise after the EN 50 % point (15 ns); currents in A, supply-source sign; i_standby_kk: charge-based mean of i(vvdd) over the 1 us window starting 13.03 + 0.5k us (10 us after the EN 50 % fall), k = 0..38, half-overlapping so every standby instant lies in two; i_standby_peak: the most negative i(vvdd) over 13.03 to 33.03 us, so the peak DUT draw is its negative"
+    },
+    "notes": [
+      "Schematic-stage record: it claims no spec-row signoff (spec/target-spec.md is Status: proposed).",
+      "The standby windows at 0.5 us spacing bound every sliding 1 us window mean: a window starting between two measured starts differs from the measured window at the earlier start by at most 0.5 us times the standby peak-to-peak current, and every window mean is at most the standby peak. Section 7.3's refined rerun and charge bound are not run here."
+    ]
+  }
+}

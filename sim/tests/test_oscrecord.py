@@ -66,9 +66,40 @@ class OscRecordCliTest(unittest.TestCase):
         self.assertFalse((out / "runs").exists())
 
     def test_replay_all_retained_timing_pairs(self):
-        experiment = self.root / "sim/oscillator-timing"
+        """The three fleet pairs of 2026-12-27 were taken before the bench
+        read the core probes, so they replay against the retained copy of that
+        bench (``tests/fixtures/timing-bench-20261227``) exactly as written,
+        without the core-stopped reading and comparison."""
+        retained = SIM / "tests/fixtures/timing-bench-20261227/sim/oscillator-timing/testbench"
         for corner, stem in (("tt", "20261227-171200-266e01"), ("hh", "20261227-171200-c3d447"),
                              ("ll", "20261227-164246-771779")):
+            with self.subTest(corner=corner):
+                experiment = self.root / "sim/oscillator-timing"
+                shutil.rmtree(experiment / "testbench")
+                shutil.copytree(retained, experiment / "testbench")
+                bundle = SIM / "oscillator-timing/runs" / stem
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    rc = cli.main(["osc-record", str(experiment), str(bundle / "klt-report.json"),
+                                   "--timing", "--corners", corner, "--refined-report",
+                                   str(bundle / "refined-klt-report.json")])
+                self.assertEqual(rc, 0)
+                path = Path(stdout.getvalue().split("record: ")[1].split(" (")[0])
+                replay = json.loads(path.read_text())
+                original = json.loads((SIM / "oscillator-timing/records" / f"{stem}.json").read_text())
+                self.assertEqual(replay["units"], original["units"])
+                self.assertEqual(replay["numerical_check"], original["numerical_check"])
+                self.assertNotIn("core_standby_max_v", replay["units"][0])
+                self.assertNotIn("R10_core_stopped", replay["units"][0]["comparisons"])
+                self.assertEqual(path.with_suffix(".md").read_text().replace(path.stem, stem),
+                                 (SIM / "oscillator-timing/records" / f"{stem}.md").read_text())
+
+    def test_replay_the_timing_pair_with_the_core_probes(self):
+        """A pair taken with the committed bench replays exactly, the
+        core-stopped comparison graded."""
+        experiment = self.root / "sim/oscillator-timing"
+        for corner, stem in (("tt", "20261228-012049-69fe74"), ("hh", "20261228-012049-388a0c"),
+                             ("ll", "20261228-012611-8c55af")):
             with self.subTest(corner=corner):
                 bundle = SIM / "oscillator-timing/runs" / stem
                 stdout = io.StringIO()
@@ -82,6 +113,7 @@ class OscRecordCliTest(unittest.TestCase):
                 original = json.loads((SIM / "oscillator-timing/records" / f"{stem}.json").read_text())
                 self.assertEqual(replay["units"], original["units"])
                 self.assertEqual(replay["numerical_check"], original["numerical_check"])
+                self.assertTrue(all(u["comparisons"]["R10_core_stopped"] for u in replay["units"]))
                 self.assertEqual(path.with_suffix(".md").read_text().replace(path.stem, stem),
                                  (SIM / "oscillator-timing/records" / f"{stem}.md").read_text())
 
@@ -308,6 +340,42 @@ class OscRecordTest(unittest.TestCase):
         self.assertTrue(spike["R10_standby_le_200nA"])
         self.assertFalse(spike["R10_peak_le_200nA"])
 
+    def test_core_probes_show_a_stopped_core_and_grade_without_clk(self):
+        """CHG, DRV and CAP over the standby interval: all three below
+        0.1 VDD grade the core stopped; one excursion fails it; a unit
+        without all three leaves it ungraded, whatever CLK_OUT reads."""
+        def core(**probes):
+            return oscrecord.timing_of(unit(5, clk_standby_max=0.01, **probes), 1.8)
+        stopped = core(chg_standby_max=1e-7, drv_standby_max=2e-7, cap_standby_max=1e-3)
+        self.assertAlmostEqual(stopped["core_standby_max_v"], 1e-3)
+        self.assertTrue(stopped["comparisons"]["R10_core_stopped"])
+        self.assertTrue(stopped["comparisons"]["R10_clk_below_0.1VDD"])
+        charging = core(chg_standby_max=1.8, drv_standby_max=2e-7, cap_standby_max=1e-3)
+        self.assertAlmostEqual(charging["core_standby_max_v"], 1.8)
+        self.assertFalse(charging["comparisons"]["R10_core_stopped"])
+        self.assertTrue(charging["comparisons"]["R10_clk_below_0.1VDD"])
+        for partial in ({"chg_standby_max": 1e-7, "drv_standby_max": 1e-7},
+                        {"drv_standby_max": 1e-7, "cap_standby_max": 1e-7}, {}):
+            with self.subTest(probes=partial):
+                self.assertIsNone(core(**partial)["core_standby_max_v"])
+                self.assertIsNone(core(**partial)["comparisons"]["R10_core_stopped"])
+        just_above = core(chg_standby_max=0.1 * 1.8 * 1.001, drv_standby_max=0.0, cap_standby_max=0.0)
+        self.assertFalse(just_above["comparisons"]["R10_core_stopped"])
+        without = oscrecord.timing_of(unit(5, clk_standby_max=0.01), 1.8, standby_probes=False)
+        self.assertEqual(("core_standby_max_v" in without, "R10_core_stopped" in without["comparisons"]),
+                         (False, False))
+
+    def test_standby_monotone_reading(self):
+        def monotone(*windows):
+            values = {f"i_standby_{i:02d}": -w for i, w in enumerate(windows)}
+            return oscrecord.timing_of(unit(5, **values), 1.8)["i_standby_monotone"]
+        self.assertTrue(monotone(7e-9, 6.9e-9, 6.9e-9, 6.8e-9))
+        self.assertFalse(monotone(7e-9, 6.9e-9, 7.1e-9, 6.8e-9))
+        self.assertIsNone(monotone(7e-9))
+        self.assertIsNone(monotone())
+        unreadable = unit(5, i_standby_00=-7e-9, i_standby_01=None, i_standby_02=-9e-9)
+        self.assertIsNone(oscrecord.timing_of(unreadable, 1.8)["i_standby_monotone"])
+
     def test_the_record_grades_against_the_shared_targets(self):
         def timing(startup_s, falls):
             u = unit(5, i_active=-80e-6, i_standby_1=-7e-9, i_standby_2=-9e-9,
@@ -376,6 +444,11 @@ class TimingNumericalCheckTest(unittest.TestCase):
         env["threads_per_worker"] = 1
         for unit in body["corners"]:
             unit["analysis_args"] = request["analysis"]["args"]
+            # the retained local report predates the core probes: stand them in
+            unit["measurements"].extend(
+                {"name": name, "value": value, "status": "pass"}
+                for name, value in (("chg_standby_max", 1e-7), ("drv_standby_max", 1e-7),
+                                    ("cap_standby_max", 1e-3)))
             for m in unit["measurements"]:
                 if m["name"] == "i_active" or m["name"].startswith("i_standby_"):
                     m["value"] *= scale
