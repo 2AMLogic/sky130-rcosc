@@ -124,9 +124,15 @@ Beside that chain, two spec checks are outstanding:
   corners, have no issue yet.
 - **Transient-noise stimulus for the R11 jitter row (#31).** A stimulus is
   qualified at the nominal point, code 125
-  ([record](sim/noise-stimulus/records/20261225-174640-ae13942.md)). R11 is not
-  graded: the noise-on oscillator run, crossing-error enclosures and band
-  extension have no issue yet.
+  ([record](sim/noise-stimulus/records/20261225-174640-ae13942.md)), and
+  re-qualified for the current netlist at code 139
+  ([record](sim/noise-stimulus/records/20261228-023339-bca1ac5.md), #56).
+  A first noise-on reading exists
+  ([record](sim/oscillator-jitter/records/20261228-040958-bca1ac5.md), #56):
+  59.2 ps RMS over 31 periods of the Section 7.4 window, `unresolved`. R11
+  is not graded: the full window (at least 2048 periods) costs about 15 h a
+  unit as run, and the half-step run, the crossing-error solver term, the
+  in-band and omitted-band bounds and the band extensions have no issue yet.
 
 ## Later
 

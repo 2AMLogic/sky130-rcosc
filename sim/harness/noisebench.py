@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import subprocess
 import sys
 import tempfile
@@ -64,9 +65,14 @@ def netlist_body(text: str) -> str:
                      if l.strip().lower() not in (".end", ".ends"))
 
 
-def inventory(devices: dict, included: dict) -> tuple[list[str], dict[str, list[str]]]:
+def inventory(devices: dict, included: dict, trim_code: int = 125) -> tuple[list[str], dict[str, list[str]]]:
     """The included device names, and every other device by reason."""
     names = [n for group in included.values() for n in group]
+    gates = [group for group in included if group.startswith("conducting trim gates")]
+    for group in gates:
+        declared = re.search(r"code (\d+)$", group)
+        if declared and int(declared.group(1)) != trim_code:
+            raise ValueError(f"plan inventory: {group!r} against trim code {trim_code}")
     missing = [n for n in names if n not in devices]
     if missing or len(set(names)) != len(names):
         raise ValueError(f"plan inventory: missing {missing} or duplicated names")
@@ -83,7 +89,7 @@ def inventory(devices: dict, included: dict) -> tuple[list[str], dict[str, list[
         elif name.startswith("XM_enb"):
             reason = "EN inverter, static; drives the header switch gates"
         elif name.startswith("XM_tg"):
-            reason = "trim transmission gate that is off at code 125"
+            reason = f"trim transmission gate that is off at code {trim_code}"
         elif name.startswith("XM_t"):
             reason = "trim select logic, static at a held code"
         else:
@@ -300,7 +306,7 @@ def derive(plan: dict, pdk, work: Path, log=print):
     if digest != plan["dut"]["sha256"]:
         raise RuntimeError(f"netlist is {digest}, the plan declares {plan['dut']['sha256']}")
     devices = parse_devices(netlist)
-    names, left = inventory(devices, plan["included"])
+    names, left = inventory(devices, plan["included"], plan["point"]["trim_code"])
     nodes = [n for name in names for n in devices[name]["nodes"]]
     times, volts, period = bias_cycle(plan, netlist, nodes, pdk, work)
     log(f"cycle: output period {period * 1e9:.3f} ns, {len(times)} solver points")
@@ -370,8 +376,9 @@ def render(rec: dict) -> str:
     env, point = rec["environment"], rec["plan"]["point"]
     lines = [
         f"# R11 noise stimulus qualification {rec['record_id']}", "",
-        f"**Status: {rec['status']}.** This record qualifies a stimulus. "
-        "**R11 is not graded**: no oscillator was run with noise.", "",
+        f"**Status: {rec['status']}.** This record qualifies a stimulus; it does not "
+        "grade R11. The noise-on oscillator run taken with it is recorded under "
+        "`sim/oscillator-jitter/` (issue #56).", "",
         f"- Point: {point['corner']}, {point['temp_c']} C, {point['vdd']} V, "
         f"{point['load_f'] * 1e15:g} fF, trim code {point['trim_code']}; schematic level.",
         f"- Netlist: `{rec['plan']['dut']['path']}` sha256 `{rec['plan']['dut']['sha256']}`.",
@@ -465,13 +472,14 @@ def render(rec: dict) -> str:
         lines.append(f"- {reason} ({len(names)}): {', '.join(names)}")
     lines += [
         "", "## Open", "",
-        "- R11 verdict, the noise-on oscillator run, crossing-error enclosures and band "
-        "extension.",
+        "- R11 verdict: the noise-on oscillator run, crossing-error enclosures and band "
+        "extension (issue #56, `sim/oscillator-jitter/`).",
         "- Band extension needs the same realization in the common band. Dropping a stage "
         "leaves the other sequences unchanged, but refitted variances change amplitudes; "
         "that equivalence is not demonstrated here.",
-        "- A 261 us oscillator run needs about a million points per source; inline `PWL` "
-        "is not expected to be practical at that length.",
+        "- A 261 us oscillator run needs about a million points per source; the inline "
+        "`PWL` form used for the shorter runs under `sim/oscillator-jitter/` is not "
+        "practical at that length.",
         "- Any change under `design/` requires re-deriving the stimulus.", "",
     ]
     return "\n".join(lines)

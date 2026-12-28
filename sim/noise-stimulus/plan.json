@@ -1,15 +1,15 @@
 {
- "_comment": "Declared before the graded run (issue #31; spec Section 7.4). Changing anything here, the netlist or the generator after a result is seen needs a new declaration.",
+ "_comment": "Declared before the graded run (issue #56 for the netlist adc604e0; supersedes the declaration of issue #31, whose record 20261225-174640-ae13942 stays). Changing anything here, the netlist or the generator after a result is seen needs a new declaration (spec Section 7.4).",
  "point": {
   "corner": "tt",
   "temp_c": 25,
   "vdd": 1.8,
   "load_f": 2e-14,
-  "trim_code": 125
+  "trim_code": 139
  },
  "dut": {
   "path": "design/rcosc.spice",
-  "sha256": "40b3a646d1265715c923e8814cbdaef769b3da6aa6e4eda0a81effbffaaa33fd"
+  "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1"
  },
  "included": {
   "bias chain": [
@@ -102,19 +102,21 @@
    "XM_out_i2_n",
    "XM_out_i2_p"
   ],
-  "conducting trim gates at code 125": [
+  "conducting trim gates at code 139": [
    "XM_tg_f0_n",
    "XM_tg_f0_p",
-   "XM_tg_f2_n",
-   "XM_tg_f2_p",
+   "XM_tg_f1_n",
+   "XM_tg_f1_p",
    "XM_tg_f3_n",
    "XM_tg_f3_p",
-   "XM_tg_f4_n",
-   "XM_tg_f4_p",
-   "XM_tg_f5_n",
-   "XM_tg_f5_p",
-   "XM_tg_f6_n",
-   "XM_tg_f6_p"
+   "XM_tg_rng_n",
+   "XM_tg_rng_p",
+   "XM_tg_d0_n",
+   "XM_tg_d0_p",
+   "XM_tg_d1_n",
+   "XM_tg_d1_p",
+   "XM_tg_d3_n",
+   "XM_tg_d3_p"
   ]
  },
  "band_hz": [
@@ -126,7 +128,7 @@
   "interval_s": 2.5e-10,
   "ratio": 2,
   "stages": 24,
-  "seed": 3100001
+  "seed": 5600001
  },
  "bias": {
   "tran_step_s": 5e-11,
@@ -163,5 +165,44 @@
   ],
   "samples": 1200,
   "relative_tolerance": 1e-06
+ },
+ "jitter": {
+  "_comment": "The R11 oscillator run this stimulus is declared for (spec Section 7.4). Schematic-stage characterization at a provisional code: code 139 is the code the Section 7.1 sweeps place nearest 16 MHz at tt at both solver settings, not a calibrated code_opt (#15 open).",
+  "window_after_en_s": [
+   5e-06,
+   0.000261
+  ],
+  "en_rise_s": 1.5e-08,
+  "level_fraction": 0.5,
+  "min_periods": 2048,
+  "seeds": [
+   5600001
+  ],
+  "sampling_plan": "fixed, one look; the generator seed is the only seed; no records are added after a result is seen",
+  "solver": {
+   "grading": {
+    "reltol": 0.0001,
+    "vntol": 1e-07,
+    "chgtol": 1e-17,
+    "tmax_s": 2e-10,
+    "basis": "the oscillator benches' declared default (oscillator-convergence/testbench/tb.json options and 0.2 ns step)"
+   },
+   "half_step": {
+    "reltol": 0.0001,
+    "vntol": 1e-07,
+    "chgtol": 1e-17,
+    "tmax_s": 1e-10,
+    "basis": "the grading settings with the maximum step halved (spec Section 7.4 refinement)"
+   }
+  },
+  "interval_method": "deterministic: each rising and falling half-supply crossing is enclosed by the linear-interpolation crossing of the retained trace plus or minus an interpolation bound (the trace's curvature over the enclosing solver interval) and a solver term (the largest crossing shift between the grading and half-step runs on the noise-off trace); the Section 7.4 period enclosure follows. In-band stimulus uncertainty: the measured density intervals of this record's qualification, applied as the common power scale k of the Section 7.4 special case only if the timing response is verified linear; otherwise left unbounded and named. Omitted-band contribution: unbounded until the timing sensitivity is measured; named in the record.",
+  "limits": {
+   "fraction": 0.001,
+   "noise_off_ratio": 0.1,
+   "half_step_change": 0.1
+  },
+  "stimulus_record": "sim/noise-stimulus/records/20261228-023339-bca1ac5.json",
+  "reached_stop_s": 7.015e-06,
+  "_reached": "The transient stop the units of this declaration ran to (7.015 us: the window [5.015, 7.015] us after EN, about 32 output periods), chosen from the measured cost of the declared solver settings on the local host before any noise-on result was seen: two units to 17.015 us (noise-on and noise-on-half, together) were stopped at 3400 s with no output. The grading window [5, 261] us is not reached, so the record cannot grade R11 whatever it reads."
  }
 }

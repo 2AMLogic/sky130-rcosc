@@ -1,0 +1,291 @@
+{
+ "status": "characterization",
+ "stage": "schematic",
+ "signoff": "none",
+ "netlist": {
+  "path": "design/rcosc.spice",
+  "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1"
+ },
+ "trim_code": 139,
+ "point": {
+  "corner": "tt",
+  "temp_c": 25,
+  "vdd": 1.8,
+  "load_f": 2e-14
+ },
+ "stimulus_record": "20261228-023339-bca1ac5",
+ "generator_seed": 5600001,
+ "declared_window_s": [
+  5.015e-06,
+  0.000261015
+ ],
+ "min_periods": 2048,
+ "limit_fraction": 0.001,
+ "missing_units": [
+  "noise-on-half"
+ ],
+ "window_reached_s": [
+  5.015e-06,
+  7.015e-06
+ ],
+ "window_complete": false,
+ "settings": {
+  "noise-on": {
+   "noise": true,
+   "stop_s": 7.015e-06,
+   "tmax_s": 2e-10,
+   "solver": {
+    "reltol": 0.0001,
+    "vntol": 1e-07,
+    "chgtol": 1e-17,
+    "tmax_s": 2e-10,
+    "basis": "the oscillator benches' declared default (oscillator-convergence/testbench/tb.json options and 0.2 ns step)"
+   },
+   "runtime_s": 1425.860315828002,
+   "samples": 278055,
+   "trace_end_s": 7.015e-06,
+   "sources": 88,
+   "deck_sha256": "0c2599edfb538895679dc5bdacbeb3a0f9f2bd45be5480c27f87611cad80987a",
+   "deck_bytes": 76738864,
+   "ngspice": "ngspice-47 : Circuit level simulation program"
+  },
+  "noise-off": {
+   "noise": false,
+   "stop_s": 7.015e-06,
+   "tmax_s": 2e-10,
+   "solver": {
+    "reltol": 0.0001,
+    "vntol": 1e-07,
+    "chgtol": 1e-17,
+    "tmax_s": 2e-10,
+    "basis": "the oscillator benches' declared default (oscillator-convergence/testbench/tb.json options and 0.2 ns step)"
+   },
+   "runtime_s": 219.19383736798773,
+   "samples": 145819,
+   "trace_end_s": 7.015e-06,
+   "sources": 88,
+   "deck_sha256": "a0bb1f5ed822d7a34766f112e4062762c3d505695cdf8dfe0e01e5bf55d5fecc",
+   "deck_bytes": 31855,
+   "ngspice": "ngspice-47 : Circuit level simulation program"
+  }
+ },
+ "noise_on": {
+  "window_s": [
+   5.015e-06,
+   0.000261015
+  ],
+  "window_complete": false,
+  "trace_end_s": 7.015e-06,
+  "period_count": 31,
+  "mean_period_s": 6.229878677178658e-08,
+  "mean_period_bounds_s": [
+   6.229877617047781e-08,
+   6.229879737309533e-08
+  ],
+  "rms_ps": 59.172066937212946,
+  "rms_fraction": 0.0009498109032840807,
+  "rms_bounds_ps": [
+   59.01991433348869,
+   59.32471336645364
+  ],
+  "rms_fraction_bounds": [
+   0.0009473684376285782,
+   0.0009522612964998578
+  ],
+  "cycle_to_cycle_ps": 76.8005101896409,
+  "period_min_ps": 62133.97924718065,
+  "period_max_ps": 62414.22183398721,
+  "max_crossing_half_width_ps": 0.2820602673198499,
+  "solver_term_ps": null,
+  "first_gap_bounds_ps": [
+   44867.340160826876,
+   44867.66787336118
+  ],
+  "last_gap_bounds_ps": [
+   254023869.94127324,
+   254023870.27084187
+  ],
+  "max_gap_bounds_ps": [
+   62414.0065542016,
+   62414.43711377282
+  ],
+  "gap_ok": true,
+  "level_failures": [],
+  "falling_count_ok": true,
+  "boundary_straddle": false,
+  "clock_verdict": "unresolved",
+  "clock_reason": "window_incomplete",
+  "periods_ps": [
+   62306.92084096134,
+   62314.91766762547,
+   62258.32275611373,
+   62201.812463976086,
+   62226.371159377784,
+   62302.69494912334,
+   62366.09066231798,
+   62318.06727144846,
+   62240.03688078634,
+   62353.277842039104,
+   62255.16943255402,
+   62373.21442831667,
+   62336.422058642216,
+   62305.79713763013,
+   62239.28515430326,
+   62243.273038532134,
+   62311.19046460812,
+   62302.922520021086,
+   62216.46680496699,
+   62306.882627589155,
+   62352.13487089623,
+   62253.49411034244,
+   62311.51319250853,
+   62341.71714344825,
+   62288.68497514356,
+   62359.92619519804,
+   62321.715641702336,
+   62338.26274024614,
+   62414.22183398721,
+   62367.603813796995,
+   62133.97924718065
+  ],
+  "in_band": {
+   "per_source_density_ratio_min": 0.9043075037944187,
+   "per_source_density_ratio_max": 1.1104393583250927,
+   "interval_fraction": null,
+   "reason": "the solver term of the crossing enclosure is unbounded: no half-step run; and the in-band power scale is not a common factor (per-source density intervals below), with the timing response not verified linear"
+  },
+  "omitted_band": {
+   "e_out_fraction": null,
+   "reason": "unbounded: the circuit's timing sensitivity to noise below 390.625 Hz and above 2.5e8 Hz has not been measured (spec Section 7.4 band extension not run)"
+  },
+  "full_spectrum_fraction": null,
+  "verdict": "unresolved",
+  "reason": "clock_unresolved:window_incomplete"
+ },
+ "r11_verdict": "unresolved",
+ "reason": "clock_unresolved:window_incomplete",
+ "noise_off": {
+  "window_s": [
+   5.015e-06,
+   0.000261015
+  ],
+  "window_complete": false,
+  "trace_end_s": 7.015e-06,
+  "period_count": 31,
+  "mean_period_s": 6.228291062502652e-08,
+  "mean_period_bounds_s": [
+   6.228289987914621e-08,
+   6.228292137090684e-08
+  ],
+  "rms_ps": 0.20827899119335383,
+  "rms_fraction": 3.3440792844010596e-06,
+  "rms_bounds_ps": [
+   0.06454161782174397,
+   0.4390227491940103
+  ],
+  "rms_fraction_bounds": [
+   1.036265101268872e-06,
+   7.048848882211496e-06
+  ],
+  "cycle_to_cycle_ps": 0.2573368873323862,
+  "period_min_ps": 62282.49639182585,
+  "period_max_ps": 62283.31216018986,
+  "max_crossing_half_width_ps": 0.256676354764688,
+  "solver_term_ps": null,
+  "first_gap_bounds_ps": [
+   48631.08645371674,
+   48631.58531187198
+  ],
+  "last_gap_bounds_ps": [
+   254020598.35104823,
+   254020598.5184346
+  ],
+  "max_gap_bounds_ps": [
+   62283.056241367725,
+   62283.58534232019
+  ],
+  "gap_ok": true,
+  "level_failures": [],
+  "falling_count_ok": true,
+  "boundary_straddle": false,
+  "clock_verdict": "unresolved",
+  "clock_reason": "window_incomplete",
+  "periods_ps": [
+   62283.17111902111,
+   62283.31216018986,
+   62283.28591305541,
+   62283.23079467844,
+   62282.84018317577,
+   62282.85963582612,
+   62282.81606549486,
+   62282.50389243304,
+   62282.49639182585,
+   62283.02509341922,
+   62282.83805737549,
+   62283.09517897595,
+   62282.65488690553,
+   62283.09448456309,
+   62282.794836238645,
+   62283.01474535747,
+   62282.607694945145,
+   62283.01335256849,
+   62282.877907480455,
+   62282.82619418948,
+   62282.85829877615,
+   62283.07646919043,
+   62282.96704710939,
+   62283.14672269939,
+   62282.65539008715,
+   62282.670537776394,
+   62282.97147150129,
+   62282.91340228769,
+   62282.82033944693,
+   62282.83171748381,
+   62282.9593917442
+  ]
+ },
+ "nc5": {
+  "pass": true,
+  "ratio": 0.0035198870341027156,
+  "limit": 0.1
+ },
+ "refinement": null,
+ "nc17": {
+  "period": 15,
+  "peak_v": 1.12,
+  "period_count_unchanged": true,
+  "rms_unchanged": true,
+  "gaps_unchanged": true,
+  "level_fails": true,
+  "pass": true
+ },
+ "cost": {
+  "noise_on_s_per_us": 203.25877631190338,
+  "noise_off_s_per_us": 31.246448662578437,
+  "declared_window_us": 256.00000000000006,
+  "extrapolated_noise_on_hours": 14.737108194180964,
+  "basis": "one local unit of each kind to the reached stop (this host, load average about 12 on 8 vCPU); two earlier units to 17.015 us were stopped at 3400 s with no output"
+ },
+ "environment": {
+  "harness_version": "1.2.0",
+  "harness_upstream": "https://github.com/2AMLogic/gf180-sar-adc/tree/main/sim/harness",
+  "ngspice": "ngspice-47 : Circuit level simulation program",
+  "python": "3.13.17",
+  "platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.39",
+  "pdk": {
+   "name": "sky130",
+   "path": "/home/ubuntu/.ciel/sky130A",
+   "variant": "sky130A",
+   "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+   "discovered_via": "search_root:~/.ciel"
+  },
+  "git": {
+   "commit": "bca1ac55ed907996e037be926751ce8a89777c4d",
+   "short": "bca1ac5",
+   "branch": "feature/issue-56",
+   "dirty": true
+  },
+  "toolchain": {}
+ },
+ "record_id": "20261228-040958-bca1ac5"
+}
