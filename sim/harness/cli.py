@@ -779,7 +779,8 @@ def cmd_klt_merge_request(args: argparse.Namespace) -> int:
     nothing.
 
     Writes the merge manifest and, as ``default-request.json``, the request
-    over the members' union into ``--out``, and prints the ``klt sim-merge``
+    over the members' union into ``--out``, both from one read of each
+    member (``klt_sim.read_member``), and prints the ``klt sim-merge``
     line that writes the merged report there as ``klt-report.json``, the
     file ``osc-record`` reads with its request and manifest beside it.
     ``--as refined`` names both after the refined setting instead
@@ -790,18 +791,19 @@ def cmd_klt_merge_request(args: argparse.Namespace) -> int:
     from . import oscrecord
 
     out = absolute_path(args.out)
-    members = []
+    pairs = []
     for text in args.reports:
         report = absolute_path(text)
         try:
-            members.append((oscrecord.staged_request(report), report))
+            pairs.append((oscrecord.staged_request(report), report))
         except ValueError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
     request_name, report_name = klt_sim.MERGE_NAMES[args.as_setting]
     try:
+        members = [klt_sim.read_member(request, report) for request, report in pairs]
         manifest = klt_sim.merge_manifest(members, relative_to=out)
-        request = klt_sim.merged_request([request for request, _ in members], reports=[path for _, path in members])
+        request = klt_sim.merged_request(members)
         out.mkdir(parents=True, exist_ok=False)
         klt_sim.write_request(manifest, out / klt_sim.MERGE_MANIFEST)
         klt_sim.write_request(request, out / request_name)
@@ -811,7 +813,7 @@ def cmd_klt_merge_request(args: argparse.Namespace) -> int:
     manifest_path = out / klt_sim.MERGE_MANIFEST
     report = out / report_name
     print("run:")
-    print("  " + klt_sim.merge_command(manifest_path, [path for _, path in members], report))
+    print("  " + klt_sim.merge_command(manifest_path, [member.report_path for member in members], report))
     print(f"merged report will be at: {report}")
     if args.as_setting == "refined":
         print(f"then: python3 -m harness.cli osc-record {args.experiment} <the corner's default report> "

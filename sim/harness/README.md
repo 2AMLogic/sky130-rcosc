@@ -247,12 +247,16 @@ klt sim-merge ...                       # the command klt-merge-request prints
   not exactly its request's units is refused) and, as
   `default-request.json`, the request over their union
   (`klt_sim.merged_request`: the members' supply rows concatenated, one job a
-  member). The printed `klt sim-merge` line writes the merged report, whose
-  rollups `klt` recomputes over the union, to `<out>/klt-report.json`, where
-  `osc-record` reads it with the request and manifest beside it. In that
-  report `environment.remote` and `environment.netlist_sha256` are lists, one
-  entry a shard (`merge.shards[]` names them), which the recorder reads shard
-  by shard: each code must still name the fleet job that ran it.
+  member). Each member's request and report are read once for both
+  (`klt_sim.read_member`): the manifest's digest and the union's rows and
+  thread-pin check describe the one request and report that were verified,
+  whatever changes on disk afterwards. The printed `klt sim-merge` line
+  writes the merged report, whose rollups `klt` recomputes over the union,
+  to `<out>/klt-report.json`, where `osc-record` reads it with the request
+  and manifest beside it. In that report `environment.remote` and
+  `environment.netlist_sha256` are lists, one entry a shard
+  (`merge.shards[]` names them), which the recorder reads shard by shard:
+  each code must still name the fleet job that ran it.
 
 ## Result reconciliation
 
