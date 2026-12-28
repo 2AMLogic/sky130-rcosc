@@ -3,8 +3,8 @@
 Spec Section 7.4 on one ``CLK_OUT`` trace. Every rising half-supply crossing
 is enclosed by its linear-interpolation crossing plus or minus an
 interpolation half-width (the trace's curvature over the enclosing solver
-interval) and a solver term (the largest crossing shift under step halving
-on the same realization). The periods, their mean interval, the per-period
+interval) and a solver term (as the plan declares it: the largest rising or
+falling crossing shift between the noise-off grading and half-step runs). The periods, their mean interval, the per-period
 deviations and the RMS interval ``[J_lo, J_hi]`` follow the Section 7.4
 arithmetic, so the interval also covers adjacent periods that share a
 crossing. The grade composes that numerical interval with the in-band
@@ -92,6 +92,28 @@ def paired_shift(rises: list[Crossing], halves: list[Crossing]) -> float:
     if len(rises) != len(halves) or not rises:
         raise ValueError("the two settings hold different crossing counts")
     return max(abs(a.t - b.t) for a, b in zip(rises, halves))
+
+
+def solver_term_from(units: dict, level: float, end_s: float) -> tuple[float | None, str]:
+    """The declared solver term and, when it is unbounded (``None``), why.
+
+    It comes from the noise-off pair, which must cover ``end_s`` (the end of
+    the noise-on window reached) and hold the same crossings in both traces.
+    """
+    absent = [n for n in ("noise-off", "noise-off-half") if n not in units]
+    if absent:
+        return None, f"not run: {', '.join(absent)}"
+    off, half = units["noise-off"], units["noise-off-half"]
+    if min(off["time"][-1], half["time"][-1]) < end_s - 1e-12:
+        return None, "the noise-off pair stops before the noise-on window reached"
+    shifts = []
+    for direction in ("rising", "falling"):
+        a = find_crossings(off["time"], off["value"], level, direction)
+        b = find_crossings(half["time"], half["value"], level, direction)
+        if len(a) != len(b) or not a:
+            return None, f"the noise-off pair holds different {direction} crossing counts"
+        shifts.append(paired_shift(a, b))
+    return max(shifts), "noise-off pair"
 
 
 # ---- one setting ---------------------------------------------------------------
@@ -293,9 +315,15 @@ def grade(setting: Setting, *, limit_fraction: float, in_band: tuple[float, floa
     return UNRESOLVED, "interval_crosses_limit", full
 
 
-def noise_off_floor(off: Setting, on: Setting, ratio: float = 0.1) -> tuple[bool, float]:
-    """NC-5: the noise-free period spread below ``ratio`` of the noise-on jitter."""
-    return off.rms_s < ratio * on.rms_s, off.rms_s / on.rms_s if on.rms_s else math.inf
+def noise_off_floor(off: Setting, on: Setting, ratio: float = 0.1) -> tuple[bool, float | None]:
+    """NC-5: the noise-free period spread below ``ratio`` of the noise-on jitter.
+
+    A noise-off trace that fails its clock checks, or too few periods on either
+    side to have a spread, is not a floor: it does not pass and has no ratio.
+    """
+    if off.clock_verdict == FAIL or off.n < 2 or on.n < 2 or not on.rms_s:
+        return False, None
+    return off.rms_s < ratio * on.rms_s, off.rms_s / on.rms_s
 
 
 def refinement_change(coarse: Setting, fine: Setting) -> float:
@@ -303,11 +331,33 @@ def refinement_change(coarse: Setting, fine: Setting) -> float:
     return fine.rms_s / coarse.rms_s - 1.0 if coarse.rms_s else math.inf
 
 
+def compose_verdict(verdict: str, reason: str, *, nc5_pass: bool | None,
+                    refinement: tuple[float, str] | None, max_change: float) -> tuple[str, str]:
+    """R11 from the grading setting's grade, NC-5 and the half-step run.
+
+    ``nc5_pass`` is ``None`` without a noise-off unit; ``refinement`` is the
+    half-step run's ``(rms_change, verdict)``, ``None`` without one. A pass, or
+    a failure on the jitter value, needs both checks. An observed clock failure
+    stands without them, but not against a half-step run that disagrees.
+    """
+    if refinement is not None and refinement[1] != verdict:
+        return UNRESOLVED, "half_step_verdict_differs"
+    if verdict == UNRESOLVED or (verdict == FAIL and reason.startswith("clock_failure:")):
+        return verdict, reason
+    if nc5_pass is not True:
+        return UNRESOLVED, "nc5_not_run" if nc5_pass is None else "nc5_failed"
+    if refinement is None:
+        return UNRESOLVED, "half_step_not_run"
+    if not abs(refinement[0]) < max_change:
+        return UNRESOLVED, "half_step_change_over_limit"
+    return verdict, reason
+
+
 def lower_pulse_peak(value: list[float], setting: Setting, period: int, peak: float) -> list[float]:
     """NC-17: one period's high level scaled down to ``peak`` with its
-    half-supply crossings preserved. The samples strictly inside the period,
-    beyond the two segments that carry its crossings, move proportionally;
-    the crossing segments do not, so every crossing time is unchanged."""
+    half-supply crossings preserved. Every sample from the start of the rising
+    crossing segment to the end of the falling one is scaled about the level by
+    one factor, which leaves both interpolated crossing times where they were."""
     if not 0 <= period < setting.n:
         raise ValueError(f"period {period} is outside 0..{setting.n - 1}")
     rise_k, next_k, fall_k = setting.period_edges[period]
@@ -315,13 +365,12 @@ def lower_pulse_peak(value: list[float], setting: Setting, period: int, peak: fl
     if fall_k < 0:
         raise ValueError(f"period {period} has no single falling crossing")
     out = list(value)
-    top = max(value[rise_k + 2:fall_k], default=level)
+    top = max(value[rise_k - 1:fall_k + 1], default=level)
     if top <= level:
         raise ValueError(f"period {period} has no high level to lower")
     scale = (peak - level) / (top - level)
-    for k in range(rise_k + 2, fall_k):
-        if out[k] > level:
-            out[k] = level + (out[k] - level) * scale
+    for k in range(rise_k - 1, fall_k + 1):
+        out[k] = level + (out[k] - level) * scale
     return out
 
 
@@ -368,7 +417,7 @@ def setting_summary(s: Setting) -> dict:
         "window_s": list(s.window_s), "window_complete": s.window_complete,
         "trace_end_s": s.trace_end_s, "period_count": s.n, "mean_period_s": s.mean_s,
         "mean_period_bounds_s": list(s.mean_bounds),
-        "rms_ps": s.rms_s * 1e12, "rms_fraction": s.rms_fraction,
+        "rms_ps": s.rms_s * 1e12, "rms_fraction": s.rms_fraction if s.mean_s > 0 else None,
         "rms_bounds_ps": None if s.rms_bounds is None else [b * 1e12 for b in s.rms_bounds],
         "rms_fraction_bounds": list(s.rms_fraction_bounds) if s.rms_fraction_bounds else None,
         "cycle_to_cycle_ps": s.cycle_to_cycle_s * 1e12,
@@ -412,22 +461,20 @@ def record(plan: dict, stimulus: dict, units: dict, *, missing: list[str]) -> di
     if "noise-on" not in analyses:
         rec["r11_verdict"], rec["reason"] = UNRESOLVED, "no_noise_on_unit"
         return rec
+    end_s = min(declared[1], units["noise-on"]["time"][-1])
+    solver_term, solver_basis = solver_term_from(units, point["vdd"] * j["level_fraction"], end_s)
+    # the noise-on settings are enclosed with the same solver term
+    for name in ("noise-on", "noise-on-half"):
+        if name in units:
+            analyses[name] = analyse(units[name]["time"], units[name]["value"], vdd=point["vdd"],
+                                     window_s=declared, nominal_period_s=nominal,
+                                     min_periods=j["min_periods"], solver_s=solver_term)
     on = analyses["noise-on"]
-    half = analyses.get("noise-on-half")
-    solver_term = None
-    if half is not None and half.n == on.n:
-        solver_term = paired_shift(
-            find_crossings(units["noise-on"]["time"], units["noise-on"]["value"], point["vdd"] / 2, "rising"),
-            find_crossings(units["noise-on-half"]["time"], units["noise-on-half"]["value"], point["vdd"] / 2, "rising"))
-    on = analyse(units["noise-on"]["time"], units["noise-on"]["value"], vdd=point["vdd"],
-                 window_s=declared, nominal_period_s=nominal, min_periods=j["min_periods"],
-                 solver_s=solver_term)
-    analyses["noise-on"] = on
     ratios = [s["interval"] for s in stimulus["grade"]["main"]["sources"]]
     k_range = (min(r[0] for r in ratios), max(r[1] for r in ratios))
     in_band = None
     if solver_term is None:
-        in_band_reason = ("the solver term of the crossing enclosure is unbounded: no half-step run; "
+        in_band_reason = (f"the solver term of the crossing enclosure is unbounded ({solver_basis}); "
                           "and the in-band power scale is not a common factor (per-source density "
                           "intervals below), with the timing response not verified linear")
     else:
@@ -447,17 +494,25 @@ def record(plan: dict, stimulus: dict, units: dict, *, missing: list[str]) -> di
                      "omitted_band": {"e_out_fraction": e_out, "reason": omitted_reason},
                      "full_spectrum_fraction": list(full) if full else None,
                      "verdict": verdict, "reason": reason},
-        "r11_verdict": verdict, "reason": reason,
+        "solver_term_basis": solver_basis,
     })
     rec["noise_off"] = setting_summary(analyses["noise-off"]) if "noise-off" in analyses else None
     if "noise-off" in analyses:
         ok, ratio = noise_off_floor(analyses["noise-off"], on, j["limits"]["noise_off_ratio"])
         rec["nc5"] = {"pass": ok, "ratio": ratio, "limit": j["limits"]["noise_off_ratio"]}
+    else:
+        rec["nc5"] = None
     ref = analyses.get("noise-on-half")
-    rec["refinement"] = None if ref is None else {
-        "rms_change": refinement_change(on, ref),
-        "verdict_unchanged": grade(ref, limit_fraction=j["limits"]["fraction"], in_band=in_band,
-                                   e_out=e_out)[0] == verdict}
+    refinement = None
+    if ref is not None:
+        refinement = (refinement_change(on, ref),
+                      grade(ref, limit_fraction=j["limits"]["fraction"], in_band=in_band, e_out=e_out)[0])
+    rec["refinement"] = None if refinement is None else {
+        "rms_change": refinement[0] if math.isfinite(refinement[0]) else None,
+        "verdict_unchanged": refinement[1] == verdict}
+    rec["r11_verdict"], rec["reason"] = compose_verdict(
+        verdict, reason, nc5_pass=None if rec["nc5"] is None else rec["nc5"]["pass"],
+        refinement=refinement, max_change=j["limits"]["half_step_change"])
     nc17 = nc17_control(units["noise-on"], on, point["vdd"], nominal, j["min_periods"], declared)
     rec["nc17"] = nc17
     rec["cost"] = {
@@ -522,7 +577,7 @@ def render(rec: dict) -> str:
             f"(limit 62.5 ps / 0.1 %); cycle-to-cycle {on['cycle_to_cycle_ps']:.2f} ps.",
             f"- Numerical crossing enclosure: RMS in [{on['rms_bounds_ps'][0]:.2f}, {on['rms_bounds_ps'][1]:.2f}] ps "
             f"(largest interpolation half-width {on['max_crossing_half_width_ps']:.3f} ps; solver term "
-            f"{'unbounded, no half-step run' if on['solver_term_ps'] is None else on['solver_term_ps'] + ' ps'}).",
+            f"{'unbounded: ' + rec['solver_term_basis'] if on['solver_term_ps'] is None else on['solver_term_ps'] + ' ps'}).",
             f"- In-band stimulus uncertainty: {'unbounded' if on['in_band']['interval_fraction'] is None else 'bounded'} "
             f"({on['in_band']['reason']}; per-source density ratio {on['in_band']['per_source_density_ratio_min']:.3f} "
             f"to {on['in_band']['per_source_density_ratio_max']:.3f}).",
@@ -541,8 +596,11 @@ def render(rec: dict) -> str:
         nc5 = rec["nc5"]
         lines += ["## NC-5 noise floor (noise off, same netlist and settings)", "",
                   f"- Period count {off['period_count']}; RMS period spread {off['rms_ps']:.3f} ps "
-                  f"({off['rms_fraction'] * 100:.5f} %), {nc5['ratio']:.4f} of the noise-on jitter against "
-                  f"the {nc5['limit']} limit: {'pass' if nc5['pass'] else 'FAIL (R11 unresolved)'}.", ""]
+                  + ("(no mean period), " if off['rms_fraction'] is None
+                     else f"({off['rms_fraction'] * 100:.5f} %), ")
+                  + ("no ratio (a trace is not usable as a floor)" if nc5['ratio'] is None
+                     else f"{nc5['ratio']:.4f} of the noise-on jitter")
+                  + f" against the {nc5['limit']} limit: {'pass' if nc5['pass'] else 'FAIL (R11 unresolved)'}.", ""]
     nc17 = rec.get("nc17")
     if nc17:
         lines += ["## NC-17 low pulse in the jitter trace", "",
@@ -560,7 +618,8 @@ def render(rec: dict) -> str:
                   f"extrapolates to about {cost.get('extrapolated_noise_on_hours', 0):.1f} h for one noise-on unit, "
                   f"beyond the batch fleet's 3600 s job ceiling and this host's rules. R11 is `unresolved`.", ""]
     else:
-        lines += [f"- Half-step run: RMS jitter moved {ref['rms_change'] * 100:+.2f} % "
+        moved = "unmeasurable" if ref['rms_change'] is None else f"{ref['rms_change'] * 100:+.2f} %"
+        lines += [f"- Half-step run: RMS jitter moved {moved} "
                   f"(limit 10 %); verdict unchanged: {ref['verdict_unchanged']}.", ""]
     lines += ["## Open", "",
               "- The full [5, 261] us window (at least 2048 complete periods), the half-step run on it, "

@@ -9,7 +9,9 @@ corner, one code -- and keeps its ``CLK_OUT`` trace under ``DIR``:
   plan's grading solver settings;
 - ``noise-off``: the same deck without the sources (NC-5, and the floor);
 - ``noise-on-half``: ``noise-on`` with the maximum step halved, same
-  stimulus and seed (the Section 7.4 refinement).
+  stimulus and seed (the Section 7.4 refinement);
+- ``noise-off-half``: ``noise-off`` with the maximum step halved; with
+  ``noise-off`` it gives the plan's solver term.
 
 ``python3 -m harness.jitterbench record DIR`` judges the units under ``DIR``
 with :mod:`harness.jitter` and writes the append-only record. The window
@@ -35,7 +37,9 @@ from .runner import ngspice_version
 
 EXPERIMENT = SIM_DIR / "oscillator-jitter"
 STIMULUS = SIM_DIR / "noise-stimulus"
-UNITS = ("noise-on", "noise-off", "noise-on-half")
+UNITS = ("noise-on", "noise-off", "noise-on-half", "noise-off-half")
+# added to the plan after qualification: they point at the run, not at the stimulus
+RUN_POINTERS = ("stimulus_record", "reached_stop_s", "_reached")
 TRACE_FILE = "clk_out.npy"
 META_FILE = "unit.json"
 
@@ -47,6 +51,17 @@ def load_stimulus(record_path: Path) -> dict:
     if rec["status"] != ns.PASS:
         raise RuntimeError(f"stimulus record {rec['record_id']} is {rec['status']}")
     return rec
+
+
+def check_declaration(plan: dict, stimulus: dict) -> None:
+    """The live plan must be the one the stimulus record hashed, apart from
+    the run pointers."""
+    live = {**plan, "jitter": {k: v for k, v in plan["jitter"].items() if k not in RUN_POINTERS}}
+    then = {**stimulus["plan"], "jitter": {k: v for k, v in stimulus["plan"]["jitter"].items()
+                                           if k not in RUN_POINTERS}}
+    if live != then:
+        raise RuntimeError(f"plan.json no longer matches the declaration of stimulus record "
+                           f"{stimulus['record_id']}")
 
 
 def sources_from_record(rec: dict, netlist_text: str) -> list[dict]:
@@ -162,8 +177,11 @@ def cmd_record(args: argparse.Namespace) -> int:
             t, v, meta = load_unit(path)
             units[unit] = {"time": t, "value": v, **meta}
     missing = [u for u in UNITS if u not in units]
-    rec = jitter.record(json.loads((STIMULUS / "plan.json").read_text()), load_stimulus(args.stimulus_record),
-                        units, missing=missing)
+    plan = json.loads((STIMULUS / "plan.json").read_text())
+    stimulus = load_stimulus(args.stimulus_record)
+    check_declaration(plan, stimulus)
+    rec = jitter.record(plan, stimulus, units, missing=missing)
+    rec["stimulus_plan_sha256"] = stimulus["plan_sha256"]
     git = report.git_provenance(REPO_ROOT)
     pdk = find_pdk()
     spice = ngspice_version()

@@ -11,6 +11,9 @@ incomplete window: **R11 is `unresolved`**, not signed off.
 - Reading: 31 periods in [5.015, 7.015] us after `EN`, RMS period jitter
   59.17 ps (0.095 % of the mean period), cycle-to-cycle 76.8 ps. Noise off on
   the same netlist and settings: 0.21 ps (NC-5 passes). NC-17 passes.
+- The RMS estimate from 31 periods has a sampling uncertainty of about
+  7.6 ps (`rms / sqrt(2(n - 1))`), far wider than the numerical enclosure the
+  record prints; do not read 59.17 ps against 62.5 ps as margin.
 - Every bound Section 7.4 needs before a grade is open: the solver term (no
   half-step run), the in-band stimulus scale and the omitted-band
   contribution. The record names each.
@@ -24,9 +27,16 @@ uv run --no-project --with-requirements requirements-noise.txt \
 uv run --no-project --with-requirements requirements-noise.txt \
     python3 -m harness.jitterbench run noise-on-half --out "$PWD/oscillator-jitter/_local/noise-on-half"
 uv run --no-project --with-requirements requirements-noise.txt \
+    python3 -m harness.jitterbench run noise-off-half --out "$PWD/oscillator-jitter/_local/noise-off-half"
+uv run --no-project --with-requirements requirements-noise.txt \
     python3 -m harness.jitterbench record oscillator-jitter/_local \
     --stimulus-record "$PWD/noise-stimulus/records/<record>.json"
 ```
+
+The solver term is the one `plan.json` declares: the largest crossing shift
+between `noise-off` and `noise-off-half`. A quiet trace can miss a
+noise-induced shift (spec NC-31); using the noise-on pair instead needs a new
+declaration. The half-step runs have not been made.
 
 Each unit is one local ngspice process at one corner and code. The stop is
 the plan's `jitter.reached_stop_s` (`sim/noise-stimulus/plan.json`); the
@@ -44,7 +54,7 @@ crossing a period), the composed grade and the NC-5 and NC-17 controls.
 | noise-off | 7.015 us | 219 s | 145819 |
 | noise-on, noise-on-half | 17.015 us | stopped at 3400 s, no output | - |
 
-The 86 inline `PWL` sources (one sample every 2.5 ns, about 77 MB of deck
+The 88 inline `PWL` sources (one sample every 0.25 ns, about 77 MB of deck
 at 7 us) make the noise-on unit about 6.5 times the cost of the noise-free
 one, 203 s against 31 s a simulated microsecond. One noise-on unit over the
 declared window extrapolates to about 15 h on this host, with a deck of

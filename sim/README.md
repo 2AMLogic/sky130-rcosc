@@ -30,7 +30,7 @@ not through the harness's local `run_grid`.
 ## Experiments: `oscillator-jitter/`
 
 The oscillator at one code with the qualified noise sources injected, one
-local unit of each kind (`noise-on`, `noise-off`, `noise-on-half`), read
+local unit of each kind (`noise-on`, `noise-off` and their half-step twins), read
 against the `[5, 261]` us window of spec Section 7.4 over whatever interval
 the units reached; a shorter run is an incomplete window and R11 stays
 `unresolved`. Commands and the measured cost are in

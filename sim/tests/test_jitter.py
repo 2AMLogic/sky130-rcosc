@@ -156,6 +156,86 @@ class GradeTest(unittest.TestCase):
         self.assertAlmostEqual(jt.refinement_change(on, fine), 0.04)
 
 
+class ControlTest(unittest.TestCase):
+    def test_lowered_peak_keeps_off_grid_crossings(self):
+        time, value = jt.synthetic_trace([T] * 120, VDD, start_s=EN, step_s=0.0503e-9)
+        kw = dict(vdd=VDD, window_s=WINDOW, nominal_period_s=T, min_periods=32, level_fraction=0.45)
+        s = jt.analyse(time, value, **kw)
+        low = jt.lower_pulse_peak(value, s, 10, 1.12)
+        for direction in ("rising", "falling"):
+            before = jt.find_crossings(time, value, VDD * 0.45, direction)
+            after = jt.find_crossings(time, low, VDD * 0.45, direction)
+            self.assertEqual(len(before), len(after))
+            self.assertLess(jt.paired_shift(before, after), 1e-18)
+        self.assertEqual(jt.analyse(time, low, **kw).level_failures, [10])
+
+    def test_composed_verdict(self):
+        def compose(verdict, reason="r", nc5=True, ref=(0.04, None)):
+            ref = None if ref is None else (ref[0], ref[1] or verdict)
+            return jt.compose_verdict(verdict, reason, nc5_pass=nc5, refinement=ref, max_change=0.1)
+
+        self.assertEqual(compose(jt.PASS), (jt.PASS, "r"))
+        self.assertEqual(compose(jt.PASS, nc5=False), (jt.UNRESOLVED, "nc5_failed"))
+        self.assertEqual(compose(jt.PASS, nc5=None), (jt.UNRESOLVED, "nc5_not_run"))
+        self.assertEqual(compose(jt.PASS, ref=None), (jt.UNRESOLVED, "half_step_not_run"))
+        self.assertEqual(compose(jt.PASS, ref=(-0.11, None)), (jt.UNRESOLVED, "half_step_change_over_limit"))
+        self.assertEqual(compose(jt.FAIL, "j_lo_above_limit", nc5=False)[0], jt.UNRESOLVED)
+        self.assertEqual(compose(jt.FAIL, "clock_failure:x", nc5=False, ref=None)[0], jt.FAIL)
+        self.assertEqual(compose(jt.FAIL, "clock_failure:x", ref=(0.0, jt.PASS)),
+                         (jt.UNRESOLVED, "half_step_verdict_differs"))
+
+    def test_dead_noise_off_trace_is_not_a_floor(self):
+        on = full_swing_setting()
+        dead = jt.analyse([0.0, 1e-4], [0.0, 0.0], vdd=VDD, window_s=WINDOW, nominal_period_s=T,
+                          min_periods=32)
+        self.assertEqual(jt.noise_off_floor(dead, on), (False, None))
+
+
+class RecordTest(unittest.TestCase):
+    PLAN = {"dut": {"path": "x", "sha256": "y"}, "generator": {"seed": 1},
+            "point": {"corner": "tt", "temp_c": 25, "vdd": VDD, "load_f": 2e-14, "trim_code": 139},
+            "jitter": {"en_rise_s": EN, "window_after_en_s": [5e-6, 5e-6 + 64 * T], "min_periods": 32,
+                       "level_fraction": 0.5,
+                       "limits": {"fraction": 0.001, "noise_off_ratio": 0.1, "half_step_change": 0.1}}}
+    STIMULUS = {"record_id": "s", "grade": {"main": {"sources": [{"interval": [0.9, 1.1]}]}}}
+
+    def unit(self, count=200, jitter_s=0.0, shift=0.0, dead=False):
+        time, value = jt.synthetic_trace(periods(count, lambda i: jitter_s * (1 if i % 2 else -1)),
+                                         VDD, start_s=EN + shift)
+        if dead:
+            value = [0.0] * len(value)
+        return {"time": time, "value": value, "trace_end_s": time[-1], "stop_s": time[-1], "noise": True,
+                "tmax_s": 2e-10, "solver": {}, "runtime_s": 1.0, "samples": len(time), "sources": 0,
+                "deck_sha256": "", "deck_bytes": 0, "ngspice": "", "record_id": "r"}
+
+    def record(self, **units):
+        units = {k.replace("_", "-"): v for k, v in units.items()}
+        rec = jt.record(self.PLAN, self.STIMULUS, units, missing=[])
+        json.dumps(rec, allow_nan=False)
+        rec["record_id"] = "r"
+        jt.render(rec)
+        return rec
+
+    def test_solver_term_comes_from_the_noise_off_pair(self):
+        rec = self.record(noise_on=self.unit(jitter_s=2e-12), noise_off=self.unit(),
+                          noise_off_half=self.unit(shift=3e-12))
+        self.assertEqual(rec["noise_on"]["solver_term_ps"], "3.000")
+        rec = self.record(noise_on=self.unit(jitter_s=2e-12), noise_off=self.unit(),
+                          noise_on_half=self.unit(jitter_s=2e-12))
+        self.assertIsNone(rec["noise_on"]["solver_term_ps"])
+
+    def test_mismatched_pair_leaves_the_term_unbounded(self):
+        for half, why in ((self.unit(count=150), "crossing counts"), (self.unit(count=90), "stops before")):
+            rec = self.record(noise_on=self.unit(jitter_s=2e-12), noise_off=self.unit(), noise_off_half=half)
+            self.assertIsNone(rec["noise_on"]["solver_term_ps"])
+            self.assertIn(why, rec["solver_term_basis"])
+            self.assertEqual(rec["r11_verdict"], jt.UNRESOLVED)
+
+    def test_dead_noise_off_unit_is_recorded_as_a_failed_nc5(self):
+        rec = self.record(noise_on=self.unit(jitter_s=2e-12), noise_off=self.unit(dead=True))
+        self.assertEqual(rec["nc5"], {"pass": False, "ratio": None, "limit": 0.1})
+
+
 class PlanTest(unittest.TestCase):
     def test_plan_declares_the_run_before_it_is_graded(self):
         plan = json.loads((REPO_ROOT / "sim/noise-stimulus/plan.json").read_text())
