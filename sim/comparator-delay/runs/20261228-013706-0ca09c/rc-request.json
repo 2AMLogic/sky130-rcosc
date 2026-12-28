@@ -1,0 +1,99 @@
+{
+  "netlist": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-55/sim/comparator-delay/_klt/nominal/rc/frozen/ramp.spice",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          {
+            "lib": "libs.tech/combined/sky130.lib.spice",
+            "section": "tt"
+          }
+        ]
+      }
+    ],
+    "temperature_c": [
+      25.0
+    ],
+    "supply_v": {
+      "vvdd": [
+        1.8,
+        1.8
+      ],
+      "vt0": [
+        1.8,
+        1.8
+      ],
+      "vt1": [
+        0.0,
+        0.0
+      ],
+      "vt2": [
+        1.8,
+        1.8
+      ],
+      "vt3": [
+        1.8,
+        1.8
+      ],
+      "vt4": [
+        1.8,
+        1.8
+      ],
+      "vt5": [
+        1.8,
+        1.8
+      ],
+      "vt6": [
+        1.8,
+        1.8
+      ],
+      "vt7": [
+        0.0,
+        0.0
+      ],
+      "vchg": [
+        0.0,
+        1.8
+      ]
+    }
+  },
+  "options": {
+    "stage_model_inputs": false,
+    "ngspice_init": [
+      "set numdgt=10"
+    ],
+    "keep_artifacts": true,
+    "portable_artifacts": true,
+    "waveforms": true,
+    "waveform_vectors": [
+      "v(cap)",
+      "v(drv)",
+      "i(vcap)"
+    ],
+    "save_vectors": [
+      "v(cap)",
+      "v(drv)",
+      "i(vcap)"
+    ],
+    "ngspice_options": {
+      "reltol": 0.0001
+    },
+    "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "timeout_s": 5400
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "0.05n 2.08u 0 0.05n"
+  },
+  "measurements": [
+    {
+      "name": "vcap_max",
+      "expr": "vecmax(v(cap))"
+    }
+  ]
+}

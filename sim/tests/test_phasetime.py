@@ -282,6 +282,76 @@ class RecordTests(unittest.TestCase):
             self.record()
 
 
+def envelope(**kwargs):
+    """The record ``phasetime.record`` assembles, judged on synthetic waves
+    whose core drive stands in for ``CLK_OUT``."""
+    time, waves = synthetic(**kwargs)
+    waves.update({"v(clk_out)": waves["v(drv)"], "v(en)": [0.0 if t < STEP else VDD for t in time]})
+    with mock.patch.object(pt, "WINDOW_S", WINDOW):
+        settings = {label: {"analysis": analysis, "reltol": reltol, "max_timestep_s": pt.MAX_STEP_S[label],
+                            **pt.analyse(time, waves, VDD, PROBES)}
+                    for label, (analysis, reltol) in pt.SETTINGS.items()}
+    judged = pt.verdict(settings)
+    return {"record_id": "test", "status": judged["status"], "backend": "local", "corner": "tt",
+            "code": pt.CODE, "extra": {"dut": {"sha256": "0" * 64}}, "checks": judged["checks"],
+            "period_change_fraction": judged["period_change_fraction"],
+            "delay_share_vs_estimate": judged["delay_share_vs_estimate"],
+            "delay_sensitivity": judged["delay_sensitivity"], "settings": settings,
+            "ramp_law": {"formula": "t = R*C*ln(...)", "source": "synthetic"}}
+
+
+class RenderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rec = envelope()
+        cls.text = pt.render(cls.rec)
+
+    def test_latch_and_driver_are_distinct_intervals(self):
+        for label, setting in self.rec["settings"].items():
+            for phase in "HL":
+                phase_times = setting["phases"][phase]
+                self.assertAlmostEqual(phase_times["latch_after_decision_s"], 0.2e-9, delta=3e-12)
+                self.assertAlmostEqual(phase_times["switch_s"] - phase_times["latch_after_decision_s"],
+                                       0.2e-9, delta=3e-12)
+                self.assertLessEqual(phase_times["delay_min_s"], phase_times["delay_max_s"])
+                self.assertAlmostEqual(phase_times["v_trip_first"], phase_times["v_trip_last"])
+        for title in ("H: latch after decision (ns)", "L: driver after latch (ns)",
+                      "H: comparator delay min / max (ns)", "B = delay_H + delay_L (ns)",
+                      "A = T_core - B (ns)", "trip voltage drift, first to last cycle"):
+            self.assertIn(title, self.text)
+        self.assertIn("| +0.000 mV |", self.text)
+
+    def test_delay_sensitivity_states_section_5_with_its_assumption(self):
+        d = self.rec["settings"]["tight"]["delay_share"]
+        plus = self.rec["delay_sensitivity"]["+1"]
+        self.assertAlmostEqual(plus["first_order_df_f"], -d)
+        self.assertAlmostEqual(plus["finite_df_f"], 1.0 / (1.0 + d) - 1.0)
+        self.assertIn("## Delay sensitivity (spec Section 5)", self.text)
+        self.assertIn("`df/f = -d * dB/B`", self.text)
+        self.assertIn("hold `A` fixed", self.text)
+        self.assertIn("records no measurement", self.text)
+        self.assertAlmostEqual(pt.delay_sensitivity(0.2)["-0.5"]["finite_df_f"], 1 / 0.9 - 1)
+
+    def test_window_limitations_name_the_settling_and_the_cycle_count(self):
+        self.assertIn("## Limitations of this window", self.text)
+        self.assertIn(f"`v(refp)` reads {REFP:.4f} V at the window start and {REFP:.4f} V at its end",
+                      self.text)
+        self.assertIn("settled to the resolution of this record", self.text)
+        self.assertIn(f"against Section 7.1's minimum of {pt.MIN_CYCLES}", self.text)
+        self.assertIn("not Section 7.1's [5 us, H >= 21 us]", self.text)
+        failed = pt.render({**envelope(), "checks": {**self.rec["checks"],
+                                                     "period_change_below_0.05pct": False}})
+        self.assertIn("solver-convergence check failed", failed)
+        drifting = envelope()
+        base = drifting["settings"]["base"]
+        base["reference_at_window_v"]["v(refp)"] = [1.162, 1.187]
+        base["phases"]["H"].update(v_trip_first=1.168, v_trip_last=1.190)
+        unsettled = pt.render(drifting)
+        self.assertIn("(+25.00 mV)", unsettled)
+        self.assertIn("not steady-state cycles and the mean core period is not a settled period",
+                      unsettled)
+
+
 class VerdictTests(unittest.TestCase):
     def test_residual_and_convergence_fail_the_record(self):
         def setting(period, ok):

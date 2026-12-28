@@ -74,8 +74,10 @@ design arithmetic and estimates, not recorded results:
 - **The design does not claim R6** (held-code frequency within ±2.5 %). The
   xhrpoly timing resistor alone drifts about -5.8 % at 125 °C and +2.8 % at
   -40 °C.
-- Comparator delay is estimated at 14-23 % of the core period, and is the
-  dominant supply- and temperature-sensitive term.
+- Comparator delay is measured at 17.9 % of the core period at the nominal
+  point (14-23 % was the estimate; the phase-time record fails its timing
+  and solver-convergence checks), and is the dominant supply- and
+  temperature-sensitive term.
 - Trim headroom at the fast passive extreme (`ll`) is unverified and may not
   exist.
 - At `tt_ll`, steps near code 0 are expected to exceed the proposed 80 kHz
@@ -109,10 +111,17 @@ trim range cannot clip ([CLAUDE.md](CLAUDE.md)).
 
 Beside that chain, two spec checks are outstanding:
 
-- **Comparator delay share and core phase times (#30, closed; record not yet
-  run).** PR #35 (merged) added the extractor and benches but no record. #30 was
-  closed automatically on that merge. The record still has to be run and
-  committed, which needs #30 reopened or a follow-up issue.
+- **Comparator delay share and core phase times (#30, closed; record run by
+  #55).** PR #35 (merged) added the extractor and benches; the record is
+  [20261228-013706-0ca09c](sim/comparator-delay/records/20261228-013706-0ca09c.md),
+  schematic level and nominal only, status `fail`: `d` is 17.9 %, within the
+  estimate, but the ramp-law residual (-0.195 % / -0.077 %) misses the 0.05 %
+  bound at both solver settings and the mean core period moves -0.224 %
+  between them against the 0.05 % limit, so the point's R6 evidence is
+  incomplete. The window is `[1, 3]` us after `EN`, not Section 7.1's, and
+  the references are still settling across it. A converged rerun at the
+  oscillator benches' declared tolerances, and the same record on the other
+  corners, have no issue yet.
 - **Transient-noise stimulus for the R11 jitter row (#31).** A stimulus is
   qualified at the nominal point, code 125
   ([record](sim/noise-stimulus/records/20261225-174640-ae13942.md)). R11 is not
@@ -161,7 +170,8 @@ Only what the repository already rules out:
    vehicle? No issue exists for layout or any later step.
 2. [spec/target-spec.md](spec/target-spec.md#11-risks-and-open-items) lists
    harness gaps against the proposed spec. Joint corner composition has landed
-   (#14), the phase-time probes landed with PR #35 (their record has not run), and
+   (#14), the phase-time probes landed with PR #35 and their nominal record ran
+   (#55, `fail`: see Next), and
    #31 covers the jitter stimulus. #16 leaves the remaining gaps out of scope,
    so its results are characterization and not a row signoff. When should the rest be closed, and under which
    issues?
