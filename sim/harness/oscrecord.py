@@ -25,7 +25,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from . import klt_sim
-from .cornerprobe import executed_model_digests, retain_report
+from .cornerprobe import executed_model_digests, retain_bytes
 from .corners import Corner, CornerLibrary, PvtPoint
 from .pdk import SIM_DIR, _load_config
 from .report import record_exists
@@ -674,26 +674,28 @@ def _ranges(codes: Sequence[int]) -> str:
     return ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in out) or "none"
 
 
-def _stem(report_path: Path) -> str:
+def _stem(report: klt_sim.Capture) -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + hashlib.sha256(
-        Path(report_path).read_bytes()).hexdigest()[:6]
+        report.raw).hexdigest()[:6]
 
 
-def _store(report_path: Path, experiment_dir: Path, rec: dict,
-           companions: Mapping[str, Path] | None = None, portable_paths: bool = False) -> Path:
+def _store(report: klt_sim.Capture, experiment_dir: Path, rec: dict,
+           companions: Mapping[str, klt_sim.Capture] | None = None, portable_paths: bool = False) -> Path:
     """Keep the report under ``runs/``, its home directory redacted
-    (:func:`harness.cornerprobe.retain_report`), each ``companions`` file
-    (name to path) beside it the same way, and ``rec`` under ``records/``;
-    returns the records directory."""
+    (:func:`harness.cornerprobe.retain_bytes`), each ``companions`` file
+    (name to capture) beside it the same way, and ``rec`` under ``records/``;
+    returns the records directory. Every file is written from the bytes its
+    capture read, so a retained copy is the file the record was judged on
+    whatever replaces it on disk after that read."""
     stem = rec["record_id"]
     records = experiment_dir / "records"
     runs = experiment_dir / "runs"
     records.mkdir(parents=True, exist_ok=True)
     runs.mkdir(parents=True, exist_ok=True)
     (runs / stem).mkdir()
-    for name, path in {"klt-report.json": report_path, **(companions or {})}.items():
-        path = Path(path)
-        redacted = retain_report(path, runs / stem / name, staging_dir=path.parent if portable_paths else None)
+    for name, captured in {"klt-report.json": report, **(companions or {})}.items():
+        redacted = retain_bytes(captured.raw, runs / stem / name,
+                                staging_dir=captured.path.parent if portable_paths else None)
         if name == "klt-report.json":
             rec["report_redacted"] = redacted
     (records / f"{stem}.json").write_text(json.dumps(rec, indent=2) + "\n")
@@ -987,28 +989,30 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
     carries spec Section 7.3's numerical check for every requested code.
     Both reports and requests are retained. An incomplete pair is refused
     before writing any files. By default the bench is loaded from the experiment."""
-    report = klt_sim.read_report(report_path)
+    main = klt_sim.read_report(report_path)
+    report = main.body
     if refined_report_path is not None:
         tb = tb or load(experiment_dir)
         extra = {**(extra or {}), "dut": tb.dut, "netlist_sha256": tb.netlist_sha256}
     source = provenance_of(report, point, backend, extra=extra)
     backend = source["backend"]
-    companions = {}
+    companions: dict[str, klt_sim.Capture] = {}
     numerical = None
     if refined_report_path is not None:
-        refined_report = klt_sim.read_report(refined_report_path)
+        refined = klt_sim.read_report(refined_report_path)
+        refined_report = refined.body
         provenance_of(refined_report, point, backend, extra=extra)
         default_path = staged_request(report_path)
         refined_path = staged_request(refined_report_path)
-        default_request = json.loads(default_path.read_text())
-        refined_request = json.loads(refined_path.read_text())
-        settings = verify_pair(tb, report, refined_report, default_request, refined_request,
+        default_request = klt_sim.read_json(default_path)
+        refined_request = klt_sim.read_json(refined_path)
+        settings = verify_pair(tb, report, refined_report, default_request.body, refined_request.body,
                                solver="refined-currents", corner=point.corner)
-        previous = timing_readings(report, default_request, point, "default")
-        rerun = timing_readings(refined_report, refined_request, point, "refined")
+        previous = timing_readings(report, default_request.body, point, "default")
+        rerun = timing_readings(refined_report, refined_request.body, point, "refined")
         numerical = numerical_check(previous, rerun, settings, core_probes=reads_core_probes(tb))
-        companions = {"default-request.json": default_path, "refined-klt-report.json": refined_report_path,
-                      "refined-request.json": refined_path}
+        companions = {"default-request.json": default_request, "refined-klt-report.json": refined,
+                      "refined-request.json": refined_request}
     # Without a bench (a bare report), the record cannot know which probes
     # the run was asked for, and carries neither the core reading nor its grade.
     units = [timing_of(u, point.vdd, standby_probes=tb is not None and reads_core_probes(tb))
@@ -1016,7 +1020,7 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
     ok = all(u["status"] == "pass" and all(v is True for v in u["comparisons"].values())
              for u in units)
     status = "error" if not units else ("pass" if ok else "fail")
-    stem = _stem(report_path)
+    stem = _stem(main)
     rec = {
         "record_id": stem,
         "stage": "schematic",
@@ -1030,7 +1034,7 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
         **({"judged_by": judged_by} if judged_by else {}),
     }
     markdown = _timing_markdown(stem, status, backend, point, units, numerical)
-    records = _store(report_path, experiment_dir, rec, companions=companions, portable_paths=bool(companions))
+    records = _store(main, experiment_dir, rec, companions=companions, portable_paths=bool(companions))
     (records / f"{stem}.md").write_text(markdown)
     return records / f"{stem}.json", rec
 
@@ -1104,7 +1108,8 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
     request ran under: it is kept beside the report (redacted) and its
     per-member outcome is summarised under ``fleet.set``.
     """
-    report = json.loads(Path(report_path).read_text())
+    main = klt_sim.read_json(report_path)
+    report = main.body
     source = provenance_of(report, point, backend, extra=extra)
     backend = source["backend"]
     units = report.get("corners", [])
@@ -1125,9 +1130,10 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
     status = "error" if not codes else ("pass" if ok else "fail")
     # two separate facts: units the fleet left unrun, and the set this ran under
     unrun = fleet_state(report)
-    envelope = None if set_report is None else set_summary(json.loads(Path(set_report).read_text()))
+    set_read = None if set_report is None else klt_sim.read_json(set_report)
+    envelope = None if set_read is None else set_summary(set_read.body)
     fleet = {**(unrun or {}), **({"set": envelope} if envelope else {})}
-    stem = _stem(report_path)
+    stem = _stem(main)
     rec = {
         "record_id": stem,
         "stage": "schematic",
@@ -1142,8 +1148,8 @@ def record(report_path: Path, experiment_dir: Path, *, full: bool, point: PvtPoi
         "judge": verdict,
         **({"judged_by": judged_by} if judged_by else {}),
     }
-    records = _store(report_path, experiment_dir, rec,
-                     companions={"set-report.json": set_report} if set_report is not None else None)
+    records = _store(main, experiment_dir, rec,
+                     companions={"set-report.json": set_read} if set_read is not None else None)
     rows = "\n".join(f"| {k} | {codes[int(k)] / 1e6:.4f} |" for k in sorted(codes, key=int))
     comparisons = "\n".join(f"| {k} | {v} |" for k, v in verdict["comparisons"].items())
     if not codes:
@@ -1212,9 +1218,10 @@ def merged_manifest(report_path: Path, setting: str = "default") -> Path | None:
     return next((here / name for name in names if (here / name).is_file()), None)
 
 
-def verify_manifest(path: Path, report: Mapping) -> None:
-    """Match the ordered shard pins and corner lists emitted by klt sim-merge."""
-    manifest = json.loads(path.read_text())
+def verify_manifest(captured: klt_sim.Capture, report: Mapping) -> None:
+    """Match the ordered shard pins and corner lists emitted by klt sim-merge
+    against the manifest as read, the copy the record retains."""
+    path, manifest = captured.path, captured.body
     merge = report["merge"]
     shards = manifest.get("shards")
     if (manifest.get("schema_version") != 1 or merge.get("schema_version") != 1
@@ -1324,31 +1331,35 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
     extra = {"dut": tb.dut, "netlist_sha256": tb.netlist_sha256}
     if supersedes and (not record_exists(experiment_dir, supersedes[0]) or not supersedes[1].strip()):
         raise ValueError("--supersedes needs an existing record ID and the reason for replacing it")
-    report = json.loads(Path(report_path).read_text())
-    refined_report = json.loads(Path(refined_report_path).read_text())
+    main = klt_sim.read_json(report_path)
+    report = main.body
+    refined = klt_sim.read_json(refined_report_path)
+    refined_report = refined.body
     source = provenance_of(report, point, backend, extra=extra)
     provenance_of(refined_report, point, source["backend"], extra=extra)
-    requests = {"default-request.json": staged_request(report_path),
-                "refined-request.json": staged_request(refined_report_path)}
-    companions = {**requests, "refined-klt-report.json": refined_report_path}
+    requests = {name: klt_sim.read_json(path) for name, path in (
+        ("default-request.json", staged_request(report_path)),
+        ("refined-request.json", staged_request(refined_report_path)))}
+    companions: dict[str, klt_sim.Capture] = {**requests, "refined-klt-report.json": refined}
     manifests = []
     for setting, body, path in (("default", report, report_path),
                                 ("refined", refined_report, refined_report_path)):
         if "merge" not in body:
             continue
-        manifest = merged_manifest(path, setting)
-        if manifest is None:
+        manifest_path = merged_manifest(path, setting)
+        if manifest_path is None:
             label = "merged refined report" if setting == "refined" else "merged report"
             raise ValueError(f"a {label} needs its {klt_sim.MERGE_MANIFEST} beside it")
-        if any(manifest.samefile(other) for other, _ in manifests):
+        if any(manifest_path.samefile(other.path) for other, _ in manifests):
             raise ValueError("the merged default and refined reports each need their own manifest: "
                              "stage the two merges in separate directories")
+        manifest = klt_sim.read_json(manifest_path)
         manifests.append((manifest, body))
         name = klt_sim.MERGE_MANIFEST if setting == "default" else "refined-" + klt_sim.MERGE_MANIFEST
         companions[name] = manifest
     for manifest, body in manifests:
         verify_manifest(manifest, body)
-    default_request, refined_request = (json.loads(path.read_text()) for path in requests.values())
+    default_request, refined_request = (request.body for request in requests.values())
     settings = verify_pair(tb, report, refined_report, default_request, refined_request, solver="refined",
                            corner=point.corner)
     units = report.get("corners", [])
@@ -1371,7 +1382,7 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
     ok = bool(default_codes) and bool(refined_codes) and not problems and all(
         v is True for v in verdict["comparisons"].values())
     status = "pass" if ok else ("error" if not (default_codes and refined_codes) else "fail")
-    stem = _stem(report_path)
+    stem = _stem(main)
     rec = {
         "record_id": stem,
         "stage": "schematic",
@@ -1391,7 +1402,7 @@ def record_convergence(report_path: Path, refined_report_path: Path, tb: Testben
         **({"fleet": unrun} if unrun else {}),
         **({"judged_by": judged_by} if judged_by else {}),
     }
-    records = _store(report_path, experiment_dir, rec, companions=companions, portable_paths=True)
+    records = _store(main, experiment_dir, rec, companions=companions, portable_paths=True)
     change = check["max_abs_period_change"]
     default = verdict["point_estimates"]["default"]
     refined = verdict["point_estimates"]["refined"]

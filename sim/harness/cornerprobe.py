@@ -193,15 +193,23 @@ def redact_home(text: str) -> str:
 
 
 def retain_report(report_path: Path, target: Path, *, staging_dir: Path | None = None) -> bool:
-    """Copy the report into the bundle with its home directory redacted
-    (:func:`redact_home`); returns whether anything was replaced.
+    """Copy the report into the bundle from disk, redacted as
+    :func:`retain_bytes` keeps the bytes a record read; returns whether
+    anything was replaced. The raw report stays in place."""
+    return retain_bytes(report_path.read_bytes(), target, staging_dir=staging_dir)
+
+
+def retain_bytes(raw: bytes, target: Path, *, staging_dir: Path | None = None) -> bool:
+    """Keep the report ``raw``, the bytes it was read as, in ``target`` with
+    its home directory redacted (:func:`redact_home`); returns whether
+    anything was replaced.
 
     ``klt sim --portable-paths`` keeps the client's binary path out of a
     batch report but not a local one, and a committed report must not name
     the machine it ran on. A supplied staging directory is replaced by
-    ``$REQUEST_DIR`` in local artifact paths. The raw report stays in place.
+    ``$REQUEST_DIR`` in local artifact paths.
     """
-    text = report_path.read_text()
+    text = raw.decode("utf-8")
     portable = text
     if staging_dir is not None:
         portable = text.replace(str(staging_dir.resolve()) + "/", "$REQUEST_DIR/")
@@ -457,7 +465,7 @@ def check(
     composed_selection = (
         None if selection is None else [name for name in names if JOINT[name].composed]
     )
-    report = read_report(report_path)
+    report = read_report(report_path).body
     banner = engine_banner(report)
     pins = toolchain_mod.load_pins()
     drifts = toolchain_mod.check(pdk.version, banner, sys.version.split()[0], pins)

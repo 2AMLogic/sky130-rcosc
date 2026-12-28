@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import math
 import tempfile
@@ -13,6 +14,7 @@ from unittest import mock
 from harness import phasetime as pt
 from harness.corners import PvtPoint, resolve_corners
 from harness.testbench import load
+from tests.readonce import replaced_after_first_read
 
 SIM_DIR = Path(__file__).resolve().parents[1]
 VDD, R, C = 1.8, 8000.0, 1.7e-12
@@ -265,6 +267,20 @@ class RecordTests(unittest.TestCase):
         self.assertFalse(saved["checks"]["at_least_64_core_periods"])
         self.assertIn("claims no spec-row signoff", path.with_suffix(".md").read_text())
         self.assertTrue((self.root / "exp" / "runs" / rec["record_id"] / "tight-report.json").is_file())
+
+    def test_a_report_replaced_after_its_read_is_judged_named_and_kept_as_read(self):
+        """The record ID's digest suffix and the retained reports come from
+        the one read of each report: the base and tight reports replaced on
+        disk right after their reads are named and kept as they were read."""
+        base, tight = (self.root / "run" / label / "report.json" for label in ("base", "tight"))
+        original = {p: p.read_text() for p in (base, tight)}
+        with replaced_after_first_read(base, "{}"), replaced_after_first_read(tight, "{}"):
+            _, rec = self.record()
+        self.assertEqual((base.read_text(), tight.read_text()), ("{}", "{}"))
+        self.assertEqual(rec["record_id"][-6:], hashlib.sha256(original[base].encode()).hexdigest()[:6])
+        bundle = self.root / "exp" / "runs" / rec["record_id"]
+        self.assertEqual((bundle / "klt-report.json").read_text(), original[base])
+        self.assertEqual((bundle / "tight-report.json").read_text(), original[tight])
 
     def test_another_code_is_refused(self):
         self.relabel("tight", "vt1=0.000", "vt1=1.800")

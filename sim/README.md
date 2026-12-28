@@ -227,7 +227,13 @@ Timing and paired convergence records reject this option.
 `osc-record` checks the report's deck digest against the selected testbench
 with its embedded DUT. It reads the backend from the report and checks each
 unit's process, supply and temperature against the selected corner. The retained
-report has the home directory redacted to `$HOME`. A report whose units never ran (a
+report has the home directory redacted to `$HOME`. Each report, and each
+companion a record both checks and keeps (a timing or convergence pair's
+requests and refined report, the merge manifest, the batch-set envelope), is
+read once: the verdict, the record ID's digest suffix and the retained copy
+all come from that read, so a file replaced on disk afterwards cannot split
+one from the others. `phase-record` keeps its three reports the same way. A
+report whose units never ran (a
 refused launch, a lost shard) is recorded `error` with `report_problems`
 grouped by cause and a `fleet` block holding the run's own account of what
 was left unrun. What a record is asked depends on the corner and the sweep:

@@ -15,8 +15,9 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from harness import cli, klt_sim, oscrecord, targets, testbench
+from harness import cli, cornerprobe, klt_sim, oscrecord, targets, testbench
 from harness.corners import Corner, PvtPoint
+from tests.readonce import replaced_after_first_read
 
 SIM = Path(__file__).resolve().parents[1]
 POINT = PvtPoint(Corner("tt", ("tt",)), 25, 1.8)
@@ -116,6 +117,32 @@ class OscRecordCliTest(unittest.TestCase):
                 self.assertTrue(all(u["comparisons"]["R10_core_stopped"] for u in replay["units"]))
                 self.assertEqual(path.with_suffix(".md").read_text().replace(path.stem, stem),
                                  (SIM / "oscillator-timing/records" / f"{stem}.md").read_text())
+
+    def test_a_sweep_replaced_after_its_first_read_is_recorded_as_read(self):
+        """The verdict, the record ID's digest suffix and the retained report
+        come from the one read of the report: a full sweep replaced on disk
+        right after that read (here by one that reads 14 MHz at code 140) is
+        judged, named and kept as it was read."""
+        body = report(*(unit(c, f_clk=f, voh=1.8, vol=0.0) for c, f in sweep(range(256)).items()))
+        body["environment"]["netlist_sha256"] = testbench.load(SIM / "oscillator").netlist_sha256
+        original = json.dumps(body)
+        replaced = json.dumps(report(*(unit(c, f_clk=f, voh=1.8, vol=0.0)
+                                       for c, f in shifted(range(256), 0.875).items())))
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.json"
+            report_path.write_text(original)
+            out = self.root / "sim/oscillator"
+            stdout = io.StringIO()
+            with replaced_after_first_read(report_path, replaced), redirect_stdout(stdout):
+                rc = cli.main(["osc-record", str(out / "testbench/tb.json"), str(report_path), "--corners", "tt"])
+            self.assertEqual(rc, 0)
+            self.assertEqual(report_path.read_text(), replaced)
+            path = Path(stdout.getvalue().split("record: ")[1].split(" (")[0])
+            rec = json.loads(path.read_text())
+            self.assertEqual((rec["status"], rec["judge"]["code_opt"], rec["codes"]["140"]), ("pass", 140, 16e6))
+            self.assertEqual(rec["record_id"][-6:], hashlib.sha256(original.encode()).hexdigest()[:6])
+            self.assertNotEqual(rec["record_id"][-6:], hashlib.sha256(replaced.encode()).hexdigest()[:6])
+            self.assertEqual((out / "runs" / rec["record_id"] / "klt-report.json").read_text(), original)
 
     def test_mode_must_match_the_experiment_before_recording(self):
         timing = SIM / "oscillator-timing/runs/20261224-100430-806fb1/klt-report.json"
@@ -294,6 +321,24 @@ class OscRecordTest(unittest.TestCase):
         self.assertIn("member 0 `tt.request.json` ok, 1 job(s)", markdown)
         for claim in ("never ran", "## Fleet", "--resume"):
             self.assertNotIn(claim, markdown)
+
+    def test_a_set_envelope_replaced_after_its_read_is_kept_as_summarised(self):
+        """The set summary and the retained envelope come from the one read
+        of the envelope: one replaced on disk right after that read is
+        summarised and kept as it was read."""
+        envelope = {"request_count": 1, "requests": [
+            {"index": 0, "request": "tt.request.json", "status": "ok", "exit_code": 0, "job_ids": ["klt-sim-a"]}]}
+        body = report(*[unit(c, f_clk=f, voh=1.8, vol=0.0) for c, f in sweep(range(256)).items()],
+                      backend="batch")
+        with tempfile.TemporaryDirectory() as tmp:
+            set_report = Path(tmp) / "set-report.json"
+            set_report.write_text(json.dumps(envelope))
+            with replaced_after_first_read(set_report, json.dumps({"request_count": 0, "requests": []})):
+                _, rec = self.write(tmp, body, full=True, set_report=set_report)
+            self.assertEqual(json.loads(set_report.read_text()), {"request_count": 0, "requests": []})
+            self.assertEqual(rec["fleet"]["set"]["members"][0]["job_ids"], ["klt-sim-a"])
+            kept = (Path(tmp) / "runs" / rec["record_id"] / "set-report.json").read_text()
+            self.assertEqual(json.loads(kept), envelope)
 
     def test_mislabelled_run_is_refused(self):
         body = report(unit(3, f_clk=16e6))
@@ -519,6 +564,27 @@ class TimingNumericalCheckTest(unittest.TestCase):
                 home / "default" / "klt-report.json", home / "plain", point=POINT, claim=self.bench.claim,
                 extra={"dut": self.bench.dut, "netlist_sha256": self.bench.netlist_sha256})
             self.assertNotIn("numerical_check", plain)
+
+    def test_a_refined_report_or_request_replaced_after_its_read_is_kept_as_verified(self):
+        """The retained refined report and both requests are the ones the
+        pair was verified against: each replaced on disk right after its
+        read stays under ``runs/`` as it was read, redacted as before."""
+        for setting, name, staged in (("refined", "refined-klt-report.json", "refined-klt-report.json"),
+                                      ("default", "default-request.json", "oscillator-timing.request.json"),
+                                      ("refined", "refined-request.json", "oscillator-timing.request.json")):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                self.stage(home, "default", "default")
+                self.stage(home, "refined", "refined-currents", scale=1.001)
+                target = home / setting / staged
+                with replaced_after_first_read(target, "{}") as first:
+                    path, rec = self.record(home)
+                self.assertEqual(rec["status"], "pass")
+                self.assertEqual(target.read_text(), "{}")
+                expected = home / "expected.json"
+                cornerprobe.retain_bytes(first[0], expected, staging_dir=target.parent)
+                kept = path.parent.parent / "runs" / rec["record_id"] / name
+                self.assertEqual(kept.read_text(), expected.read_text())
 
     def test_the_rerun_must_be_the_bench_at_a_refined_setting(self):
         def refuses(home, message):
@@ -1832,6 +1898,28 @@ class ConvergenceTest(unittest.TestCase):
                 self.retained_fast_passive(home, both, batch=True)
             self.assertFalse((home / "oscillator-convergence" / "records").exists())
 
+    def test_a_request_or_manifest_replaced_after_its_read_is_kept_as_verified(self):
+        """The retained requests and manifest are the ones the pair was
+        verified against: each replaced on disk right after its read stays
+        under ``runs/`` as it was read."""
+        for name in ("default-request.json", "refined-request.json"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                with replaced_after_first_read(home / name, "{}") as first:
+                    path, rec = self.retained_fast_passive(home, lambda setting, body: None)
+                self.assertEqual(json.loads((home / name).read_text()), {})
+                kept = (path.parent.parent / "runs" / rec["record_id"] / name).read_text()
+                self.assertEqual(json.loads(kept), json.loads(first[0]))
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            replaced = json.dumps({"schema_version": 1, "shards": []})
+            with replaced_after_first_read(home / klt_sim.MERGE_MANIFEST, replaced) as first:
+                path, rec = self.merged_default(home)
+            self.assertEqual((home / klt_sim.MERGE_MANIFEST).read_text(), replaced)
+            self.assertEqual(rec["merge"]["shard_count"], 2)
+            kept = (path.parent.parent / "runs" / rec["record_id"] / klt_sim.MERGE_MANIFEST).read_text()
+            self.assertEqual(kept, first[0].decode())
+
 
 class MergedMembersTest(unittest.TestCase):
     """Staging the ``klt sim-merge`` of one corner's single-job members."""
@@ -2068,16 +2156,8 @@ class MergedMembersTest(unittest.TestCase):
             fleet = [self.fleet_run(json.loads(path.read_text())) for _, path in (lo, hi)]
             hi[1].write_text(json.dumps(fleet[1]))  # lo's report on disk still names no worker
             out = home / "merged"
-            read_text = Path.read_text
-
-            def read_then_replace(path, *args, **kwargs):
-                text = read_text(path, *args, **kwargs)
-                if path == lo[1]:
-                    path.write_text(json.dumps(fleet[0]))
-                return text
-
             error = io.StringIO()
-            with patch.object(Path, "read_text", read_then_replace), redirect_stderr(error), \
+            with replaced_after_first_read(lo[1], json.dumps(fleet[0])), redirect_stderr(error), \
                     redirect_stdout(io.StringIO()):
                 rc = cli.main(["klt-merge-request", "oscillator-convergence", str(lo[1]), str(hi[1]),
                                "--out", str(out)])

@@ -33,7 +33,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import oscrecord
+from . import klt_sim, oscrecord
 from .testbench import Testbench
 from .waveform import Trace, crossings
 
@@ -374,10 +374,13 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
     """Judge the three reports under ``run_dir/{base,tight,rc}`` and write the
     append-only record; the waveforms themselves are too large to keep and are
     named by hash. The corner and the TRIM code are read from the unit ids of
-    all three reports."""
+    all three reports. Each report is read once (:func:`harness.klt_sim.read_json`):
+    what is judged, what the record ID's digest suffix names and what is kept
+    under ``runs/`` are the bytes of that read."""
     run_dir = Path(run_dir)
     paths = {label: run_dir / label / "report.json" for label in (*SETTINGS, "rc")}
-    reports = {label: json.loads(p.read_text()) for label, p in paths.items()}
+    captured = {label: klt_sim.read_json(path) for label, path in paths.items()}
+    reports = {label: read.body for label, read in captured.items()}
     sources = {label: oscrecord.provenance_of(report, point, None) for label, report in reports.items()}
     codes = {oscrecord.code_of(str(u.get("corner_id")))
              for report in reports.values() for u in report["corners"]}
@@ -395,7 +398,7 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
         settings[label] = {"analysis": analysis, "reltol": reltol, "max_timestep_s": MAX_STEP_S[label],
                            **analyse(time, waves, point.vdd, probes)}
     judged = verdict(settings)
-    stem = oscrecord._stem(paths["base"])
+    stem = oscrecord._stem(captured["base"])
     rec = {
         "record_id": stem,
         "stage": "schematic",
@@ -419,13 +422,13 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
         "extra": extra,
         "judged_by": judged_by,
     }
-    companions = {f"{label}-report.json": paths[label] for label in ("tight", "rc")}
+    companions = {f"{label}-report.json": captured[label] for label in ("tight", "rc")}
     for label in paths:
         request = next((run_dir / label).glob("*.request.json"), None)
         if request is None:
             raise ValueError(f"{run_dir / label}: no *.request.json")
-        companions[f"{label}-request.json"] = request
-    records = oscrecord._store(paths["base"], Path(experiment_dir), rec, companions)
+        companions[f"{label}-request.json"] = klt_sim.read_json(request)
+    records = oscrecord._store(captured["base"], Path(experiment_dir), rec, companions)
     (records / f"{stem}.md").write_text(render(rec))
     return records / f"{stem}.json", rec
 
