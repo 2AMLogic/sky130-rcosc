@@ -98,8 +98,25 @@ is the peak DUT draw). Every sliding window's mean is at most that peak, and
 a window starting between two measured starts differs from the measured one
 at the earlier start by at most 0.5 µs times the standby peak-to-peak current,
 so the two readings bound the windows the bench does not measure. `CLK_OUT`
-is read over the whole interval. The records are characterization at
+is read over the whole interval. The record also says whether the window
+means fall from one window to the next (`i_standby_monotone`): a standby
+that approaches its DC value from above has no late peak in the measured
+standby. The records are characterization at
 ngspice's default tolerances; Section 7.3's charge bound is not derived.
+
+The core-stopped probes (2026-12-28). A low `CLK_OUT` and a low supply
+current do not show that the timing core stopped: the divider's `EN`-gated
+stages hold the pin whatever the core does. The bench therefore also reads
+the largest `CHG` (the latch's charging command), `DRV` (the timing
+resistor's drive) and `CAP` (the timing node) over the same 13.03 to 33.03 µs
+interval. With `EN` low, `CHG` low holds `DRV` low and `DRV` low discharges
+`CAP` through the timing resistor, so a maximum below 0.1·VDD at all three
+(`R10_core_stopped`) shows no charging command, drive or timing-node
+excursion in the interval; one probe above it fails the record, and a unit
+that lacks one of the three leaves the comparison ungraded, which also fails
+it. The three fleet pairs of 2026-12-27 predate the probes and replay against
+the retained copy of that bench, `tests/fixtures/timing-bench-20261227`
+(the DUT and deck are unchanged), without the reading and the comparison.
 
 Section 7.3's numerical check of the current integrals (2026-12-27) reruns
 the bench with `--solver refined-currents`: `reltol`, `abstol` and `chgtol`
@@ -143,6 +160,33 @@ above for each code. The restaged refined requests matched the originals
 after path normalization. Replaying the six fleet reports checked the
 default settings, netlist digests, measurements, supply rows and thread
 counts against the reconstructed requests.
+
+With the core probes (2026-12-28), the same three pairs ran locally, one
+unit at a time and both settings, and were recorded the same way:
+
+```sh
+# one code, both settings, one local unit each (the single-unit form of
+# the fleet commands above); then the paired record
+python3 -m harness.cli klt-request oscillator-timing --corners tt --backend local --solver default \
+    --threads-per-worker 1 --timeout-s 3600 --supply "$(cat oscillator/testbench/supply_codes.txt)" \
+    --codes 139 --out "$PWD/oscillator-timing/_klt/core/default-tt139"
+python3 -m harness.cli klt-request oscillator-timing --corners tt --backend local --solver refined-currents \
+    --threads-per-worker 1 --timeout-s 3600 --supply "$(cat oscillator/testbench/supply_codes.txt)" \
+    --codes 139 --out "$PWD/oscillator-timing/_klt/core/refined-tt139"
+# run the two printed `klt sim` commands, then:
+python3 -m harness.cli osc-record oscillator-timing oscillator-timing/_klt/core/default-tt139/report.json \
+    --timing --corners tt --backend local \
+    --refined-report oscillator-timing/_klt/core/refined-tt139/report.json
+```
+
+| Corner | Code | Setting | `CHG` max | `DRV` max | `CAP` max | Standby first / last window | Record |
+|---|---|---|---:|---:|---:|---|---|
+| tt | 139 | default / refined-currents | 2.36 / 2.36 uV | 0.76 / 0.76 uV | 10.4 / 10.4 uV | 6.757 / 6.748 nA; 6.760 / 6.748 nA | [20261228-012049-69fe74](oscillator-timing/records/20261228-012049-69fe74.md) |
+| hh | 48 | default / refined-currents | 2.36 / 2.36 uV | 0.74 / 0.74 uV | 11.3 / 11.3 uV | 5.745 / 5.733 nA; 5.745 / 5.733 nA | [20261228-012049-388a0c](oscillator-timing/records/20261228-012049-388a0c.md) |
+| ll | 218 | default / refined-currents | 2.36 / 2.36 uV | 0.80 / 0.80 uV | 9.5 / 9.5 uV | 7.120 / 7.108 nA; 7.120 / 7.108 nA | [20261228-012611-8c55af](oscillator-timing/records/20261228-012611-8c55af.md) |
+
+Each record is `pass` with `R10_core_stopped` graded and `i_standby_monotone`
+true; the Section 7.3 check stays `unresolved` as before.
 
 `--timeout-s 60` is about three times the 17 to 19 s a code-sweep unit took
 on the fleet's ngspice 47 (22 s on a local run). A job's units run together

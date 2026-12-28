@@ -764,9 +764,29 @@ def standby_windows(unit: dict) -> list[float]:
     return out
 
 
-def timing_of(unit: dict, vdd: float) -> dict:
+#: The latch command, the timing-resistor drive and the timing node: upstream
+#: of the divider, so their standby maxima witness the core's cycles (spec
+#: Section 7.3's stopped-core check). CHG low under EN low holds DRV low, and
+#: DRV low discharges CAP through the timing resistor.
+CORE_PROBES = ("chg_standby_max", "drv_standby_max", "cap_standby_max")
+
+
+def core_standby_max(unit: dict) -> float | None:
+    """The largest voltage over the three core probes in the standby
+    interval, or ``None`` when the unit does not carry all three."""
+    levels = [reading(unit, name) for name in CORE_PROBES]
+    return None if None in levels else max(levels)
+
+
+def timing_of(unit: dict, vdd: float, *, standby_probes: bool = True) -> dict:
     """Startup, duty, current and level readings of one timing-bench unit.
-    A reading the unit does not carry is ``None``, as is its comparison."""
+    A reading the unit does not carry is ``None``, as is its comparison.
+
+    ``standby_probes`` is the bench's: a bench that reads the core probes
+    (``CORE_PROBES``, since 2026-12-28) also takes the standby's monotone
+    approach as a reading and grades ``R10_core_stopped``, so a unit of such
+    a bench that lacks a probe is ungraded there; a bench without the probes
+    carries neither reading, as the records before them were written."""
     starts = _times(unit, "t_start")
     duty = duty_cycles(_times(unit, "f_clk"), _times(unit, "n_fall"))
     # ngspice reports a supply source's current as negative when it delivers.
@@ -788,6 +808,15 @@ def timing_of(unit: dict, vdd: float) -> dict:
         "i_standby_peak_a": None if peak is None else -peak,
         "clk_standby_max_v": reading(unit, "clk_standby_max"),
     }
+    if standby_probes:
+        # every window mean at or below the one before it: the standby
+        # approaches its DC value without a late peak (None with fewer than
+        # two windows)
+        out["i_standby_monotone"] = None if len(standby) < 2 else all(
+            b <= a for a, b in zip(standby, standby[1:]))
+        for name in CORE_PROBES:
+            out[name] = reading(unit, name)
+        out["core_standby_max_v"] = core_standby_max(unit)
     out["voh_v"], out["vol_v"] = worst_levels([unit])
 
     def holds(keys, test):
@@ -808,7 +837,18 @@ def timing_of(unit: dict, vdd: float) -> dict:
         "levels_0.1VDD_to_0.9VDD": holds(["voh_v", "vol_v"],
                                          lambda h, l: h >= 0.9 * vdd and l <= 0.1 * vdd),
     }
+    if standby_probes:
+        # CHG, DRV and CAP all below 0.1 VDD over the standby interval: no
+        # charging command, drive or timing-node excursion, so the core is
+        # stopped there (a low CLK_OUT alone does not show it)
+        out["comparisons"]["R10_core_stopped"] = holds(["core_standby_max_v"], lambda v: v < 0.1 * vdd)
     return out
+
+
+def reads_core_probes(tb: Testbench) -> bool:
+    """Whether the bench declares the core-stopped probes of ``CORE_PROBES``."""
+    names = {form.get("name") for form in tb.measure_forms}
+    return any(name in names for name in CORE_PROBES)
 
 
 def timing_readings(report: Mapping, request: Mapping, point: PvtPoint,
@@ -852,8 +892,12 @@ def timing_readings(report: Mapping, request: Mapping, point: PvtPoint,
     return codes
 
 
-def numerical_check(previous: Mapping, rerun: Mapping, settings: Mapping) -> dict:
-    """Compare complete §7.3 pairs. Without the charge bound q, u stays unresolved."""
+def numerical_check(previous: Mapping, rerun: Mapping, settings: Mapping, *,
+                    core_probes: bool = False) -> dict:
+    """Compare complete §7.3 pairs. Without the charge bound q, u stays unresolved.
+
+    ``core_probes`` (the bench's) keeps the refined run's core-stopped probes
+    beside the default run's, so a record carries both settings' readings."""
     if previous.keys() != rerun.keys():
         raise ValueError("the timing runs must cover the same codes")
     codes = {}
@@ -873,6 +917,9 @@ def numerical_check(previous: Mapping, rerun: Mapping, settings: Mapping) -> dic
                                            if n.startswith("i_standby_") and n != "i_standby_peak"),
             "standby_peak_dI_a": windows["i_standby_peak"]["dI_a"],
         }
+        if core_probes:
+            codes[code]["refined_core_probes_v"] = {name: new[name] for name in CORE_PROBES}
+            codes[code]["refined_core_standby_max_v"] = max(new[name] for name in CORE_PROBES)
     return {
         "solver_settings": settings,
         "codes": codes,
@@ -919,6 +966,10 @@ def _timing_markdown(stem: str, status: str, backend: str, point: PvtPoint, unit
         text += "\n".join(
             f"| {name} | {w['previous_a'] * 1e12:.4f} pA | {w['refined_a'] * 1e12:.4f} pA | {w['dI_a'] * 1e12:.4f} pA |"
             for name, w in entry["windows"].items()) + "\n"
+        if "refined_core_probes_v" in entry:
+            text += (f"\nRefined core probes, 13.03 to 33.03 us: " + ", ".join(
+                f"{name.replace('_standby_max', '').upper()} at most {value * 1e6:.3f} uV"
+                for name, value in entry["refined_core_probes_v"].items()) + "\n")
     return text
 
 
@@ -955,10 +1006,13 @@ def record_timing(report_path: Path, experiment_dir: Path, *, point: PvtPoint,
                                solver="refined-currents", corner=point.corner)
         previous = timing_readings(report, default_request, point, "default")
         rerun = timing_readings(refined_report, refined_request, point, "refined")
-        numerical = numerical_check(previous, rerun, settings)
+        numerical = numerical_check(previous, rerun, settings, core_probes=reads_core_probes(tb))
         companions = {"default-request.json": default_path, "refined-klt-report.json": refined_report_path,
                       "refined-request.json": refined_path}
-    units = [timing_of(u, point.vdd) for u in report["corners"]]
+    # Without a bench (a bare report), the record cannot know which probes
+    # the run was asked for, and carries neither the core reading nor its grade.
+    units = [timing_of(u, point.vdd, standby_probes=tb is not None and reads_core_probes(tb))
+             for u in report["corners"]]
     ok = all(u["status"] == "pass" and all(v is True for v in u["comparisons"].values())
              for u in units)
     status = "error" if not units else ("pass" if ok else "fail")

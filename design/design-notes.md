@@ -326,6 +326,65 @@ two means and their difference. Three records under
   `20261227-154012-5104bc`) ran without the thread pin and without the
   rerun; they stand as the unpinned default-setting readings.
 
+**The core stopped in standby (2026-12-28, local, one unit each, both
+solver settings).** A low `CLK_OUT` and a low supply current do not show
+that the timing core stopped: the divider's `EN`-gated stages hold the pin
+whatever the core does. The timing bench therefore also reads, over the
+same 13.03 to 33.03 us standby interval, the largest `CHG` (the latch's
+charging command), `DRV` (the timing resistor's drive) and `CAP` (the
+timing node), all upstream of the divider. With `EN` low, `S-bar`, `R-bar`
+and `CHGB` are high whatever the comparators do, so `CHG` is low, `DRV` is
+low, and `CAP` discharges through `R_tim` (7.5 kOhm, tens of nanoseconds
+against the timing capacitance) to 0 V. Three records under `sim/oscillator-timing/records/`
+pair the bench at ngspice's defaults with `--solver refined-currents`, as
+the fleet pairs above:
+
+| Corner | Code | Setting | `CHG` max | `DRV` max | `CAP` max | `CLK_OUT` max | Standby first / last window | Record |
+|---|---|---|---:|---:|---:|---:|---|---|
+| tt | 139 | default | 2.36 uV | 0.76 uV | 10.4 uV | 0.16 uV | 6.757 / 6.748 nA | `20261228-012049-69fe74` |
+| tt | 139 | refined-currents | 2.36 uV | 0.76 uV | 10.4 uV | 0.16 uV | 6.760 / 6.748 nA | `20261228-012049-69fe74` |
+| tt_hh (slow passives) | 48 | default | 2.36 uV | 0.74 uV | 11.3 uV | 0.16 uV | 5.745 / 5.733 nA | `20261228-012049-388a0c` |
+| tt_hh (slow passives) | 48 | refined-currents | 2.36 uV | 0.74 uV | 11.3 uV | 0.16 uV | 5.745 / 5.733 nA | `20261228-012049-388a0c` |
+| tt_ll (fast passives) | 218 | default | 2.36 uV | 0.80 uV | 9.5 uV | 0.16 uV | 7.120 / 7.108 nA | `20261228-012611-8c55af` |
+| tt_ll (fast passives) | 218 | refined-currents | 2.36 uV | 0.80 uV | 9.5 uV | 0.16 uV | 7.120 / 7.108 nA | `20261228-012611-8c55af` |
+
+No charging command, drive or timing-node excursion occurs in the 20 us
+interval at any of the three codes, at either setting: `CAP` stays within
+11.3 uV of ground, more than four orders below the low threshold `V_L` = 0.6 V, and
+the core is stopped there. The records grade it (`R10_core_stopped`: all
+three maxima below 0.1 VDD); a unit that lacks one of the three readings
+is ungraded and fails the record. The 2026-12-27 fleet pairs predate the
+probes and replay against the retained copy of that bench
+(`sim/tests/fixtures/timing-bench-20261227`) as written.
+
+- **Standby beyond the measured transient.** Every one of the 39 window
+  means falls from the window before it, at all three codes and both
+  settings, locally and on the fleet: the standby approaches its DC value
+  from above, with no late peak in the 20 us. The rate falls from 0.77 to
+  1.0 pA per 0.5 us in the first window to 0.09 to 0.11 pA per 0.5 us in
+  the last (an exponential approach with a time constant near 10 us, which
+  no RC decay of the disabled state accounts for and which is not
+  attributed to a path here); read as such, about 2 pA remain between the
+  last window and the DC value, and the current after 33.03 us cannot exceed
+  the last window only while the approach stays monotone, which the falling
+  rate supports and no bound yet proves. The records carry the monotone
+  reading (`i_standby_monotone`). The states Section 7.3 also asks for,
+  power-up with `EN` low and disable during startup, are not run.
+- **Charge resolution (the premises of `q`, not the bound).** The graded
+  standby windows hold no switching event (the probes above), so there is
+  no narrow supply pulse for either setting to miss there. The saved
+  current trace is at 0.05 ns and the solver's largest step is 0.1 ns at
+  the refined setting (0.2 ns at the default), four orders below the
+  fastest change the standby readings show. Every VDD-to-VSS path in the
+  disabled state is broken by an OFF device whose gate a source, or an
+  `EN`/`ENB`-gated logic state, holds at a rail (`XM_bias_sw`, `XM_ref_sw`,
+  the comparators' tails and mirrors, the drive inverter's pull-up), so each
+  path's current is that device's subthreshold current, a smooth function of
+  the node voltages the solver holds to within `reltol`·`v` + `vntol`. What
+  the bound still needs is a per-device OFF-current bound from the PDK model
+  and the factor between the solver's tolerance and its voltage error; `q`
+  stays underived and the Section 7.3 check `unresolved`.
+
 **Solver convergence (spec Section 7.1).** Both pairs were rerun on the
 keeper netlist at 25 °C and 1.80 V, with 20 fF on `CLK_OUT`. The signed
 step is `f(code) − f(code + 1)`. Each entry uses every complete period in
@@ -959,10 +1018,15 @@ sized so that neither option clips it.
   netlist after the keepers were added, and at the Section 7.1 codes
   (`tt` 139, `ll` 218, `hh` 48) over 39 half-overlapping one-microsecond
   windows spanning 13.03 to 33.03 us, both locally (default setting) and
-  on the fleet (default and refined-currents settings). It is not yet shown at a calibrated
-  code (`code_opt` is not calibrated), Section 7.3's charge bound is not
-  derived, so that check is `unresolved`, and standby beyond 33.1 us is
-  unmeasured.
+  on the fleet (default and refined-currents settings). Since 2026-12-28
+  the bench also reads `CHG`, `DRV` and `CAP` over that interval, and at
+  the same three codes (local, both settings) none of the three leaves the
+  microvolt range: the core is stopped there, and the 39 window means fall
+  from one window to the next at every code and setting. It is not yet
+  shown at a calibrated code (`code_opt` is not calibrated), Section 7.3's
+  charge bound is not derived, so that check is `unresolved`, the approach
+  to the DC value is not bounded beyond 33.1 us, and power-up with `EN`
+  low and disable during startup are not run.
 - **Retained requests of two earlier records.** The `refined-request.json`
   retained by `20261227-094722-907ee7` and `20261227-125012-97eee4` plans
   codes 44 to 51, while the refined report beside it holds 45 to 52. The

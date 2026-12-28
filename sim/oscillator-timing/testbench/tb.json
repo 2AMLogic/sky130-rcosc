@@ -14,7 +14,7 @@
   },
   "name": "oscillator-timing",
   "netlist": "timing.spice",
-  "description": "Startup time, CLK_OUT duty cycle, active current and standby current of design/rcosc.spice at one TRIM code (issue #15), tt, 25 C, 1.80 V, 20 fF load. One unit per run; the code is set with --supply. EN falls at 3 us; the standby is read over 30 us.",
+  "description": "Startup time, CLK_OUT duty cycle, active current and standby current of design/rcosc.spice at one TRIM code (issue #15), tt, 25 C, 1.80 V, 20 fF load. One unit per run; the code is set with --supply. EN falls at 3 us; the standby is read over 30 us, with the latch command CHG, the drive DRV and the timing node CAP read as the core-stopped probes.",
   "claim": "Characterization only: schematic-stage single-code startup, duty-cycle and supply-current readings. No spec row is signed off by this record.",
   "analyses": [
     "tran 0.05n 33.1u 0 0.2n"
@@ -481,6 +481,36 @@
         "from": "13.03u",
         "to": "33.03u"
       }
+    },
+    {
+      "name": "chg_standby_max",
+      "unit": "V",
+      "windowed": {
+        "reduce": "max",
+        "of": "v(chg)",
+        "from": "13.03u",
+        "to": "33.03u"
+      }
+    },
+    {
+      "name": "drv_standby_max",
+      "unit": "V",
+      "windowed": {
+        "reduce": "max",
+        "of": "v(drv)",
+        "from": "13.03u",
+        "to": "33.03u"
+      }
+    },
+    {
+      "name": "cap_standby_max",
+      "unit": "V",
+      "windowed": {
+        "reduce": "max",
+        "of": "v(cap)",
+        "from": "13.03u",
+        "to": "33.03u"
+      }
     }
   ],
   "evidence": {
@@ -489,11 +519,12 @@
     "extra": {
       "stage": "schematic",
       "signoff": "none",
-      "units": "t_start: first CLK_OUT rise after the EN 50 % point (15 ns); currents in A, supply-source sign; i_standby_kk: charge-based mean of i(vvdd) over the 1 us window starting 13.03 + 0.5k us (10 us after the EN 50 % fall), k = 0..38, half-overlapping so every standby instant lies in two; i_standby_peak: the most negative i(vvdd) over 13.03 to 33.03 us, so the peak DUT draw is its negative"
+      "units": "t_start: first CLK_OUT rise after the EN 50 % point (15 ns); currents in A, supply-source sign; i_standby_kk: charge-based mean of i(vvdd) over the 1 us window starting 13.03 + 0.5k us (10 us after the EN 50 % fall), k = 0..38, half-overlapping so every standby instant lies in two; i_standby_peak: the most negative i(vvdd) over 13.03 to 33.03 us, so the peak DUT draw is its negative; chg_standby_max, drv_standby_max and cap_standby_max: the largest CHG, DRV and CAP voltage over 13.03 to 33.03 us, the latch command, the timing-resistor drive and the timing node upstream of the divider, so a maximum below 0.1 VDD in all three shows no charging command, drive or timing-node excursion (a stopped core) in that interval"
     },
     "notes": [
       "Schematic-stage record: it claims no spec-row signoff (spec/target-spec.md is Status: proposed).",
-      "The standby windows at 0.5 us spacing bound every sliding 1 us window mean: a window starting between two measured starts differs from the measured window at the earlier start by at most 0.5 us times the standby peak-to-peak current, and every window mean is at most the standby peak. Section 7.3's refined rerun and charge bound are not run here."
+      "The standby windows at 0.5 us spacing bound every sliding 1 us window mean: a window starting between two measured starts differs from the measured window at the earlier start by at most 0.5 us times the standby peak-to-peak current, and every window mean is at most the standby peak. Section 7.3's refined rerun and charge bound are not run here.",
+      "The core-stopped probes (2026-12-28) read the latch command CHG, the drive DRV and the timing node CAP over the same standby interval: CHG low with EN low holds DRV low, and DRV low discharges CAP through R_tim, so a maximum below 0.1 VDD at all three shows no cycle in the interval. CLK_OUT low alone does not, since the divider's EN-gated stages hold it whatever the core does."
     ]
   }
 }
