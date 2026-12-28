@@ -1201,6 +1201,39 @@ sweep, and the 8 `tt` and 8 `ll` pairs stay `unresolved`:
   to 1937 s on `c7i.4xlarge`; no unit was lost at the 3600 s ceiling and
   no `pending` job was left.
 
+**The refined sweeps extended a ninth time (2026-12-28, night, batch fleet,
+schematic stage, append-only; netlist `adc604e0…`, unchanged,
+`design/netlist.sh --check` clean).** `ll` 103–104, left running by the
+eighth extension, was attached. A 75-member set then staged every other
+open code; 43 members came home and are merged, with `ll` 103–104, into
+each corner's earlier refined report. Three records under
+`sim/oscillator-convergence/records/`, each `fail` for the reasons given
+above (incomplete refined coverage, comparisons ungraded without the
+enclosures, and edge-count pairs):
+
+| Corner | Codes at the refined setting | Adjacent steps there | Largest step | Pairs added, both settings | Nearest 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|---|
+| tt | 0 and 15–255 (242) | 240, all strictly decreasing; 230 `pass`, 10 `unresolved` | 57.4 kHz (128→129) | 21: 19 `pass`, 2 `unresolved`, 27.3 to 45.4 kHz | 139 (15.9877 / 15.9874 MHz, −0.077 / −0.079 %) | [20261228-224502-b3d4b9](../sim/oscillator-convergence/records/20261228-224502-b3d4b9.md) |
+| tt_hh (slow passives) | 0–212, 215–232, 235–236 and 239–240 (235) | 231, all strictly decreasing, every pair `pass` | 50.6 kHz (128→129) | 19 `pass`, 24.8 to 28.4 kHz | 48 (15.9966 / 15.9962 MHz, −0.022 / −0.024 %) | [20261228-223856-9e9cdd](../sim/oscillator-convergence/records/20261228-223856-9e9cdd.md) |
+| tt_ll (fast passives) | 0, 21–22, 25–26, 31–34 and 37–255 (228) | 223, all strictly decreasing; 215 `pass`, 8 `unresolved` | 66.7 kHz (128→129) | 42 `pass`, 36.2 to 49.9 kHz | 218 (16.0193 / 16.0188 MHz, +0.120 / +0.117 %) | [20261228-224909-eb57ba](../sim/oscillator-convergence/records/20261228-224909-eb57ba.md) |
+
+- **R3 at the refined setting.** No measured step reverses or exceeds
+  80 kHz at either setting. The two new `unresolved` pairs are `tt` 20–21
+  and 21–22 (code 21 counts one rise fewer refined than default).
+- **Reference span (R4).** With code 0 now joined by codes down to 15, the
+  refined `tt` readings run from 11.5755 MHz (code 255) to 21.3948 MHz
+  (code 0), outside both ends of 12.0 to 20.64 MHz, as at the default
+  setting. The record leaves the comparison ungraded while codes 1–14 are
+  missing.
+- **Calibration.** The nearest measured codes are unchanged. No `code_opt`
+  is calibrated: the refined sweeps are incomplete and the independent
+  enclosures are missing.
+- **Still open at the refined setting (63 codes).** `tt` 1–14; `hh`
+  213–214, 233–234, 237–238 and 241–255; `ll` 1–20, 23–24, 27–30 and
+  35–36. The fleet was at its vCPU budget; see `sim/README.md` for the
+  cancelled jobs, including one instance that `klt sim --cancel` could not
+  terminate.
+
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
 
 Passive spread alone moves the raw frequency by about +32 % (`ll`) and
@@ -1328,17 +1361,15 @@ sized so that neither option clips it.
   default-setting sweeps at the declared settings are complete (2026-12-27,
   batch fleet): every adjacent step strictly decreasing and under 80 kHz at
   `tt`, `ll` and `hh`, 139, 218 and 48 nearest 16 MHz (15.9877, 16.0193 and
-  15.9966 MHz). The refined setting holds 220, 184 and 213 codes at `tt`,
-  `ll` and `hh` (records `20261228-194117-b3d4b9`, `20261228-194121-eb57ba`
-  and `20261228-194119-9e9cdd`: `tt` 29–248 and `hh` 0–212 each in one
-  stretch, `ll` 0, 71–102 and 105–255; the eighth extension added 143
-  pairs and every one passed the solver comparison). Of the 219, 181 and 212
-  adjacent pairs measured at both settings, 211, 173 and 212 pass the
-  solver comparison and the rest are `unresolved` on an edge count; every
-  shared code moves under 90 ppm under refinement. All three corners name
-  the same nearest code at both settings. The complete refined sweeps that
-  Section 6.3 needs before a `code_opt` is calibrated are open at every
-  corner (`tt` 0–28 and 249–255, `ll` 1–70 and 103–104, `hh` 213–255), as
+  15.9966 MHz). The refined setting holds 242, 228 and 235 codes at `tt`,
+  `ll` and `hh` (records `20261228-224502-b3d4b9`, `20261228-224909-eb57ba`
+  and `20261228-223856-9e9cdd`). Of the 240, 223 and 231 adjacent pairs
+  measured at both settings, 230, 215 and 231 pass the solver comparison and
+  the rest are `unresolved` on an edge count; every shared code moves under
+  90 ppm under refinement. All three corners name the same nearest code at
+  both settings. The complete refined sweeps that Section 6.3 needs before a
+  `code_opt` is calibrated are open at every corner (`tt` 1–14; `ll` 1–20,
+  23–24, 27–30 and 35–36; `hh` 213–214, 233–234, 237–238 and 241–255), as
   are the independent enclosures.
 - **Standby current after disable (recorded, met over a 30 us standby).**
   R10's proposed limit holds at the three codes measured on the committed
