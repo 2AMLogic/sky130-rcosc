@@ -261,6 +261,8 @@ def summarize(cycles: list[dict], probes: Mapping[str, RampProbe]) -> dict:
             "delay_min_s": min(c[name]["delay_s"] for c in cycles),
             "delay_max_s": max(c[name]["delay_s"] for c in cycles),
             "latch_after_decision_s": _mean(c[name]["t_latch"] - c[name]["t_decision"] for c in cycles),
+            "v_trip_first": cycles[0][name]["v_trip"],
+            "v_trip_last": cycles[-1][name]["v_trip"],
             "predicted_ramp_s": _mean(law["ramp_s"] for law in laws),
             **{key: _mean(law[key] for law in laws) for key in ("r_ohm", "v_inf", "c_f")},
         }
@@ -305,6 +307,9 @@ def analyse(time, waves, vdd: float, probes: Mapping[str, RampProbe]) -> dict:
     window = (enable[0] + WINDOW_S[0], enable[0] + WINDOW_S[1])
     out = summarize(extract(time, waves, vdd, window), probes)
     out["window_s"] = list(window)
+    out["reference_at_window_v"] = {
+        node: [interpolate(time, waves[node], window[0]), interpolate(time, waves[node], window[1])]
+        for node in ("v(refp)", "v(refn)")}
     out["clk_out"] = clock_check(time, waves["v(clk_out)"], vdd, window)
     out["divide_ratio"] = out["clk_out"]["mean_period_s"] / out["core_period_s"]
     return out
@@ -324,7 +329,21 @@ def verdict(settings: Mapping[str, dict]) -> dict:
     d = tight["delay_share"]
     return {"checks": checks, "status": "pass" if all(checks.values()) else "fail",
             "period_change_fraction": change,
-            "delay_share_vs_estimate": "below" if d < low else "above" if d > high else "within"}
+            "delay_share_vs_estimate": "below" if d < low else "above" if d > high else "within",
+            "delay_sensitivity": delay_sensitivity(d)}
+
+
+#: Fractional comparator-delay changes ``dB/B`` the record's Section 5
+#: sensitivity line quotes.
+DELAY_CHANGES = (-0.5, 0.1, 1.0)
+
+
+def delay_sensitivity(d: float, changes: Sequence[float] = DELAY_CHANGES) -> dict:
+    """Spec Section 5 at delay share ``d``: for each fractional delay change
+    ``dB/B`` in ``changes``, the first-order frequency change ``-d * dB/B``
+    (``A`` held fixed) and the exact finite change ``1 / (1 + d * dB/B) - 1``."""
+    return {f"{change:+g}": {"first_order_df_f": -d * change,
+                             "finite_df_f": 1.0 / (1.0 + d * change) - 1.0} for change in changes}
 
 
 def load_waves(report: Mapping, report_path: Path, drive: float | None = None) -> tuple[list, dict, dict]:
@@ -411,6 +430,64 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
     return records / f"{stem}.json", rec
 
 
+def render_sensitivity(rec: Mapping) -> str:
+    """The Section 5 delay-sensitivity paragraph: ``-d * dB/B`` at the measured
+    share, with its fixed-``A`` assumption and what one nominal point cannot show."""
+    d = rec["settings"]["tight"]["delay_share"]
+    lines = "".join(
+        f"- `dB/B = {change}`: `df/f` = {entry['first_order_df_f'] * 100:+.2f} % (first order), "
+        f"{entry['finite_df_f'] * 100:+.2f} % (finite)\n"
+        for change, entry in rec["delay_sensitivity"].items())
+    return (
+        "\n## Delay sensitivity (spec Section 5)\n\n"
+        f"With `T_core = A + B`, `A` the time outside comparator propagation and `B = delay_H + "
+        f"delay_L`, the first-order frequency change for a small fractional delay change at fixed `A` "
+        f"is `df/f = -d * dB/B`. At the tight setting's d = {d * 100:.2f} %:\n\n" + lines +
+        "\nThe finite form is `1 / (1 + d * dB/B) - 1`. Both hold `A` fixed: a delay change also "
+        "moves the switch instant, and with it the next ramp's start voltage, so `A` may itself "
+        "depend on `B`. A single nominal point measures neither `dB/B` over temperature nor the "
+        "ramp contribution to a frequency change; this section states a sensitivity, it records no "
+        "measurement.\n"
+    )
+
+
+def _mv(volts: float, digits: int = 2) -> str:
+    return f"{round(volts * 1e3, digits) + 0.0:+.{digits}f} mV"
+
+
+#: A reference or trip voltage moving less than this over the window counts as
+#: settled in the record's limitations.
+SETTLED_MV = 1.0
+
+
+def render_limitations(settings: Mapping, labels: Sequence[str]) -> str:
+    """What the grading window and cycle count of this record cannot show."""
+    first = settings[labels[0]]
+    window = first["window_s"]
+    refs = first["reference_at_window_v"]
+    ref_text = "; ".join(
+        f"`{node}` reads {levels[0]:.4f} V at the window start and {levels[1]:.4f} V at its end "
+        f"({_mv(levels[1] - levels[0])})" for node, levels in refs.items())
+    trip = {p: first["phases"][p]["v_trip_last"] - first["phases"][p]["v_trip_first"] for p in PHASES}
+    drift = ", ".join(f"{_mv(trip[p])} ({p})" for p in PHASES)
+    settled = max(abs(v) for v in (*trip.values(), *(b - a for a, b in refs.values()))) * 1e3 <= SETTLED_MV
+    cycles = ", ".join(f"{s['cycles']} ({label})" for label, s in settings.items())
+    return (
+        "\n## Limitations of this window\n\n"
+        f"- The window is [{window[0] * 1e6:.3f}, {window[1] * 1e6:.3f}] us of simulated time "
+        f"({WINDOW_S[0] * 1e6:g} to {WINDOW_S[1] * 1e6:g} us after EN), not Section 7.1's [5 us, H >= "
+        f"{SPEC_WINDOW_END_S * 1e6:g} us]: earlier and shorter, so no spec-row signoff.\n"
+        f"- The references over the window: {ref_text}. The trip voltage moves {drift} from the "
+        "first to the last graded cycle"
+        + (", so these are not steady-state cycles and the mean core period is not a settled period.\n"
+           if not settled else f", within {SETTLED_MV:g} mV: settled to the resolution of this record.\n")
+        + f"- {cycles} core periods are graded, against Section 7.1's minimum of {MIN_CYCLES}: the "
+        "mean averages little.\n"
+        "- The transient stop time leaves about 5 ns beyond the window end; a longer window needs "
+        "the bench's stop time moved with it.\n"
+    )
+
+
 def render(rec: Mapping) -> str:
     """The record as Markdown."""
     settings = rec["settings"]
@@ -443,6 +520,14 @@ def render(rec: Mapping) -> str:
         for key, title in (("ramp_s", "ramp, measured"), ("predicted_ramp_s", "ramp, ramp law"),
                            ("delay_s", "comparator delay"), ("switch_s", "latch + driver")):
             text += row(f"{phase}: {title} (ns)", lambda s: ns(s["phases"][phase][key]))
+        text += row(f"{phase}: comparator delay min / max (ns)", lambda s: (
+            f"{ns(s['phases'][phase]['delay_min_s'])} / {ns(s['phases'][phase]['delay_max_s'])}"))
+        text += row(f"{phase}: latch after decision (ns)",
+                    lambda s: ns(s["phases"][phase]["latch_after_decision_s"]))
+        text += row(f"{phase}: driver after latch (ns)", lambda s: ns(
+            s["phases"][phase]["switch_s"] - s["phases"][phase]["latch_after_decision_s"]))
+        text += row(f"{phase}: trip voltage drift, first to last cycle", lambda s: _mv(
+            s["phases"][phase]["v_trip_last"] - s["phases"][phase]["v_trip_first"], 3))
         text += row(f"{phase}: R (kohm) / C (pF) / V_inf (V)", lambda s: (
             f"{s['phases'][phase]['r_ohm'] / 1e3:.4f} / {s['phases'][phase]['c_f'] * 1e12:.4f} / "
             f"{s['phases'][phase]['v_inf']:.4f}"))
@@ -451,6 +536,10 @@ def render(rec: Mapping) -> str:
     text += row("residual / T_core", lambda s: f"{s['residual_fraction'] * 100:+.3f} %")
     text += row("within 0.05 %", lambda s: "yes" if s["timing_check"] else "**no**")
     text += row("delay share d", lambda s: f"{s['delay_share'] * 100:.2f} %")
+    text += row("B = delay_H + delay_L (ns)", lambda s: ns(
+        s["phases"]["H"]["delay_s"] + s["phases"]["L"]["delay_s"]))
+    text += row("A = T_core - B (ns)", lambda s: ns(
+        s["core_period_s"] - s["phases"]["H"]["delay_s"] - s["phases"]["L"]["delay_s"]))
     text += (
         f"\nMean core period change, base to tight: {rec['period_change_fraction'] * 100:+.4f} % "
         "(limit 0.05 %).\n"
@@ -461,6 +550,12 @@ def render(rec: Mapping) -> str:
     if not rec["checks"]["timing_within_0.05pct"]:
         text += ("\nThe timing check failed: per spec Section 6.3 step 3 this point's R6 evidence is "
                  "incomplete. The limit is unchanged.\n")
+    if not rec["checks"]["period_change_below_0.05pct"]:
+        closer = min(settings, key=lambda k: abs(settings[k]["residual_fraction"]))
+        text += ("\nThe solver-convergence check failed: the mean core period moved by more than 0.05 % "
+                 "between the two settings (spec Section 7.1), so neither setting's timings are shown "
+                 f"converged; `{closer}` carries the smaller residual.\n")
+    text += render_sensitivity(rec) + render_limitations(settings, labels)
     text += (
         "\n## Ramp law\n\n"
         f"`{rec['ramp_law']['formula']}`. {rec['ramp_law']['source']}\n\n"

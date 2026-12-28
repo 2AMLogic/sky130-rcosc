@@ -731,9 +731,19 @@ python3 -m harness.cli phase-request --out "$PWD/comparator-delay/_klt/nominal"
 python3 -m harness.cli phase-record comparator-delay/_klt/nominal
 ```
 
-No record is committed yet (issue #30): these runs have not completed end to
-end. `REFP` settles with a time constant of roughly 0.2 us, so it is still
-about 1 % from final at the 1 us window start.
+The record is
+[20261228-013706-0ca09c](comparator-delay/records/20261228-013706-0ca09c.md)
+(issue #55; request and report bundle under `comparator-delay/runs/`),
+status `fail`, taken 2026-12-28 on `design/rcosc.spice` sha256
+`adc604e0...ffe1` with the three runs local (`klt sim --backend local`,
+25 s, 3512 s and 42 s): 66 core periods at each setting, `T_core` 30.0343
+/ 29.9670 ns, divide ratio 2.0000, comparator delays 1.77 ns (H) and
+3.62 ns (L), `d` 17.9 %, residual -0.195 % / -0.077 % against 0.05 %,
+and a -0.224 % period change against the 0.05 % limit. `REFP` and `REFN`
+are still settling across the `[1, 3]` us window (+25 mV), so the mean
+period is not a settled period; the record's limitations section states
+this with the measured drift. The tight transient is the slow run (about
+an hour locally at 0.05 ns).
 
 `phase-record` exits 1 and records `fail` when a check fails. The waveforms
 are too large to commit; the record names them by sha256.

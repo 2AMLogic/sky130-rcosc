@@ -1,8 +1,9 @@
 # Design notes: trimmed sky130 relaxation RC oscillator (issue #15)
 
 Schematic stage. Everything below is design arithmetic, a single-corner
-local probe, or the recorded sweeps and timing readings under
-`sim/oscillator/records/` and `sim/oscillator-timing/records/`.
+local probe, or the recorded sweeps, timing readings and core phase-time
+record under `sim/oscillator/records/`, `sim/oscillator-timing/records/`
+and `sim/comparator-delay/records/`.
 `spec/target-spec.md` is `Status: proposed`; nothing here signs off a row.
 
 ## Topology
@@ -885,8 +886,50 @@ estimate was pessimistic at the fast extreme and optimistic at the slow
 one, and the measured `tt` code (142) lies above the estimate of 125, as
 the 17.69 MHz reading at code 125 had suggested. What no sweep here shows
 is the MOS corners (#16): `ss` and `ff` move the raw frequency and the
-comparator delay together. The comparator delay share `d` (estimated 14 to
-23 % of the core period) is in the old estimates only.
+comparator delay together. The comparator delay share `d` is measured at
+the nominal point only (next section); at any other corner it is the
+14 to 23 % estimate.
+
+## Comparator delay and core phase times (recorded 2026-12-28, tt MOS)
+
+The core phase-time record of spec Section 6.3 step 3, at `tt`, 25 C,
+1.80 V, TRIM code 125 and a 20 fF load, on `design/rcosc.spice` sha256
+`adc604e0...ffe1`:
+[20261228-013706-0ca09c](../sim/comparator-delay/records/20261228-013706-0ca09c.md)
+(under `sim/comparator-delay/records/`, status `fail`). Both oscillator
+transients ran at the `[1, 3]` us window after `EN` (66 core periods), and
+the ramp law's `R`, `V_inf` and `C` come from the timing-node probe with
+the drive forced low and high (`sim/comparator-delay-rc`), so no
+oscillation period enters the prediction:
+
+| Quantity | base (`reltol` 1e-3, 0.1 ns) | tight (`reltol` 1e-4, 0.05 ns) |
+|---|---|---|
+| mean core period `T_core` | 30.0343 ns | 29.9670 ns |
+| divide ratio | 2.0000 | 2.0000 |
+| H: ramp measured / ramp law | 12.5399 / 12.5096 ns | 12.5421 / 12.5251 ns |
+| H: comparator delay; latch, driver | 1.7651 ns; 0.0595, 0.3540 ns | 1.7659 ns; 0.0600, 0.3246 ns |
+| L: ramp measured / ramp law | 11.3903 / 11.3622 ns | 11.3819 / 11.3758 ns |
+| L: comparator delay; latch, driver | 3.6139 ns; 0.0548, 0.2568 ns | 3.6151 ns; 0.0574, 0.2200 ns |
+| predicted total / residual | 29.9758 ns / -0.195 % | 29.9440 ns / -0.077 % |
+| delay share `d = B / T_core` | 17.91 % | 17.96 % |
+
+Measured against the proposed bounds, unchanged: the timing residual is
+graded against 0.05 % of `T_core` and misses at both settings (-0.195 % and
+-0.077 %); the mean core period moves -0.224 % between the settings against
+the strict 0.05 % limit. The record is a `fail` and the point's R6 evidence
+is incomplete. `d` is within the 14 to 23 % estimate; the low comparator
+(PMOS inputs) takes twice the delay of the high one. Per spec Section 5 at
+fixed `A`, a fractional comparator-delay change `dB/B` moves the frequency
+by `-d * dB/B`: at `d` = 17.96 %, +10 % delay gives -1.80 % (first order,
+-1.76 % finite) and doubling the delay -17.96 % (-15.22 %). That holds `A`
+fixed, which a real delay change does not (it moves the switch instant and
+the next ramp's start voltage), and one nominal point measures neither
+`dB/B` over temperature nor the ramp contribution: the 45-corner campaign
+(#16) has to. The window is also not Section 7.1's: `REFP` and `REFN` are
+still settling across it (+25 mV from start to end, trip voltage +22 mV
+from the first to the last cycle), so the mean period is not a settled
+period, and the base setting is the bench's own, looser than the
+oscillator benches' declared default.
 
 ## Temperature coefficient: how the resistor network avoids the inert uhrpoly coefficient
 
@@ -909,10 +952,16 @@ sized so that neither option clips it.
 
 ## Known limitations (schematic stage)
 
-- **Comparator delay share 14 to 23 %.** The mirror-loaded pairs recover
-  slowly from the rail between decisions (2 to 5 ns on a 40 mV/ns ramp).
-  This is the dominant supply- and temperature-sensitive term and the first
-  thing #16 must reduce (a regenerative second stage or more tail current).
+- **Comparator delay share, measured 17.9 % (estimate 14 to 23 %).** The
+  phase-time record at `tt`, code 125
+  ([20261228-013706-0ca09c](../sim/comparator-delay/records/20261228-013706-0ca09c.md))
+  reads `d` = 17.96 %: 1.77 ns (high comparator) and 3.62 ns (low) on a
+  29.97 ns core period, and fails the Section 6.3 step 3 timing check
+  (residual -0.077 % against 0.05 %) and the solver-convergence check
+  (-0.224 % against 0.05 %). The mirror-loaded pairs recover slowly from
+  the rail between decisions. This is the dominant supply- and
+  temperature-sensitive term and the first thing #16 must reduce (a
+  regenerative second stage or more tail current).
 - **Trim step bound (recorded).** R3's proposed step bound failed at all
   three measured corners on the previous bank. The revised bank halves the
   upper band's step by construction (`sim/tests/test_trim_bank.py`); its
