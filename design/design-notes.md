@@ -1148,8 +1148,12 @@ members in flight and the five Spot reclamations, resubmitted by hand, were
 attached as they finished, and a second set of fourteen that the fleet
 never launched was cancelled. The members that came home are merged with
 each corner's earlier refined report. Three records
-under `sim/oscillator-convergence/records/`, each `fail` only because the
-refined setting holds a subset:
+under `sim/oscillator-convergence/records/`, each `fail`. The refined
+setting holding a subset is one reason, not the only one: the recorder
+passes a record only when every comparison is true, so comparisons that
+stay ungraded without the independent enclosures of Section 7.1 (R3's pair
+check, and the calibration checks) would still fail a complete refined
+sweep, and the 8 `tt` and 8 `ll` pairs stay `unresolved`:
 
 | Corner | Codes at the refined setting (fleet jobs) | Adjacent steps there | Largest step | Pairs added, both settings | Nearest 16 MHz, default / refined | Record |
 |---|---|---|---|---|---|---|
@@ -1177,6 +1181,11 @@ refined setting holds a subset:
   reads 20.0645 MHz refined, the lowest code measured at the reference
   corner; at `hh`, code 212 reads 10.3810 MHz refined, below the 12.0 MHz
   end of R4's span at the slow passive extreme.
+- **Reference span (R4).** At `tt` the default sweep, all 256 codes, runs
+  from 11.5756 MHz (code 255) to 21.3960 MHz (code 0), covering 12.0 to
+  20.64 MHz. The refined subset runs from 11.7696 MHz (code 248) to
+  20.0645 MHz (code 29), so its 20.64 MHz end is still open (codes 0–28 are
+  unmeasured) and the record leaves the span ungraded.
 - **Still open.** `tt` 0–28 and 249–255; `hh` 213–255; `ll` 1–70 and
   103–104, at the refined setting, and the enclosures. The `ll` 103–104
   member was still running when the records were taken (`sim/README.md`).

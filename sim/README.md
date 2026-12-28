@@ -1105,13 +1105,20 @@ requests were staged again where that set had staged them
 that was interrupted at 16:55Z had left eight two-code members running with
 no client and no staged request (`tt` 033–038, `ll` 081–088, and one the
 fleet reclaimed, `klt-sim-459390a1705c`, whose member is not known).
-`--attach` needs a request only for the bucket, region and profile, and the
-report it collects names its own units, so each was collected once into a
-scratch directory with a stand-in request to read its corner and codes,
-then attached again on its re-staged request under
+The report `--attach` collects names its own units, so each was collected
+once into a scratch directory with a stand-in request to read its corner and
+codes, then attached again on its re-staged request under
 `oscillator-convergence/_klt/refined13-orphans/<corner>/` (`tt2/` and
 `ll2/` for the second `klt-set-request` call into a corner, since a root
-must not exist); the seven are `pass` with the one-thread pin. This set
+must not exist); the seven are `pass` with the one-thread pin. The stand-in
+is not just any request: besides taking the bucket, region and profile from
+it, collection checks the worker's report against the request's solver
+options and the digests of its netlist and includes, so a two-code request
+with default tolerances can fail to collect a refined job. Stage it with
+`klt-set-request` from the same frozen bench and solver configuration as the
+lost job (same experiment and netlist, `--solver refined`, `--supply`,
+thread pin and two codes a member) before attaching; its corner and codes
+may differ, as `tt` 225–226 did here for an `ll` job. This set
 re-ran those codes as it reached them, and each such job was cancelled
 (`klt sim --cancel`) a few seconds after it launched; the set took the
 cancellation as that member's failure and went on.
@@ -1152,9 +1159,14 @@ klt sim oscillator-convergence/_klt/refined12/ll/ll-117-118/ll-117-118.request.j
 #   klt-sim-15e57117ca56; hh (--codes 167-168,169-170): hh-167-168
 #   klt-sim-ad0367f60698, hh-169-170 klt-sim-9e949dc3aaea; ll-111-112
 #   klt-sim-c24ef1481a38, ll-109-110 klt-sim-e7fdea5dc72b
-# a job whose client and staged request are gone: attach it once with any
-# staged request of the same shape to read its units, then stage that
+# a job whose client and staged request are gone: stage a stand-in from the
+# same frozen bench and solver configuration (here the tt members of this
+# set), attach once with it to read the job's units, then stage that
 # member's request and attach it again where the merge will look
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 2 --supply "$SUP" \
+    --codes 229-255,0-48,225-226 --out "$PWD/oscillator-convergence/_klt/refined13/tt"
 klt sim oscillator-convergence/_klt/refined13/tt/tt-225-226/tt-225-226.request.json \
     --backend batch --attach klt-sim-a15dc4351f9a --format json --portable-paths \
     -o "$PWD/_scratch/a15dc4351f9a"          # reads ll 087 and 088
@@ -1165,11 +1177,7 @@ python3 -m harness.cli klt-set-request oscillator-convergence --corners ll \
 klt sim oscillator-convergence/_klt/refined13-orphans/ll/ll-087-088/ll-087-088.request.json \
     --backend batch --attach klt-sim-a15dc4351f9a --format json --portable-paths \
     -o "$PWD/oscillator-convergence/_klt/refined13-orphans/out/ll-087-088"
-python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
-    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
-    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 2 --supply "$SUP" \
-    --codes 229-255,0-48,225-226 --out "$PWD/oscillator-convergence/_klt/refined13/tt"
-# tt (--codes 51-52) into refined13/tt2/; hh: --codes 165-166,171-255; ll: --codes 123-124,113-114,1-108
+# tt was staged above; tt (--codes 51-52) into refined13/tt2/; hh: --codes 165-166,171-255; ll: --codes 123-124,113-114,1-108
 klt sim --batch-set <the 140 requests, nearest 16 MHz first> --max-in-flight 20 \
     --capacity-retries 2 --retry-interrupted 1 --format json --portable-paths \
     --wait-for-capacity 1800 -o "$PWD/oscillator-convergence/_klt/refined13/out" \
