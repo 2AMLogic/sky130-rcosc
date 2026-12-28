@@ -793,6 +793,85 @@ on a member it launched needs the staged request rewritten to that value
 `klayout_tools.sim_batch_shards.receipt_request_sha256` against the
 member's `batch-receipt.json`.
 
+### The refined sweeps extended a fifth time (`--codes`, 2026-12-28, morning)
+
+The night session's client was stopped with nine of its members launched
+and none collected. Their staged requests had gone with that worktree, so
+the eight whose jobs the fleet finished were staged again under the same
+root (`oscillator-convergence/_klt/refined9/<corner>/`) and attached to
+their jobs into the set's own `out/` tree; the ninth (`ll` 193–194) was
+reclaimed by Spot and rerun with the next stretches. Those were staged two
+codes a member under `oscillator-convergence/_klt/refined10/<corner>/`
+(`tt` 183–192, 94–103, 193–202 and 84–93; `hh` 93–102, 12–17, 103–108 and
+2–11; `ll` 193–194, 247–254, 185–190 and 175–184) and submitted as one
+`--batch-set` of 49 members, interleaved corner by corner outward from
+16 MHz:
+
+```sh
+SUP="$(cat oscillator/testbench/supply_codes.txt)"
+# a member the fleet ran for an earlier client: stage its request where the
+# set staged it and attach the job into <root>/out/<member>
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 2 --supply "$SUP" \
+    --codes 104-107 --out "$PWD/oscillator-convergence/_klt/refined9/tt"
+klt sim oscillator-convergence/_klt/refined9/tt/tt-104-105/tt-104-105.request.json \
+    --backend batch --attach klt-sim-a8ebac971d22 --format json --portable-paths \
+    -o "$PWD/oscillator-convergence/_klt/refined9/out/tt-104-105"
+# hh: --codes 18-21,91-92, jobs 9442bd3e16ee, c7b8acd7d29d and 47cecf22a7f2;
+#   ll: --codes 191-192,243-246, jobs 3d9fd463e258, 951d3adc3162 and 612c3491ce91
+python3 -m harness.cli klt-set-request oscillator-convergence --corners tt \
+    --solver refined --member-units 2 --mem-per-worker-mb 10000 --threads-per-worker 1 \
+    --timeout-s 3500 --job-timeout-s 3600 --capacity-retries 3 --supply "$SUP" \
+    --codes 183-192,94-103,193-202,84-93 --out "$PWD/oscillator-convergence/_klt/refined10/tt"
+klt sim --batch-set <the 49 requests, nearest 16 MHz first> --max-in-flight 10 \
+    --capacity-retries 2 --retry-interrupted 2 --format json --portable-paths \
+    --wait-for-capacity 1800 -o "$PWD/oscillator-convergence/_klt/refined10/out" \
+    --report-out "$PWD/oscillator-convergence/_klt/refined10/set-report.json"
+# per corner: the earlier merged refined report stands as one shard beside
+# the attached members and the new members that came home
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/runs/20261228-030510-b3d4b9/refined-klt-report.json \
+    oscillator-convergence/_klt/refined9/out/tt-104-105/report.json ... \
+    oscillator-convergence/_klt/refined10/out/tt-183-184/report.json ... \
+    --as refined --out "$PWD/oscillator-convergence/_klt/refined10/merged/tt"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/runs/20261228-030510-b3d4b9/klt-report.json --corners tt \
+    --refined-report oscillator-convergence/_klt/refined10/merged/tt/refined-klt-report.json
+```
+
+| Corner | Codes, default / refined | Refined pairs | Pairs added at both settings | Nearest measured code to 16 MHz, default / refined | Record |
+|---|---|---|---|---|---|
+| tt | 256 / 91 | 88: 86 `pass`, 2 `unresolved`; all strictly decreasing, largest 57.4 kHz (128→129) | 94–97, 104–108 and 182–192: 17 `pass` (31.1 to 40.3 kHz) | 139 (15.9877 MHz) / 139 (15.9874 MHz) | [20261228-071026-b3d4b9](oscillator-convergence/records/20261228-071026-b3d4b9.md) |
+| hh | 256 / 89 | 87: all `pass`; all strictly decreasing, largest 42.3 kHz (12→13) | 12–15, 18–22 and 90–102: 19 `pass` (28.2 to 42.3 kHz) | 48 (15.9966 MHz) / 48 (15.9962 MHz) | [20261228-071026-9e9cdd](oscillator-convergence/records/20261228-071026-9e9cdd.md) |
+| ll | 256 / 64 | 63: 61 `pass`, 2 `unresolved`; all strictly decreasing, largest 45.2 kHz (192→193) | 191–195 and 242–254: 16 `pass` (33.1 to 45.2 kHz) | 218 (16.0193 MHz) / 218 (16.0188 MHz) | [20261228-071027-eb57ba](oscillator-convergence/records/20261228-071027-eb57ba.md) |
+
+The refined setting now holds `tt` 94–97, 104–172 and 175–192, `hh` 12–15
+and 18–102, and `ll` 191–254 in one stretch, 54 codes more than the night
+before; every added pair passes the solver comparison, and the three codes
+nearest 16 MHz are unchanged at both settings.
+
+A job whose receipt went with its worktree is attached on the re-staged
+request as it is: `--attach` verifies the request only against a
+`batch-receipt.json` for the same job id, and with none it proceeds
+(klayout-tools#4971), so `batch.capacity_retries` need not be rewritten.
+The set's first ten members launched within three minutes of the 05:27Z
+submission and came home by 06:03Z, the next ten as the fleet freed
+budget; 19 members came home in the session, every unit `pass`, 1212 to
+1473 s a unit on `c7i.4xlarge`, 1570 to 1672 s on `c6i.4xlarge` and 1553
+to 2041 s on `m6i.4xlarge`. Two members (`ll` 185–186 and 251–252) used up
+their 1800 s capacity window under a fleet 80 to 160 vCPU oversubscribed
+and were re-submitted by the set, which cannot withdraw the first
+submission (klayout-tools#10053): the `pending` job it leaves holds a
+launch reservation, so cancel it (`klt sim --cancel <job id>`) or the
+fleet counts it against every later launch. Two Spot reclamations took
+`hh` 016–017 at 467 s and `ll` 187–188 at 1797 s; a set holds an
+interrupted member's slot through the 1800 s grace before
+`--retry-interrupted` resumes it, and the client was stopped inside that
+grace, so both need a rerun. The members launched and not collected are
+listed on the issue for the next session to `--attach`.
+
 ngspice's default tolerances do not converge on this bench, at `tt` as at
 `ll`. In the retained `tt` pair (`runs/20261226-213934-1af240`) its
 periods scatter by about 100 ps rms cycle to cycle while the refined
