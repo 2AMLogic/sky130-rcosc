@@ -1,0 +1,667 @@
+{
+  "record_id": "20261229-180849-e79ab7",
+  "supersedes": "20261228-013706-0ca09c",
+  "stage": "schematic",
+  "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
+  "claim": "Characterization only: comparator delays, delay share and core phase-time residual at one process corner a record. No spec row is signed off.",
+  "checks": {
+    "timing_within_0.05pct": false,
+    "period_change_below_0.05pct": true,
+    "at_least_64_core_periods": true,
+    "clock_steady": true
+  },
+  "status": "fail",
+  "period_change_fraction": 3.131810648238087e-05,
+  "delay_share_vs_estimate": "within",
+  "delay_sensitivity": {
+    "-0.5": {
+      "first_order_df_f": 0.08991657427238943,
+      "finite_df_f": 0.09880036459350006
+    },
+    "+0.1": {
+      "first_order_df_f": -0.017983314854477888,
+      "finite_df_f": -0.01766562829868057
+    },
+    "+1": {
+      "first_order_df_f": -0.17983314854477886,
+      "finite_df_f": -0.15242252581781357
+    }
+  },
+  "backend": "batch",
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "netlist_sha256": "8c0d3b5fca12ee13388976e38c87c66bc06cee14ea605fef8fd20853e808fe22",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-00add19ccd9d",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "c6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 516,
+      "client_submitted_at": "2026-12-29T17:16:42.430025Z",
+      "client_launched_at": "2026-12-29T17:25:35.868930Z",
+      "client_status_terminal_at": "2026-12-29T17:34:33.832395Z",
+      "client_collected_at": "2026-12-29T17:34:36.885241Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0,
+        "attempts": 0
+      },
+      "requested_max_workers": null,
+      "worker_max_workers": 8,
+      "runner_netlist_closure": [
+        {
+          "sha256": "8c0d3b5fca12ee13388976e38c87c66bc06cee14ea605fef8fd20853e808fe22"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.9",
+      "client_klt_version": "0.10.16.dev346+g0863f12a16ff",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "measurements[].expr",
+          "corners.process[].sections[]",
+          "options.ngspice_init",
+          "options.ngspice_options",
+          "analysis_overrides"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Dec 26 16:39:28 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+          "binary_kind": "binary"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set numdgt=10",
+            "* measurements sha256=99b59aa07bd938615d687a886692b6f8004ea46e4781145df1e47b4009a0b88d"
+          ],
+          "sha256": "sha256:4cec05930401137c6bcd39153074f88871c7d6dd2427326bb45264bfb1c2c422"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": null,
+      "runner_corner_section_libs": [
+        {
+          "name": "sky130.lib.spice",
+          "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+        }
+      ],
+      "runner_osdi_preload": null,
+      "corner_ids": [
+        "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C"
+      ],
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "unit_count": 1,
+        "per_unit_timeout_s": 3500,
+        "overhead_s": 0.0,
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 1,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "no_models_lib"
+      },
+      "corner_section_libs_comparison": {
+        "status": "match"
+      }
+    }
+  },
+  "provenance": {
+    "klt_version": "0.10.16.dev346+g0863f12a16ff",
+    "klt_git_commit": "0863f12a16ffa2a868009f77573d295606d6cfaf",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-26T06:19:48Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  },
+  "corner": "tt_25c_1.80v",
+  "code": 125,
+  "limits": {
+    "timing_fraction": 0.0005,
+    "period_change_fraction": 0.0005
+  },
+  "settings": {
+    "default": {
+      "analysis": "tran 0.05n 21.015u 0 0.2n",
+      "reltol": 0.0001,
+      "vntol": 1e-07,
+      "chgtol": 1e-17,
+      "max_timestep_s": 2e-10,
+      "cycles": 532,
+      "core_period_s": 2.9978666219980266e-08,
+      "predicted_total_s": 2.995620980769204e-08,
+      "residual_s": -2.2456412288222983e-11,
+      "residual_fraction": -0.0007490797663725336,
+      "max_cycle_residual_fraction": 0.0007622141940780188,
+      "timing_check": false,
+      "delay_share": 0.17980424830988184,
+      "phases": {
+        "H": {
+          "v_start": 0.45528158757312437,
+          "v_trip": 1.1904013840214163,
+          "ramp_s": 1.2601785907140457e-08,
+          "delay_s": 1.7658570668272538e-09,
+          "switch_s": 3.777809630827441e-10,
+          "delay_min_s": 1.7656148181886366e-09,
+          "delay_max_s": 1.7660301049138652e-09,
+          "latch_after_decision_s": 5.709332697787349e-11,
+          "v_trip_first": 1.190400182750656,
+          "v_trip_last": 1.1904008028220332,
+          "predicted_ramp_s": 1.2585716796697015e-08,
+          "r_ohm": 8734.510144587906,
+          "v_inf": 1.8082789652322615,
+          "c_f": 1.8384048498128503e-12
+        },
+        "L": {
+          "v_start": 1.2646079500821157,
+          "v_trip": 0.592894399468558,
+          "ramp_s": 1.1337484559608198e-08,
+          "delay_s": 3.6244344781891446e-09,
+          "switch_s": 2.713232451324666e-10,
+          "delay_min_s": 3.6242863120304852e-09,
+          "delay_max_s": 3.6245414323250177e-09,
+          "latch_after_decision_s": 5.3368634158991796e-11,
+          "v_trip_first": 0.5928938672537521,
+          "v_trip_last": 0.5928936530157306,
+          "predicted_ramp_s": 1.1331097257763419e-08,
+          "r_ohm": 8153.329422500935,
+          "v_inf": -0.006622475676499165,
+          "c_f": 1.8490161929319864e-12
+        }
+      },
+      "ramp_diagnostics": {
+        "H": [
+          {
+            "offset_s": 0.0,
+            "ramp_law_error_s": -1.6069110443440914e-11,
+            "quadrature_error_s": 1.9456580911266313e-12
+          },
+          {
+            "offset_s": 5e-10,
+            "ramp_law_error_s": 1.0850999832676449e-12,
+            "quadrature_error_s": 1.4457576654480756e-11
+          },
+          {
+            "offset_s": 1e-09,
+            "ramp_law_error_s": -8.674128506212717e-13,
+            "quadrature_error_s": 7.1528796758640725e-12
+          },
+          {
+            "offset_s": 2e-09,
+            "ramp_law_error_s": -7.424881487677139e-12,
+            "quadrature_error_s": -4.04878926543204e-12
+          },
+          {
+            "offset_s": 4e-09,
+            "ramp_law_error_s": -1.2546961236557183e-11,
+            "quadrature_error_s": -5.57322781216854e-12
+          }
+        ],
+        "L": [
+          {
+            "offset_s": 0.0,
+            "ramp_law_error_s": -6.387301844778123e-12,
+            "quadrature_error_s": -1.208380399962807e-11
+          },
+          {
+            "offset_s": 5e-10,
+            "ramp_law_error_s": -8.896469150108511e-12,
+            "quadrature_error_s": -1.2889916489695752e-11
+          },
+          {
+            "offset_s": 1e-09,
+            "ramp_law_error_s": -1.0865309851749901e-11,
+            "quadrature_error_s": -1.3495569789666222e-11
+          },
+          {
+            "offset_s": 2e-09,
+            "ramp_law_error_s": -1.5502417056453456e-11,
+            "quadrature_error_s": -1.354097983206941e-11
+          },
+          {
+            "offset_s": 4e-09,
+            "ramp_law_error_s": -2.4403563242987852e-11,
+            "quadrature_error_s": -1.3211718559484626e-11
+          }
+        ]
+      },
+      "window_s": [
+        5.015e-06,
+        2.1014999999999998e-05
+      ],
+      "reference_at_window_v": {
+        "v(refp)": [
+          1.186285428334749,
+          1.1835043313225193
+        ],
+        "v(refn)": [
+          0.5935084897649531,
+          0.5924132986136832
+        ]
+      },
+      "clk_out": {
+        "periods": 266,
+        "mean_period_s": 5.995733232742126e-08,
+        "start_gap_s": 2.3699672112956034e-08,
+        "end_gap_s": 2.7649928792985697e-08,
+        "deadline_s": 6.311298139728555e-08,
+        "steady": true
+      },
+      "divide_ratio": 1.9999999962460213
+    },
+    "refined": {
+      "analysis": "tran 0.05n 21.015u 0 0.1n",
+      "reltol": 1e-05,
+      "vntol": 1e-08,
+      "chgtol": 1e-20,
+      "abstol": 1e-12,
+      "max_timestep_s": 1e-10,
+      "cycles": 532,
+      "core_period_s": 2.9979605095041144e-08,
+      "predicted_total_s": 2.9957368638471214e-08,
+      "residual_s": -2.2236456569930223e-11,
+      "residual_fraction": -0.0007417194622623065,
+      "max_cycle_residual_fraction": 0.0007479860048726934,
+      "timing_check": false,
+      "delay_share": 0.17983314854477886,
+      "phases": {
+        "H": {
+          "v_start": 0.45526897244027265,
+          "v_trip": 1.190394557467927,
+          "ramp_s": 1.2601709801836451e-08,
+          "delay_s": 1.7666207566483288e-09,
+          "switch_s": 3.7764497059452703e-10,
+          "delay_min_s": 1.7665984304315342e-09,
+          "delay_max_s": 1.7666878408340372e-09,
+          "latch_after_decision_s": 5.703455464330638e-11,
+          "v_trip_first": 1.190394451542585,
+          "v_trip_last": 1.190394584153878,
+          "predicted_ramp_s": 1.2585682160521489e-08,
+          "r_ohm": 8734.510924281709,
+          "v_inf": 1.8082790739812378,
+          "c_f": 1.8384038954509664e-12
+        },
+        "L": {
+          "v_start": 1.264633982222865,
+          "v_trip": 0.5928909670756262,
+          "ramp_s": 1.1337705200401666e-08,
+          "delay_s": 3.624706019722015e-09,
+          "switch_s": 2.712183458381566e-10,
+          "delay_min_s": 3.6246761422274168e-09,
+          "delay_max_s": 3.6247643609392663e-09,
+          "latch_after_decision_s": 5.334087167257446e-11,
+          "v_trip_first": 0.5928909299993689,
+          "v_trip_last": 0.5928909544062897,
+          "predicted_ramp_s": 1.1331496385146698e-08,
+          "r_ohm": 8153.3289376213825,
+          "v_inf": -0.006622423747804918,
+          "c_f": 1.8490168591455285e-12
+        }
+      },
+      "ramp_diagnostics": {
+        "H": [
+          {
+            "offset_s": 0.0,
+            "ramp_law_error_s": -1.6027641314963598e-11,
+            "quadrature_error_s": 1.9880643767309486e-12
+          },
+          {
+            "offset_s": 5e-10,
+            "ramp_law_error_s": 1.0883862418210982e-12,
+            "quadrature_error_s": 1.4461512757997205e-11
+          },
+          {
+            "offset_s": 1e-09,
+            "ramp_law_error_s": -1.0109579970170716e-12,
+            "quadrature_error_s": 7.008656742632862e-12
+          },
+          {
+            "offset_s": 2e-09,
+            "ramp_law_error_s": -7.595656130948303e-12,
+            "quadrature_error_s": -4.219173710879074e-12
+          },
+          {
+            "offset_s": 4e-09,
+            "ramp_law_error_s": -1.2572891624376354e-11,
+            "quadrature_error_s": -5.599439754564862e-12
+          }
+        ],
+        "L": [
+          {
+            "offset_s": 0.0,
+            "ramp_law_error_s": -6.20881525496709e-12,
+            "quadrature_error_s": -1.190780752610848e-11
+          },
+          {
+            "offset_s": 5e-10,
+            "ramp_law_error_s": -8.995940304655066e-12,
+            "quadrature_error_s": -1.2990162974865344e-11
+          },
+          {
+            "offset_s": 1e-09,
+            "ramp_law_error_s": -1.1010758488358909e-11,
+            "quadrature_error_s": -1.3641626256520868e-11
+          },
+          {
+            "offset_s": 2e-09,
+            "ramp_law_error_s": -1.5629144550313208e-11,
+            "quadrature_error_s": -1.3668309610645378e-11
+          },
+          {
+            "offset_s": 4e-09,
+            "ramp_law_error_s": -2.463064448841505e-11,
+            "quadrature_error_s": -1.3440259650066655e-11
+          }
+        ]
+      },
+      "window_s": [
+        5.015e-06,
+        2.1014999999999998e-05
+      ],
+      "reference_at_window_v": {
+        "v(refp)": [
+          1.1861514102791302,
+          1.1835344719119252
+        ],
+        "v(refn)": [
+          0.5935085067955178,
+          0.5925893868255075
+        ]
+      },
+      "clk_out": {
+        "periods": 266,
+        "mean_period_s": 5.995921019039008e-08,
+        "start_gap_s": 2.3851090502686236e-08,
+        "end_gap_s": 2.6998998853549895e-08,
+        "deadline_s": 6.311495809514745e-08,
+        "steady": true
+      },
+      "divide_ratio": 2.0000000000102665
+    }
+  },
+  "ramp_law": {
+    "formula": "t = R*C*ln((V_inf - V_start)/(V_inf - V_trip))",
+    "source": "timing-node ramp probe (sim/comparator-delay-rc) of the same design netlist and code: drive forced, CAP ramped by a source; R and V_inf from the static current at the two measured voltages, C from the up/down current difference. No oscillation period enters.",
+    "probes": {
+      "H": {
+        "volts": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75,
+          0.8,
+          0.85,
+          0.9,
+          0.95,
+          1.0,
+          1.05,
+          1.1,
+          1.15,
+          1.2,
+          1.25,
+          1.3,
+          1.35,
+          1.4,
+          1.45,
+          1.5,
+          1.55
+        ],
+        "current_a": [
+          0.00017865458975446994,
+          0.0001730244431730324,
+          0.00016769489007598177,
+          0.00016236365862174878,
+          0.00015550659474236655,
+          0.00014978763339919122,
+          0.00014404574658782133,
+          0.00013832818341853715,
+          0.00013283459453600926,
+          0.00012720568168819705,
+          0.00012150240124127258,
+          0.00011583954948590984,
+          0.00011028487672222152,
+          0.00010470281986989478,
+          9.851622185535419e-05,
+          9.243129368162318e-05,
+          8.643600242710368e-05,
+          8.112714511694767e-05,
+          7.540161177395325e-05,
+          6.963225179742808e-05,
+          6.383260152910231e-05,
+          5.805573024099804e-05,
+          5.226609974803844e-05,
+          4.6445151420515124e-05,
+          4.066280375398755e-05,
+          3.486478099979569e-05,
+          2.9053959493917388e-05
+        ],
+        "cap_f": [
+          1.8014443375285088e-12,
+          1.8059179015203588e-12,
+          1.8141642255489965e-12,
+          1.823746995681576e-12,
+          1.7966084626277132e-12,
+          1.799499502365415e-12,
+          1.8037213490922098e-12,
+          1.8107320731706992e-12,
+          1.8141933901105734e-12,
+          1.822532421949509e-12,
+          1.8338930062263634e-12,
+          1.845028928240496e-12,
+          1.852492901343595e-12,
+          1.8523294709923093e-12,
+          1.8600343652033105e-12,
+          1.862694814855429e-12,
+          1.8562467424069404e-12,
+          1.8656976706277514e-12,
+          1.8660002639636416e-12,
+          1.8676489416520333e-12,
+          1.871674638625055e-12,
+          1.8764019441316813e-12,
+          1.8818371333489782e-12,
+          1.8880520516564326e-12,
+          1.8935843853775206e-12,
+          1.89946816478349e-12,
+          1.9057361902026856e-12
+        ]
+      },
+      "L": {
+        "volts": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75,
+          0.8,
+          0.85,
+          0.9,
+          0.95,
+          1.0,
+          1.05,
+          1.1,
+          1.15,
+          1.2,
+          1.25,
+          1.3,
+          1.35,
+          1.4,
+          1.45,
+          1.5,
+          1.55
+        ],
+        "current_a": [
+          -3.083387170909379e-05,
+          -3.6947842712261156e-05,
+          -4.275437299872747e-05,
+          -4.855577954973553e-05,
+          -5.587592322337789e-05,
+          -6.205214952093666e-05,
+          -6.824440081934196e-05,
+          -7.440594353880347e-05,
+          -8.033714538707987e-05,
+          -8.639742850164032e-05,
+          -9.252566304623266e-05,
+          -9.860765683031917e-05,
+          -0.00010457565918784229,
+          -0.00011056451383031733,
+          -0.00011715247285122144,
+          -0.00012363247726931162,
+          -0.0001300176430053684,
+          -0.00013570990494391746,
+          -0.00014181379217446033,
+          -0.00014795542203896057,
+          -0.00015412221519558512,
+          -0.0001602602559061767,
+          -0.00016640608036134604,
+          -0.0001725773298052536,
+          -0.00017870499754614228,
+          -0.00018484266285636412,
+          -0.00019098809218947563
+        ],
+        "cap_f": [
+          1.8010584680343778e-12,
+          1.8055391941315174e-12,
+          1.8137917235425981e-12,
+          1.823381086447954e-12,
+          1.7962592451878637e-12,
+          1.799147357819851e-12,
+          1.8033760084582572e-12,
+          1.8103925071266268e-12,
+          1.8138601600741919e-12,
+          1.8222049663140697e-12,
+          1.8335659300933035e-12,
+          1.844709069804675e-12,
+          1.8521864370314995e-12,
+          1.8520219430329953e-12,
+          1.8597388486920514e-12,
+          1.862396454734336e-12,
+          1.8559582053568506e-12,
+          1.8654110490308598e-12,
+          1.8657247180131266e-12,
+          1.867372742185199e-12,
+          1.871408708331076e-12,
+          1.8761348035038413e-12,
+          1.8815810900567425e-12,
+          1.88779532725808e-12,
+          1.8933369499578634e-12,
+          1.89922148880482e-12,
+          1.905496921870251e-12
+        ]
+      }
+    }
+  },
+  "waveforms_not_retained": {
+    "probe_H": {
+      "sha256": "6448ee13ec83eef5a516810cb5e23afa526bf9f348de74fcbbfbaeeb70ddb264",
+      "bytes": 3034640
+    },
+    "probe_L": {
+      "sha256": "0b898181a4f5bc867a1068244cbf61870f4caa900089e563f8e22ec9f0d7a0d3",
+      "bytes": 3156448
+    },
+    "default": {
+      "sha256": "0db9f0d8b6cbf0f7d510c9a40bc2e5c07b255150a6e3757ece899bf46fdb1177",
+      "bytes": 95381395
+    },
+    "refined": {
+      "sha256": "1ea5d28e9279ec1acacfe6786c8f8fd576e1539ca0ac01ff46837aaa41fe303e",
+      "bytes": 460894351
+    }
+  },
+  "extra": {
+    "dut": {
+      "path": "../../../design/rcosc.spice",
+      "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1",
+      "body_sha256": "97e6c7fe0e7359657750b181f2bbb5d51a92e9d7a33d93cca0ce2c961c012a72"
+    },
+    "netlist_sha256": "8c0d3b5fca12ee13388976e38c87c66bc06cee14ea605fef8fd20853e808fe22"
+  },
+  "judged_by": {
+    "harness_version": "1.2.0",
+    "commit": "8bb81e7324e542039eda194128a4a4d4ba21f029",
+    "short": "8bb81e7",
+    "branch": "feature/issue-75",
+    "dirty": false
+  },
+  "report_redacted": false
+}

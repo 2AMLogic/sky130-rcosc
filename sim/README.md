@@ -1356,35 +1356,41 @@ was left uncollected or `pending` that is known to this session.
 
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 
-The core phase-time check at the nominal point (tt, 25 C, 1.80 V, TRIM code
-125). `comparator-delay/` is the internal-node transient, run at two solver
-settings; `comparator-delay-rc/` forces the drive low and high and ramps `CAP`
-from a source, which gives the ramp law its `R`, `V_inf` and `C` without the
-oscillation period. Three single-unit runs, run from `sim/`:
+The core phase-time check (spec Section 6.3 step 3) at one process corner,
+25 C, 1.80 V, TRIM code 125. `comparator-delay/` is the internal-node
+transient on the Section 7.1 window, [5, 21] us after `EN`, at the oscillator
+benches' two solver settings (`default` and `refined`, the same tolerances and
+steps as `oscillator-convergence/`); `comparator-delay-rc/` forces the drive
+low and high and ramps `CAP` from a source, which gives the ramp law its `R`,
+`V_inf` and `C` without the oscillation period. Three single-unit jobs, run
+from `sim/`:
 
 ```sh
-python3 -m harness.cli phase-request --out "$PWD/comparator-delay/_klt/nominal"
-# run the three printed `klt sim` commands (the two transients are slow), then:
-# (grading window [1, 3] us after EN: shorter than spec Section 7.1, no signoff)
-python3 -m harness.cli phase-record comparator-delay/_klt/nominal
+python3 -m harness.cli phase-request --backend batch --corner tt \
+    --out "$PWD/comparator-delay/_klt/tt"
+# run the three printed `klt sim --backend batch --wait-for-capacity 600`
+# commands (each transient is its own job; the probe takes seconds), then:
+python3 -m harness.cli phase-record comparator-delay/_klt/tt --corner tt \
+    --supersedes 20261228-013706-0ca09c
 ```
 
-The record is
-[20261228-013706-0ca09c](comparator-delay/records/20261228-013706-0ca09c.md)
-(issue #55; request and report bundle under `comparator-delay/runs/`),
-status `fail`, taken 2026-12-28 on `design/rcosc.spice` sha256
-`adc604e0...ffe1` with the three runs local (`klt sim --backend local`,
-25 s, 3512 s and 42 s): 66 core periods at each setting, `T_core` 30.0343
-/ 29.9670 ns, divide ratio 2.0000, comparator delays 1.77 ns (H) and
-3.62 ns (L), `d` 17.9 %, residual -0.195 % / -0.077 % against 0.05 %,
-and a -0.224 % period change against the 0.05 % limit. `REFP` and `REFN`
-are still settling across the `[1, 3]` us window (+25 mV), so the mean
-period is not a settled period; the record's limitations section states
-this with the measured drift. The tight transient is the slow run (about
-an hour locally at 0.05 ns).
-
 `phase-record` exits 1 and records `fail` when a check fails. The waveforms
-are too large to commit; the record names them by sha256.
+(about 0.1 GB a transient at the default setting) are too large to commit; the
+record names them by sha256. Besides the graded ramp law, each record carries
+an ungraded breakdown of the ramp error: from later offsets into each ramp, and
+with `C(v)/I(v)` integrated over the same probe.
+
+[20261228-013706-0ca09c](comparator-delay/records/20261228-013706-0ca09c.md)
+(issue #55) is kept. It ran at looser tolerances on a [1, 3] us window with the
+references still settling, and failed both 0.05 % checks.
+
+The current record is
+[20261229-180849-e79ab7](comparator-delay/records/20261229-180849-e79ab7.md)
+(issue #75; `tt`, batch fleet, `design/rcosc.spice` sha256 `adc604e0...ffe1`;
+units 462 s `default`, 1817 s `refined`, 21 s each probe state), status `fail`:
+532 core periods at each setting, `T_core` 29.9787 / 29.9796 ns (+0.0031 %,
+convergence holds), `d` 17.98 %, ramp-law residual -0.075 % / -0.074 % against
+0.05 %. Since the nominal point does not pass, no other corner was run.
 
 ## Hermetic tests (`tests/`)
 
