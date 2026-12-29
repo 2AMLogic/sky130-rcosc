@@ -1536,4 +1536,6 @@ these clips it.
 - **Bias current tracks `(VDD - VGS)/R`**, about +-17 % over the proposed
   supply range, which the delay share turns into roughly +-2 % of
   frequency. Ratiometric thresholds alone do not remove it.
-- The fine unit is a 0.89 um square MIM, close to the minimum MIM size.
+- The schematic fine unit is a 0.89 µm square MIM, below the 1.00 µm
+  minimum width. The [single-cell probe](../sim/fine-trim/records/20261229-210318-1928c6.md)
+  reproduces its 4.1 fF estimate and measures 5.57 fF for the routed 1.00 µm cell.

@@ -1,0 +1,17 @@
+* Small-signal capacitance seen looking into CAP. Supplies and controls are AC ground.
+.lib "${LIB}" tt
+.include "${DUT}"
+.temp 25
+Vdd vdd 0 1.8
+Vtrim trim 0 ${TRIM}
+Vtrim_b trim_b 0 ${TRIM_B}
+Vcap cap 0 DC 0.9 AC 1
+Xunit cap trim_b trim vdd 0 fine_trim${SIZE}
+.control
+set numdgt=12
+ac lin 1 16meg 16meg
+let cap_ff = -imag(i(Vcap)) / (2*pi*real(frequency)) * 1e15
+print cap_ff
+quit
+.endc
+.end

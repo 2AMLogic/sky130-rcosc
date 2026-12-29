@@ -1,0 +1,8 @@
+* Bit-0 branch from design/rcosc.spice with the drawn 1.00 um square plate.
+.subckt fine_trim CAP T0B TRIM0 VDD VSS plate=1.00
+XM_tg_f0_n CAP TRIM0 CF0 VSS sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 nf=1 ad=0.1218 as=0.1218 pd=1.42 ps=1.42 nrd=0.69047619047619
++ nrs=0.69047619047619 sa=0 sb=0 sd=0 mult=1 m=1
+XM_tg_f0_p CAP T0B CF0 VDD sky130_fd_pr__pfet_01v8 L=0.15 W=0.84 nf=1 ad=0.2436 as=0.2436 pd=2.26 ps=2.26 nrd=0.345238095238095
++ nrs=0.345238095238095 sa=0 sb=0 sd=0 mult=1 m=1
+XC_f0 CF0 VSS sky130_fd_pr__cap_mim_m3_1 W={plate} L={plate} MF=1 m=1
+.ends fine_trim
