@@ -15,7 +15,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from harness import cli, resistor_tc as rtc
-from harness.klt_sim import read_json
+from harness.corners import resolve_corners
+from harness.klt_sim import prepare, read_json
 from harness.pdk import SIM_DIR
 from harness.testbench import load
 from tests.pdkfixture import PdkTestCase, VERSION
@@ -44,8 +45,8 @@ def survey_report(*, control_gap: bool = True, drop=None, deck_digest="deck", pd
             values = {}
             for key, ohm in (("xhp", 7630.28), ("xhb", 3226.22), ("xh015", 160.27), ("uhb", 3556.21),
                              ("uh015", 73.94), ("gp", 486.59), ("nd", 1192.54), ("pd", 1963.49),
-                             ("pw", 3734.21), ("l1", 1207.98), ("m1", 12.82), ("seg16", 7616.32),
-                             ("seg47", 7623.40), ("xhuh", 7632.75), ("carduh", 3503.5)):
+                             ("pw", 3734.21), ("l1", 1207.98), ("m1", 12.82), *((f"m{n}", 1.0) for n in range(2, 6)), ("seg16", 7616.32),
+                             ("seg38", 7623.40), ("xhuh", 7632.75), ("carduh", 3503.5)):
                 factor = 1.0
                 if key in ("xhp", "xhb", "xhb"):
                     factor = rtc.card_factor(temp, rtc.XH_CARD_TNOM, rtc.XH_CARD_TC1, rtc.XH_CARD_TC2) / \
@@ -55,8 +56,8 @@ def survey_report(*, control_gap: bool = True, drop=None, deck_digest="deck", pd
                         rtc.card_factor(25.0, rtc.UH_CARD_TNOM, rtc.UH_CARD_TC1, rtc.UH_CARD_TC2)
                 elif key == "uhb" and not control_gap:
                     factor = rtc.card_factor(temp, rtc.UH_CARD_TNOM, rtc.UH_CARD_TC1, rtc.UH_CARD_TC2)
-                elif key in ("seg16", "seg47", "xhuh"):
-                    share = {"seg16": 0.76, "seg47": 0.29, "xhuh": 0.40}[key]
+                elif key in ("seg16", "seg38", "xhuh"):
+                    share = {"seg16": 0.76, "seg38": 0.29, "xhuh": 0.40}[key]
                     factor = 1.0 + share * (rtc.card_factor(temp, rtc.XH_CARD_TNOM, rtc.XH_CARD_TC1, rtc.XH_CARD_TC2) /
                                             rtc.card_factor(25.0, rtc.XH_CARD_TNOM, rtc.XH_CARD_TC1, rtc.XH_CARD_TC2) - 1.0)
                 values[f"op.r_{key}"] = ohm * factor
@@ -180,12 +181,21 @@ class SizingTests(unittest.TestCase):
             if variant == "xhuh":
                 continue  # its uhrpoly segments are sized from a simulated value
             self.assertAlmostEqual(heads + bodies, rtc.REFERENCE_R25_OHM, delta=0.05 * rtc.REFERENCE_R25_OHM)
-            self.assertGreaterEqual(min(s.l for s in segments), rtc.MIN_L_UM)
+            if variant in rtc.DUT_VARIANTS:
+                self.assertGreaterEqual(min(s.l for s in segments), rtc.DRAWABLE_MIN_L_UM)
+
+    def test_the_generator_draws_no_segment_below_the_drawable_minimum(self):
+        for name, chain in load_generator().TIMING_RESISTORS.items():
+            self.assertGreaterEqual(min(l for _, _, l in chain), rtc.DRAWABLE_MIN_L_UM, name)
+
+    def test_every_resistor_counts_both_terminal_capacitors(self):
+        self.assertAlmostEqual(rtc.reference_costs()["parasitic_fF"], 20.50, places=2)
+        self.assertAlmostEqual(rtc.composite_costs(rtc.COMPOSITE_SEGMENTS["seg16"])["parasitic_fF"], 24.18, places=2)
 
     def test_head_share_and_ratio_sensitivity(self):
-        share = rtc.head_share(rtc.COMPOSITE_SEGMENTS["seg47"])
-        self.assertGreater(share, 0.65)
-        self.assertLess(share, 0.75)
+        share = rtc.head_share(rtc.COMPOSITE_SEGMENTS["seg38"])
+        self.assertGreater(share, 0.55)
+        self.assertLess(share, 0.60)
         self.assertAlmostEqual(rtc.ratio_sensitivity(6.16, share, 0.01), 6.16 * 0.01 * share)
 
     def test_the_body_cards_give_the_spec_s_sizing(self):
@@ -197,9 +207,9 @@ class SizingTests(unittest.TestCase):
         self.assertFalse(card["applied_by_simulator"])
 
     def test_the_commented_out_head_card_erases_the_gain(self):
-        alt = rtc.alternative_head_card(rtc.COMPOSITE_SEGMENTS["seg47"])
+        alt = rtc.alternative_head_card(rtc.COMPOSITE_SEGMENTS["seg38"])
         self.assertGreater(alt["drift_pct"]["125"], 6.0)
-        self.assertGreater(alt["drift_pct"]["-40"], 5.0)
+        self.assertGreater(alt["drift_pct"]["-40"], 3.0)
 
 
 class DriftArithmeticTests(unittest.TestCase):
@@ -288,6 +298,17 @@ def pinned(report, pdk):
     return report
 
 
+def executed(report, request):
+    """Stamp ``report`` with the execution evidence of ``request``."""
+    if "analysis" in request:
+        env = report["environment"]
+        env["backend"]["resolved"] = "local"
+        env["ngspice_options"] = request["options"].get("ngspice_options", {})
+        env["ngspice_init"] = {"source": "request", "lines": request["options"]["ngspice_init"]}
+        for unit in report["corners"]:
+            unit["analysis_args"] = request["analysis"]["args"]
+
+
 class RecordTests(PdkTestCase):
     """``check_survey`` and ``check_drift`` on synthetic reports, written into
     a scratch copy of the five testbenches (not the 480 MB evidence tree)."""
@@ -296,7 +317,7 @@ class RecordTests(PdkTestCase):
         super().setUp()
         self.root = self.tmp / "repo"
         (self.root / "design").mkdir(parents=True)
-        for netlist in ("rcosc.spice", "rcosc_seg16.spice", "rcosc_seg47.spice"):
+        for netlist in ("rcosc.spice", "rcosc_seg16.spice", "rcosc_seg38.spice"):
             shutil.copyfile(REPO_ROOT / "design" / netlist, self.root / "design" / netlist)
         for slug in ("resistor-tc", *(rtc.drift_experiment(v) for v in rtc.DRIFT_VARIANTS)):
             target = self.root / "sim" / slug / "testbench"
@@ -309,10 +330,29 @@ class RecordTests(PdkTestCase):
     def _tb(self, slug):
         return load(self.root / "sim" / slug)
 
-    def _write(self, report, name):
-        path = self.tmp / name
+    def _stage(self, slug, corners, directory):
+        """Stage ``slug``'s request in ``directory``, as the CLI does."""
+        request, _, _ = prepare(self._tb(slug), self.pdk, resolve_corners(list(corners)), directory,
+                                solver="default", announce=False)
+        return read_json(request).body
+
+    def _write(self, report, name, slug="resistor-tc", corners=rtc.RESISTOR_CORNERS, directory=None):
+        """``report`` as ``report.json`` beside a staged request of ``slug``,
+        stamped with what running that request reports."""
+        directory = directory or self.tmp / Path(name).stem
+        request = self._stage(slug, corners, directory)
+        executed(report, request)
+        path = directory / "report.json"
         path.write_text(json.dumps(report))
         return path
+
+    def _drift(self, variant, corner, report=None, name=None):
+        slug = rtc.drift_experiment(variant)
+        report = report or pinned(drift_report(self._tb(slug), corner), self.pdk)
+        return self._write(report, name or f"{variant}-{corner}", slug, [corner])
+
+    def _problems(self, message, slug="oscillator-drift"):
+        return self._record(slug, message.split("record ")[1].split(";")[0])["problems"]
 
     def _record(self, slug, record_id):
         return json.loads((self.root / "sim" / slug / "records" / f"{record_id}.json").read_text())
@@ -327,9 +367,9 @@ class RecordTests(PdkTestCase):
         self.assertEqual(record["status"], "pass")
         self.assertTrue(record["exclusion_control"]["shows_gap"])
         self.assertEqual(record["negative_drift_devices_tt"], [])
-        self.assertEqual(record["best_composite_tt"], "seg47")
+        self.assertEqual(record["best_composite_tt"], "seg38")
         self.assertAlmostEqual(record["drift_pct"]["tt"]["xhp"]["125"], 6.25, places=2)
-        self.assertEqual(record["composites"]["seg47"]["costs"]["segments"], 47)
+        self.assertEqual(record["composites"]["seg38"]["costs"]["segments"], 38)
         self.assertFalse((self.root / "sim" / "resistor-tc" / "corners" / record_id / "INCOMPLETE").exists())
 
     def test_a_control_that_shows_no_gap_fails_the_record(self):
@@ -364,9 +404,12 @@ class RecordTests(PdkTestCase):
         for variant in rtc.DRIFT_VARIANTS:
             tb = self._tb(rtc.drift_experiment(variant))
             for corner in rtc.RESISTOR_CORNERS:
-                member = set_out / f"{variant}-{corner}"
-                member.mkdir(parents=True)
-                (member / "report.json").write_text(json.dumps(pinned(drift_report(tb, corner), self.pdk)))
+                name = f"{variant}-{corner}"
+                request = self._stage(rtc.drift_experiment(variant), [corner], self.tmp / name)
+                report = pinned(drift_report(tb, corner), self.pdk)
+                executed(report, request)
+                (set_out / name).mkdir(parents=True)
+                (set_out / name / "report.json").write_text(json.dumps(report))
 
         sim_dir = self.root / "sim"
         with patch.object(cli, "SIM_DIR", sim_dir), patch.object(cli, "_resolve_pdk", return_value=self.pdk):
@@ -374,36 +417,102 @@ class RecordTests(PdkTestCase):
         self.assertEqual(rc, 0)
         record_path, = (sim_dir / "oscillator-drift" / "records").glob("*.json")
         record = json.loads(record_path.read_text())
-        run = record["variants"]["seg47"]["corners"]["tt"]
+        run = record["variants"]["seg38"]["corners"]["tt"]
         self.assertAlmostEqual(run["drift_pct"]["125"], -6.0)
         self.assertEqual(run["held_code"], 139)
         self.assertEqual(run["status"], "pass")
 
     def test_a_variant_corner_without_a_report_stays_visible(self):
         tbs = {v: self._tb(rtc.drift_experiment(v)) for v in rtc.DRIFT_VARIANTS}
-        reports = {v: {c: self._write(pinned(drift_report(tb, c), self.pdk), f"{v}-{c}.json") for c in rtc.RESISTOR_CORNERS}
-                   for v, tb in tbs.items()}
-        del reports["seg47"]["hh"]
+        reports = {v: {c: self._drift(v, c) for c in rtc.RESISTOR_CORNERS} for v in tbs}
+        del reports["seg38"]["hh"]
         rc, message = rtc.check_drift(tbs, self.pdk, reports, repo_root=self.root, out=None)
         self.assertEqual(rc, 1)
         record_id = message.split("record ")[1].split(";")[0]
         record = self._record("oscillator-drift", record_id)
         self.assertEqual(record["status"], "error")
-        self.assertEqual(record["variants"]["seg47"]["corners"]["hh"], {"status": "not run"})
-        self.assertIn("seg47/hh: no report", record["problems"])
+        self.assertEqual(record["variants"]["seg38"]["corners"]["hh"], {"status": "not run"})
+        self.assertIn("seg38/hh: no report", record["problems"])
 
     def test_a_run_at_another_code_or_with_another_deck_is_refused(self):
         tbs = {v: self._tb(rtc.drift_experiment(v)) for v in rtc.DRIFT_VARIANTS}
-        reports = {v: {c: self._write(pinned(drift_report(tb, c), self.pdk), f"{v}-{c}.json") for c in rtc.RESISTOR_CORNERS}
-                   for v, tb in tbs.items()}
-        reports["reference"]["ll"] = self._write(pinned(drift_report(tbs["reference"], "ll", code=0), self.pdk), "wrong-code.json")
-        reports["reference"]["hh"] = self._write(pinned(drift_report(tbs["reference"], "hh", deck_digest="f" * 64), self.pdk), "wrong-deck.json")
+        reports = {v: {c: self._drift(v, c) for c in rtc.RESISTOR_CORNERS} for v in tbs}
+        reports["reference"]["ll"] = self._drift(
+            "reference", "ll", pinned(drift_report(tbs["reference"], "ll", code=0), self.pdk), "wrong-code")
+        reports["reference"]["hh"] = self._drift(
+            "reference", "hh", pinned(drift_report(tbs["reference"], "hh", deck_digest="f" * 64), self.pdk),
+            "wrong-deck")
         rc, message = rtc.check_drift(tbs, self.pdk, reports, repo_root=self.root, out=None)
         self.assertEqual(rc, 1)
         record_id = message.split("record ")[1].split(";")[0]
         problems = self._record("oscillator-drift", record_id)["problems"]
         self.assertTrue(any("not at the held code 218" in p for p in problems), problems)
         self.assertTrue(any("netlist digest" in p for p in problems), problems)
+
+    def _check_reference(self, path):
+        tbs = {"reference": self._tb("oscillator-drift")}
+        reports = {"reference": {c: self._drift("reference", c) for c in ("ll", "hh")}}
+        reports["reference"]["tt"] = path
+        return rtc.check_drift(tbs, self.pdk, reports, repo_root=self.root, out=None)
+
+    def test_a_run_of_another_window_is_refused(self):
+        path = self._drift("reference", "tt", name="narrow")
+        request_path, = path.parent.glob("*.request.json")
+        request = json.loads(request_path.read_text())
+        next(m for m in request["measurements"] if m["name"] == "f_clk")["crossings"]["from"] = "0.1u"
+        request_path.write_text(json.dumps(request))
+        rc, message = self._check_reference(path)
+        self.assertEqual(rc, 1)
+        problems = self._problems(message)
+        self.assertTrue(any("measurements differ" in p for p in problems), problems)
+
+    def test_a_run_that_did_not_execute_its_request_is_refused(self):
+        path = self._drift("reference", "tt", name="other")
+        report = json.loads(path.read_text())
+        report["environment"]["ngspice_init"]["lines"] = ["set numdgt=10"]
+        path.write_text(json.dumps(report))
+        rc, message = self._check_reference(path)
+        self.assertEqual(rc, 1)
+        problems = self._problems(message)
+        self.assertTrue(any("grading window cannot be verified" in p for p in problems), problems)
+
+    def test_a_report_without_its_staged_request_is_refused(self):
+        path = self._drift("reference", "tt", name="bare")
+        next(path.parent.glob("*.request.json")).unlink()
+        rc, message = self._check_reference(path)
+        self.assertEqual(rc, 1)
+        problems = self._problems(message)
+        self.assertTrue(any("no staged request" in p for p in problems), problems)
+
+    def test_an_artifact_outside_the_run_directory_is_not_copied(self):
+        secret = self.tmp / "secret.txt"
+        secret.write_text("host file")
+        tb = self._tb("resistor-tc")
+        report = pinned(survey_report(deck_digest=tb.netlist_sha256), self.pdk)
+        report["corners"][0]["artifacts"] = {"deck": str(secret), "log": "tt/link.log"}
+        path = self._write(report, "escape")
+        (path.parent / "out" / "tt").mkdir(parents=True)
+        (path.parent / "out" / "tt" / "link.log").symlink_to(secret)
+        rc, message = rtc.check_survey(tb, self.pdk, path, repo_root=self.root, out=None)
+        self.assertEqual(rc, 1)
+        record_id = message.split("record ")[1].split(";")[0]
+        record = self._record("resistor-tc", record_id)
+        self.assertEqual(record["status"], "error")
+        self.assertEqual(record["artifacts_copied"], [])
+        self.assertEqual(sum("outside the run directory" in p for p in record["problems"]), 2)
+        bundle = self.root / "sim" / "resistor-tc" / "corners" / record_id
+        self.assertFalse(any(f.read_text() == "host file" for f in bundle.iterdir()))
+        self.assertTrue((bundle / rtc.REQUEST_COPY).is_file())
+
+    def test_a_missing_reference_temperature_still_writes_the_error_record(self):
+        tb = self._tb("resistor-tc")
+        report = pinned(survey_report(drop=("tt", 25.0), deck_digest=tb.netlist_sha256), self.pdk)
+        rc, message = rtc.check_survey(tb, self.pdk, self._write(report, "partial"), repo_root=self.root, out=None)
+        self.assertEqual(rc, 1)
+        record_id = message.split("record ")[1].split(";")[0]
+        sim = self.root / "sim" / "resistor-tc"
+        self.assertIn("n/a", (sim / "records" / f"{record_id}.md").read_text())
+        self.assertFalse((sim / "corners" / record_id / "INCOMPLETE").exists())
 
 
 if __name__ == "__main__":

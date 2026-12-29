@@ -50,7 +50,9 @@ from pathlib import Path
 
 from . import toolchain as toolchain_mod
 from .cornerprobe import engine_banner, report_diagnostics, retain_bytes
-from .klt_sim import executed_model_digests, read_report
+from .corners import resolve_corners
+from .klt_sim import Capture, build_request, executed_model_digests, read_json, read_report
+from .oscrecord import staged_request, verify_execution
 from .pdk import Pdk
 from .report import (
     RECORDS_DIR,
@@ -91,20 +93,26 @@ XH_LEFF_OFFSET = 0.247
 XH_WEFF_OFFSET = -0.001
 XH_HEAD_SHEET = 345.8312
 XH_HEAD_W_OFFSET = 0.1558
-#: The head's parasitic poly capacitor is ``cap_p2ps`` over ``w x (l + 2.08)``
-#: with ``m = 0.5``, ``crpf_precision`` 1.06e-4 pF/um^2 at nominal
-#: ``sw_fox_poly_cap``; the uhrpoly carries two, one a terminal.
+#: Each poly resistor carries two parasitic capacitors, one a terminal, each
+#: ``cap_p2ps`` over ``weff x (l + 2.08)`` with ``m = 0.5``, ``crpf_precision``
+#: 1.06e-4 pF/um^2 at nominal ``sw_fox_poly_cap``.
 PARASITIC_PF_PER_UM2 = 1.06e-4
 PARASITIC_L_OFFSET = 2.08
-PARASITIC_W_OFFSET = -0.056
 #: The uhrpoly body card: ``tc1 = -1.47e-3 - 5e-7 rs``, ``tc2 = 2.7e-6``,
 #: ``tnom = 25`` (spec Section 2.1); its deck B body reads 3503.5 ohm at 25 C.
 UH_SHEET = 2000.0
 UH_CARD_TC1 = -1.47e-3 - 5e-7 * UH_SHEET
 UH_CARD_TC2 = 2.7e-6
 UH_CARD_BODY_OHM = 3503.5
-#: The smallest poly length the PDK draws (both resistor families).
-MIN_L_UM = 0.15
+#: The smallest poly length the PDK's layout generators draw for either poly
+#: resistor family (KLayout ``res_poly_klayout_panel.py`` ``L_MIN_PO``, Magic
+#: ``sky130A.tcl`` ``lmin``). A candidate segment may not be shorter.
+DRAWABLE_MIN_L_UM = 0.50
+#: The below-minimum length some probes use: the model accepts it, but it
+#: cannot be drawn, so those runs are model experiments and never candidates.
+MODEL_PROBE_L_UM = 0.15
+#: Model width offsets: ``weff = w + offset`` at nominal.
+UH_WEFF_OFFSET = -0.056
 
 
 def xhrpoly_parts(w: float, l: float) -> tuple[float, float]:
@@ -133,11 +141,12 @@ def poly_area_um2(w: float, l: float) -> float:
     return w * l
 
 
-def parasitic_fF(w: float, l: float, heads: int) -> float:
+def parasitic_fF(w: float, l: float, weff_offset: float) -> float:
     """The parasitic poly capacitance a segment of ``w x l`` um carries, in
-    fF, over its ``heads`` terminal capacitors (one a head) of
-    ``0.5 x w x (l + 2.08)`` um^2 each."""
-    return heads * 0.5 * (w + PARASITIC_W_OFFSET) * (l + PARASITIC_L_OFFSET) * PARASITIC_PF_PER_UM2 * 1e3
+    fF, over its two terminal capacitors of ``0.5 x weff x (l + 2.08)`` um^2
+    each; ``weff_offset`` is the family's (:data:`XH_WEFF_OFFSET` or
+    :data:`UH_WEFF_OFFSET`)."""
+    return 2 * 0.5 * (w + weff_offset) * (l + PARASITIC_L_OFFSET) * PARASITIC_PF_PER_UM2 * 1e3
 
 
 # ---- the survey deck --------------------------------------------------------
@@ -173,11 +182,12 @@ def _xhrpoly(key: str, w: float, l: float, label: str) -> Device:
 DEVICES: tuple[Device, ...] = (
     _xhrpoly("xhp", 2.85, 65.8, "xhrpoly, the present R_tim (W 2.85, L 65.8 um)"),
     _xhrpoly("xhb", 5.73, 55.73, "xhrpoly, deck B (W 5.73, L 55.73 um)"),
-    _xhrpoly("xh015", 2.85, MIN_L_UM, "xhrpoly, minimum length (W 2.85, L 0.15 um)"),
+    _xhrpoly("xh015", 2.85, MODEL_PROBE_L_UM,
+             "xhrpoly, below-minimum model experiment (W 2.85, L 0.15 um)"),
     Device("uhb", "uhrpoly, deck B (W 5.73, L 10 um)", "sky130_fd_pr__res_xhigh_po", 5.73, 10.0,
            body="0", family="subckt"),
-    Device("uh015", "uhrpoly, minimum length (W 5.73, L 0.15 um)", "sky130_fd_pr__res_xhigh_po",
-           5.73, MIN_L_UM, body="0", family="subckt"),
+    Device("uh015", "uhrpoly, below-minimum model experiment (W 5.73, L 0.15 um)",
+           "sky130_fd_pr__res_xhigh_po", 5.73, MODEL_PROBE_L_UM, body="0", family="subckt"),
     Device("gp", "generic poly, 48 ohm/sq (W 5, L 50 um)", "sky130_fd_pr__res_generic_po", 5.0, 50.0,
            family="subckt"),
     Device("nd", "n+ diffusion, 120 ohm/sq (W 5, L 50 um)", "sky130_fd_pr__res_generic_nd", 5.0, 50.0,
@@ -190,6 +200,9 @@ DEVICES: tuple[Device, ...] = (
            family="model"),
     Device("m1", "met1, 0.124 ohm/sq (W 1, L 100 um)", "sky130_fd_pr__res_generic_m1", 1.0, 100.0,
            family="model"),
+    *(Device(f"m{n}", f"met{n}, {sheet} ohm/sq (W 2, L 200 um)", f"sky130_fd_pr__res_generic_m{n}",
+             2.0, 200.0, family="model")
+      for n, sheet in ((2, "0.124"), (3, "0.046"), (4, "0.046"), (5, "0.0275"))),
 )
 DEVICE_KEYS = tuple(device.key for device in DEVICES)
 READING_PREFIX = "r_"
@@ -210,15 +223,15 @@ XHUH_UH_COUNT = 32
 
 
 def _composite_segments() -> dict[str, list[Device]]:
-    uh = Device("u", "", "sky130_fd_pr__res_xhigh_po", XHUH_UH_WIDTH_UM, MIN_L_UM, body="0",
+    uh = Device("u", "", "sky130_fd_pr__res_xhigh_po", XHUH_UH_WIDTH_UM, MODEL_PROBE_L_UM, body="0",
                 family="subckt")
     uh_r = 84.68  # its simulated 25 C resistance (ohm) in a string at deck B's bias
     xh_r = REFERENCE_R25_OHM - XHUH_UH_COUNT * uh_r
     return {
         "seg16": [_xhrpoly("s", REFERENCE_W_UM, size_series(REFERENCE_R25_OHM, 16, REFERENCE_W_UM), "")]
                  * 16,
-        "seg47": [_xhrpoly("s", REFERENCE_W_UM, size_series(REFERENCE_R25_OHM, 47, REFERENCE_W_UM), "")]
-                 * 47,
+        "seg38": [_xhrpoly("s", REFERENCE_W_UM, size_series(REFERENCE_R25_OHM, 38, REFERENCE_W_UM), "")]
+                 * 38,
         "xhuh": [_xhrpoly("s", REFERENCE_W_UM, round(segment_length(REFERENCE_W_UM, xh_r), 2), "")]
                 + [uh] * XHUH_UH_COUNT,
     }
@@ -229,11 +242,11 @@ COMPOSITE_SEGMENTS: dict[str, list[Device]] = _composite_segments()
 #: writes ``design/rcosc_<variant>.spice`` from the same table) and so run in
 #: the oscillator; ``xhuh`` is probed at resistor level only, since its
 #: modelled drift rests on the uhrpoly body's inert coefficient.
-DUT_VARIANTS = ("seg16", "seg47")
+DUT_VARIANTS = ("seg16", "seg38")
 COMPOSITE_LABELS = {
     "seg16": "16 short xhrpoly segments (zero-TC head dilutes the body)",
-    "seg47": "47 minimum-length xhrpoly segments (head-dominated)",
-    "xhuh": "one xhrpoly plus 32 minimum-length uhrpoly (negative-TC heads)",
+    "seg38": "38 shortest-drawable xhrpoly segments (head-dominated)",
+    "xhuh": "one xhrpoly plus 32 below-minimum uhrpoly (model experiment, not drawable)",
 }
 #: The xhrpoly head's coefficient as the PDK source carries it commented out
 #: ("to be verified in the future"): the alternative to the active model's
@@ -363,7 +376,8 @@ def composite_costs(segments: Sequence[Device]) -> dict:
     """Area, parasitic capacitance and segment count of a composite, from its
     segments' geometries; the reference is one xhrpoly of the same total."""
     area = sum(poly_area_um2(s.w, s.l) for s in segments)
-    parasitic = sum(parasitic_fF(s.w, s.l, heads=2 if s.model.endswith("xhigh_po") else 1)
+    parasitic = sum(parasitic_fF(s.w, s.l, UH_WEFF_OFFSET if s.model.endswith("xhigh_po")
+                                 else XH_WEFF_OFFSET)
                     for s in segments)
     return {
         "segments": len(segments),
@@ -386,8 +400,8 @@ def head_share(segments: Sequence[Device]) -> float:
         if segment.model.endswith("res_high_po"):
             head, body = xhrpoly_parts(segment.w, segment.l)
         else:
-            head = 2.0 * 188.2 / (segment.w + PARASITIC_W_OFFSET + 1.41)
-            body = segment.w and UH_SHEET * (segment.l - 0.0592) / (segment.w + PARASITIC_W_OFFSET)
+            head = 2.0 * 188.2 / (segment.w + UH_WEFF_OFFSET + 1.41)
+            body = UH_SHEET * (segment.l - 0.0592) / (segment.w + UH_WEFF_OFFSET)
         heads += head
         bodies += body
     return heads / (heads + bodies)
@@ -503,6 +517,44 @@ def provenance_problems(report: Mapping, pdk: Pdk) -> tuple[list[str], dict]:
     return problems, summary
 
 
+def bound_request(report_path: Path, report: Mapping, tb: Testbench, pdk: Pdk,
+                  corners: Sequence[str]) -> tuple[Capture | None, list[str]]:
+    """The staged request ``report`` came from, held to the bench and to what
+    the run says it executed; with the problems found.
+
+    The deck digest covers the circuit only, so the transient, the
+    measurement window and the solver settings are checked here: the request
+    must state what ``tb`` stages today, and a transient run must show (by
+    :func:`~.oscrecord.verify_execution`) that it executed that request.
+    """
+    try:
+        captured = read_json(staged_request(report_path))
+    except (OSError, ValueError) as exc:
+        return None, [str(exc)]
+    request = captured.body
+    problems: list[str] = []
+    try:
+        expected = build_request(
+            tb, pdk, resolve_corners(list(corners)), netlist=Path(request["netlist"]),
+            library_dir=captured.path.parent, solver="default")
+        for name in ("analysis", "analysis_steps", "measurements", "analysis_overrides"):
+            if request.get(name) != expected.get(name):
+                problems.append(f"the staged request's {name} differ from the bench's")
+        options = request["options"]
+        for name in ("ngspice_options", "ngspice_init"):
+            if options.get(name) != expected["options"].get(name):
+                problems.append(f"the staged request's {name} differ from the bench's")
+        if request["corners"]["temperature_c"] != list(tb.temperatures_c):
+            problems.append("the staged request's temperatures differ from the bench's")
+        if "analysis" in request:
+            verify_execution(report, request)
+        elif (report.get("environment") or {}).get("ngspice_options", {}) != options.get("ngspice_options", {}):
+            problems.append("executed ngspice options differ from the staged request")
+    except (KeyError, TypeError, ValueError) as exc:
+        problems.append(f"the run cannot be tied to its staged request: {exc}")
+    return captured, problems
+
+
 def _toolchain(pdk: Pdk, report: Mapping, allow_drift: bool, out) -> tuple[dict, list[str]] | tuple[int, str]:
     banner = engine_banner(report)
     pins = toolchain_mod.load_pins()
@@ -541,7 +593,8 @@ def check_survey(tb: Testbench, pdk: Pdk, report_path: Path, *, repo_root: Path,
     whatever the verdict; diagnostics of the check go to ``out``.
     """
     out = sys.stderr if out is None else out
-    report = read_report(report_path).body
+    captured = read_report(report_path)
+    report = captured.body
     toolchain = _toolchain(pdk, report, allow_toolchain_drift, out)
     if isinstance(toolchain, tuple) and isinstance(toolchain[0], int):
         return toolchain
@@ -552,6 +605,8 @@ def check_survey(tb: Testbench, pdk: Pdk, report_path: Path, *, repo_root: Path,
     problems = unit_problems(report, expected) + provenance + tc_problems
     if tb.netlist_sha256 != (report.get("environment") or {}).get("netlist_sha256"):
         problems.append("the reported netlist digest does not match the selected testbench")
+    request, request_problems = bound_request(report_path, report, tb, pdk, RESISTOR_CORNERS)
+    problems += request_problems
 
     readings = unit_readings(report)
     per_corner = {corner: {temp: readings.get((corner, temp), {}) for temp in tb.temperatures_c}
@@ -569,21 +624,19 @@ def check_survey(tb: Testbench, pdk: Pdk, report_path: Path, *, repo_root: Path,
     negative = sorted(key for key, values in drifts["tt"].items()
                       if key in DEVICE_KEYS and values.get(hot, 0.0) < -0.5)
     holds = {key: max(abs(v) for v in drifts["tt"].get(key, {"0": float("nan")}).values()) <= R6_BOUND_PCT
-             for key in COMPOSITE_SEGMENTS}
+             for key in DUT_VARIANTS}
     alt_card = {key: alternative_head_card(segments, tb.temperatures_c) for key, segments in COMPOSITE_SEGMENTS.items()
                 if not any(segment.model.endswith("xhigh_po") for segment in segments)}
-    best = min(COMPOSITE_SEGMENTS, key=lambda key: max(abs(v) for v in drifts["tt"].get(key, {"0": 9e9}).values()))
-    status = "error" if problems else "pass" if control_shows_gap else "fail"
-
+    best = min(DUT_VARIANTS, key=lambda key: max(abs(v) for v in drifts["tt"].get(key, {"0": 9e9}).values()))
     when = _dt.datetime.now(_dt.timezone.utc)
     git = git_provenance(repo_root)
     record_id, bundle = reserve_record_id(repo_root, tb.experiment_dir, when, git)
     try:
-        redacted = retain_bytes(report_path.read_bytes(), bundle / REPORT_COPY)
-        request = report_path.parent / "request.json"
-        if request.is_file():
-            retain_bytes(request.read_bytes(), bundle / REQUEST_COPY)
-        copied = _copy_artifacts(report, bundle, base=report_path.parent / "out")
+        redacted = retain_bytes(captured.raw, bundle / REPORT_COPY)
+        if request is not None:
+            retain_bytes(request.raw, bundle / REQUEST_COPY)
+        copied = _copy_artifacts(report, bundle, report_path.parent / "out", problems)
+        status = "error" if problems else "pass" if control_shows_gap else "fail"
         env = environment(pdk, engine_banner(report) or "unknown", repo_root, git, tc_summary)
         env["pdk"].pop("path", None)
         record = {
@@ -727,9 +780,11 @@ def render_survey_markdown(record: Mapping) -> str:
         "",
         "Probed resistors whose modelled resistance falls more than 0.5 % from 25 C to 125 C: "
         + (", ".join(f"`{labels[key]}`" for key in record["negative_drift_devices_tt"]) or "none")
-        + ". Every modelled body coefficient is positive and the smallest is xhrpoly's, so no "
-        "series or parallel combination of bodies can cancel it; the only negative modelled "
-        "coefficient belongs to the uhrpoly head, and the xhrpoly head carries none at all.",
+        + ". Every modelled body coefficient is positive (xhrpoly's has the smallest 25 to 125 C "
+        "secant; li1 has a slightly smaller worst absolute drift over the whole range, and both "
+        "exceed the bound), so no series or parallel combination of bodies can cancel it; the only "
+        "negative modelled coefficient belongs to the uhrpoly head, and the xhrpoly head carries "
+        "none at all.",
         "",
         "## Sized composites (same 25 C resistance as the reference)",
         "",
@@ -747,9 +802,12 @@ def render_survey_markdown(record: Mapping) -> str:
     def _ends(values):
         return f"{_fmt_pct(values.get(hot))} / {_fmt_pct(values.get(cold))}"
 
+    def _largest(values):
+        return f"{max(abs(v) for v in values.values()):.2f} %" if values else "n/a"
+
     lines.append(f"| reference (one xhrpoly) | 1 | 65.8 um | {ref['poly_area_um2']:.0f} um^2 | "
-                 f"{ref['parasitic_fF']:.2f} fF | {_ends(ref_drift['tt']['xhp'])} | "
-                 f"{_ends(ref_drift['ll']['xhp'])} | {_ends(ref_drift['hh']['xhp'])} |")
+                 f"{ref['parasitic_fF']:.2f} fF | "
+                 + " | ".join(_ends(ref_drift.get(c, {}).get("xhp", {})) for c in ("tt", "ll", "hh")) + " |")
     for key, composite in record["composites"].items():
         costs = composite["costs"]
         lines.append(f"| {composite['label']} | {costs['segments']} | {costs['minimum_length_um']:.3g} um | "
@@ -759,7 +817,7 @@ def render_survey_markdown(record: Mapping) -> str:
     best = record.get("best_composite_tt")
     lines += [
         "",
-        f"Best composite at tt (smallest largest |drift|): "
+        f"Best drawable composite at tt (smallest largest |drift| over -40 to 125 C): "
         + (f"`{COMPOSITE_LABELS[best]}`" if best else "unjudged") + ".",
         "",
         "Head share and ratio sensitivity (the xhrpoly head carries no modelled coefficient, so a",
@@ -801,10 +859,10 @@ def render_survey_markdown(record: Mapping) -> str:
         f"## Reading",
         "",
         f"Against the proposed R6 bound of +-{record['r6_bound_pct']:g} % on the resistor term alone, "
-        "the composites whose whole -40 to 125 C drift at tt stays inside it are: "
+        "the drawable composites whose whole -40 to 125 C drift at tt stays inside it are: "
         + (", ".join(f"`{COMPOSITE_LABELS[k]}`" for k, holds in record["holds_r6_on_resistor_term_tt"].items() if holds)
            or "none") + " ("
-        + ", ".join(f"`{COMPOSITE_LABELS[k]}` {max(abs(v) for v in record['composites'][k]['drift_pct']['tt'].values()):.2f} %"
+        + ", ".join(f"`{COMPOSITE_LABELS[k]}` {_largest(record['composites'][k]['drift_pct']['tt'])}"
                     for k in record["composites"]) + " largest |drift|).",
         " Each gain rests on a coefficient the models carry for a head: none for the xhrpoly head",
         " (an omission, not a characterised value, and the commented-out card in the PDK source",
@@ -872,7 +930,6 @@ def stage_drift(tbs: Mapping[str, Testbench], pdk: Pdk, out_root: Path, *, pdk_r
     under ``out_root/<variant>-<corner>/``, each at its corner's held code,
     for one ``--batch-set`` submission whose members are so named. Returns
     the request paths, the batch-set's ``-o`` and its ``--report-out``."""
-    from .corners import resolve_corners
     from .klt_sim import prepare
 
     requests: list[Path] = []
@@ -883,20 +940,22 @@ def stage_drift(tbs: Mapping[str, Testbench], pdk: Pdk, out_root: Path, *, pdk_r
             name = drift_member_name(variant, corner_name)
             request, _, _ = prepare(
                 tb, pdk, [corner], out_root / name, pdk_revision=pdk_revision, request_name=name,
-                supply_v=trim_row(HELD_CODES[corner_name]), timeout_s=timeout_s,
+                supply_v=trim_row(HELD_CODES[corner_name]), timeout_s=timeout_s, solver="default",
                 capacity_retries=capacity_retries, announce=False)
             requests.append(request)
     return requests, out_root / "out", out_root / "set-report.json"
 
 
-def _copy_artifacts(report: Mapping, bundle: Path, prefix: str = "", base: Path | None = None) -> list[dict]:
+def _copy_artifacts(report: Mapping, bundle: Path, base: Path, problems: list[str],
+                    prefix: str = "") -> list[dict]:
     """Copy every kept deck and engine log the report points at into
     ``bundle``. A ``--portable-paths`` report names them relative to the
-    run's ``-o`` directory, so ``base`` is that directory (the report's own
-    otherwise); each file is named ``<prefix>-<artifact directory>.<cir|log>``
+    run's ``-o`` directory, so ``base`` is that directory. The paths are the
+    report's own claim: one that resolves (symlinks included) outside
+    ``base`` is not copied and is added to ``problems``. Each file is named ``<prefix>-<artifact directory>.<cir|log>``
     so several units or reports can share one bundle."""
     copied: list[dict] = []
-    base = base or Path()
+    root = base.resolve()
     for corner in report.get("corners", []):
         artifacts = corner.get("artifacts") or {}
         for kind, suffix in (("deck", ".cir"), ("log", ".log")):
@@ -906,11 +965,15 @@ def _copy_artifacts(report: Mapping, bundle: Path, prefix: str = "", base: Path 
             path = Path(source)
             if not path.is_absolute():
                 path = base / path
-            if not path.is_file():
+            resolved = path.resolve()
+            if not resolved.is_relative_to(root):
+                problems.append(f"artifact {source!r} resolves outside the run directory {base.name!r}")
+                continue
+            if not resolved.is_file():
                 continue
             stem = path.parent.name
             target = bundle / (f"{prefix}-{stem}{suffix}" if prefix else f"{stem}{suffix}")
-            shutil.copyfile(path, target)
+            shutil.copyfile(resolved, target)
             copied.append({"unit": stem, "kind": kind, "file": target.name})
     return copied
 
@@ -949,7 +1012,8 @@ def check_drift(tbs: Mapping[str, Testbench], pdk: Pdk, reports: Mapping[str, Ma
                     entry["corners"][corner] = {"status": "not run"}
                     problems.append(f"{variant}/{corner}: no report")
                     continue
-                report = read_report(path).body
+                captured = read_report(path)
+                report = captured.body
                 tag = f"{variant}/{corner}"
                 toolchain = _toolchain(pdk, report, allow_toolchain_drift, out)
                 if isinstance(toolchain, tuple) and isinstance(toolchain[0], int):
@@ -972,11 +1036,15 @@ def check_drift(tbs: Mapping[str, Testbench], pdk: Pdk, reports: Mapping[str, Ma
                             float(supply.get(name, float("nan"))) != value[0] for name, value in row.items()):
                         local.append(f"{tag} {unit_key(unit)[1]:g} C: not at the held code {HELD_CODES[corner]}")
                 problems += local
-                retain_bytes(Path(path).read_bytes(), bundle / f"{variant}-{corner}-{REPORT_COPY}")
-                request = Path(path).parent / "request.json"
-                if request.is_file():
-                    retain_bytes(request.read_bytes(), bundle / f"{variant}-{corner}-{REQUEST_COPY}")
-                copied += _copy_artifacts(report, bundle, f"{variant}-{corner}", base=Path(path).parent)
+                retain_bytes(captured.raw, bundle / f"{variant}-{corner}-{REPORT_COPY}")
+                request, request_problems = bound_request(Path(path), report, tb, pdk, [corner])
+                if request is not None:
+                    retain_bytes(request.raw, bundle / f"{variant}-{corner}-{REQUEST_COPY}")
+                escaped: list[str] = []
+                copied += _copy_artifacts(report, bundle, Path(path).parent, escaped, f"{variant}-{corner}")
+                extra = [f"{tag}: {problem}" for problem in request_problems + escaped]
+                local += extra
+                problems += extra
                 entry["corners"][corner] = {
                     "status": "error" if local else "pass",
                     "held_code": HELD_CODES[corner],

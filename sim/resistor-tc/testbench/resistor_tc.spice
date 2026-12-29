@@ -36,6 +36,18 @@ Vl10 l1m 0 0
 Vm1b m1p 0 0.5
 Rm1 m1p m1m sky130_fd_pr__res_generic_m1 W=1 L=100
 Vm10 m1m 0 0
+Vm2b m2p 0 0.5
+Rm2 m2p m2m sky130_fd_pr__res_generic_m2 W=2 L=200
+Vm20 m2m 0 0
+Vm3b m3p 0 0.5
+Rm3 m3p m3m sky130_fd_pr__res_generic_m3 W=2 L=200
+Vm30 m3m 0 0
+Vm4b m4p 0 0.5
+Rm4 m4p m4m sky130_fd_pr__res_generic_m4 W=2 L=200
+Vm40 m4m 0 0
+Vm5b m5p 0 0.5
+Rm5 m5p m5m sky130_fd_pr__res_generic_m5 W=2 L=200
+Vm50 m5m 0 0
 Vseg16b seg16p 0 0.5
 Xseg160 seg16p seg160 0 sky130_fd_pr__res_high_po W=2.85 L=2.925
 Xseg161 seg160 seg161 0 sky130_fd_pr__res_high_po W=2.85 L=2.925
@@ -54,55 +66,46 @@ Xseg1613 seg1612 seg1613 0 sky130_fd_pr__res_high_po W=2.85 L=2.925
 Xseg1614 seg1613 seg1614 0 sky130_fd_pr__res_high_po W=2.85 L=2.925
 Xseg1615 seg1614 seg16m 0 sky130_fd_pr__res_high_po W=2.85 L=2.925
 Vseg160 seg16m 0 0
-Vseg47b seg47p 0 0.5
-Xseg470 seg47p seg470 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg471 seg470 seg471 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg472 seg471 seg472 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg473 seg472 seg473 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg474 seg473 seg474 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg475 seg474 seg475 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg476 seg475 seg476 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg477 seg476 seg477 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg478 seg477 seg478 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg479 seg478 seg479 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4710 seg479 seg4710 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4711 seg4710 seg4711 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4712 seg4711 seg4712 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4713 seg4712 seg4713 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4714 seg4713 seg4714 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4715 seg4714 seg4715 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4716 seg4715 seg4716 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4717 seg4716 seg4717 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4718 seg4717 seg4718 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4719 seg4718 seg4719 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4720 seg4719 seg4720 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4721 seg4720 seg4721 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4722 seg4721 seg4722 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4723 seg4722 seg4723 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4724 seg4723 seg4724 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4725 seg4724 seg4725 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4726 seg4725 seg4726 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4727 seg4726 seg4727 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4728 seg4727 seg4728 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4729 seg4728 seg4729 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4730 seg4729 seg4730 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4731 seg4730 seg4731 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4732 seg4731 seg4732 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4733 seg4732 seg4733 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4734 seg4733 seg4734 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4735 seg4734 seg4735 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4736 seg4735 seg4736 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4737 seg4736 seg4737 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4738 seg4737 seg4738 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4739 seg4738 seg4739 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4740 seg4739 seg4740 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4741 seg4740 seg4741 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4742 seg4741 seg4742 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4743 seg4742 seg4743 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4744 seg4743 seg4744 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4745 seg4744 seg4745 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Xseg4746 seg4745 seg47m 0 sky130_fd_pr__res_high_po W=2.85 L=0.167
-Vseg470 seg47m 0 0
+Vseg38b seg38p 0 0.5
+Xseg380 seg38p seg380 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg381 seg380 seg381 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg382 seg381 seg382 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg383 seg382 seg383 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg384 seg383 seg384 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg385 seg384 seg385 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg386 seg385 seg386 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg387 seg386 seg387 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg388 seg387 seg388 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg389 seg388 seg389 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3810 seg389 seg3810 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3811 seg3810 seg3811 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3812 seg3811 seg3812 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3813 seg3812 seg3813 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3814 seg3813 seg3814 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3815 seg3814 seg3815 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3816 seg3815 seg3816 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3817 seg3816 seg3817 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3818 seg3817 seg3818 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3819 seg3818 seg3819 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3820 seg3819 seg3820 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3821 seg3820 seg3821 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3822 seg3821 seg3822 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3823 seg3822 seg3823 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3824 seg3823 seg3824 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3825 seg3824 seg3825 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3826 seg3825 seg3826 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3827 seg3826 seg3827 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3828 seg3827 seg3828 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3829 seg3828 seg3829 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3830 seg3829 seg3830 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3831 seg3830 seg3831 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3832 seg3831 seg3832 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3833 seg3832 seg3833 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3834 seg3833 seg3834 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3835 seg3834 seg3835 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3836 seg3835 seg3836 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Xseg3837 seg3836 seg38m 0 sky130_fd_pr__res_high_po W=2.85 L=0.504
+Vseg380 seg38m 0 0
 Vxhuhb xhuhp 0 0.5
 Xxhuh0 xhuhp xhuh0 0 sky130_fd_pr__res_high_po W=2.85 L=41.88
 Xxhuh1 xhuh0 xhuh1 0 sky130_fd_pr__res_xhigh_po W=5.73 L=0.15

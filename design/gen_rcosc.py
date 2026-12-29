@@ -248,7 +248,7 @@ SIZING = {
 #: reference DUT and its records do not move.
 TIMING_RESISTORS = {
     "seg16": [("res_high_po", 2.85, 2.925)] * 16,
-    "seg47": [("res_high_po", 2.85, 0.167)] * 47,
+    "seg38": [("res_high_po", 2.85, 0.504)] * 38,
 }
 
 if __name__ == "__main__":
