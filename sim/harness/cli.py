@@ -927,13 +927,16 @@ def cmd_phase_request(args: argparse.Namespace) -> int:
         probe = load(SIM_DIR / "comparator-delay-rc")
         phasetime.check_manifest(tb)
         vdd = tb.nominal_supply_v
-        runs = [(label, dataclasses.replace(tb, analyses=(analysis,), options=(f"reltol={reltol:g}",)),
-                 phasetime.CAPTURE, phasetime.bench_supply(vdd)) for label, (analysis, reltol) in phasetime.SETTINGS.items()]
-        runs.append(("rc", probe, phasetime.PROBE_CAPTURE, phasetime.bench_supply(vdd, [0.0, vdd])))
-        for label, bench, capture, supply in runs:
-            klt_sim.prepare(bench, pdk, resolve_corners(bench.corners), out / label,
+        corners = resolve_corners([args.corner])
+        runs = [(label, tb, label, phasetime.CAPTURE, phasetime.bench_supply(vdd))
+                for label in phasetime.SETTINGS]
+        runs.append(("rc", probe, "default", phasetime.PROBE_CAPTURE, phasetime.bench_supply(vdd, [0.0, vdd])))
+        for label, bench, solver, capture, supply in runs:
+            # one thread a unit: an unpinned lone unit on a busy host spins
+            klt_sim.prepare(bench, pdk, corners, out / label,
                             pdk_revision=pins.get("pdk_version"), backend=args.backend,
-                            capture=capture, supply_v=supply, timeout_s=args.timeout_s)
+                            capture=capture, supply_v=supply, timeout_s=args.timeout_s,
+                            job_timeout_s=args.job_timeout_s, threads_per_worker=1, solver=solver)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -947,10 +950,10 @@ def cmd_phase_record(args: argparse.Namespace) -> int:
 
     try:
         tb = load(SIM_DIR / "comparator-delay")
-        point = PvtPoint(resolve_corners(tb.corners)[0], tb.temperatures_c[0], tb.nominal_supply_v)
+        point = PvtPoint(resolve_corners([args.corner])[0], tb.temperatures_c[0], tb.nominal_supply_v)
         path, rec = phasetime.record(
             absolute_path(args.run_dir), tb.experiment_dir, point=point, claim=tb.claim,
-            extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256},
+            extra={"dut": tb.dut, "netlist_sha256": tb.netlist_sha256}, supersedes=args.supersedes,
             judged_by={"harness_version": HARNESS_VERSION, **git_provenance(SIM_DIR.parent)})
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -1149,12 +1152,16 @@ def build_parser() -> argparse.ArgumentParser:
                              help="stage the core phase-time runs (issue #30); run nothing")
     p_phase.add_argument("--out", required=True)
     p_phase.add_argument("--backend", default="local")
-    p_phase.add_argument("--timeout-s", type=float, default=5400)
+    p_phase.add_argument("--timeout-s", type=float, default=3500)
+    p_phase.add_argument("--job-timeout-s", type=float, default=3600)
+    p_phase.add_argument("--corner", default="tt", help="process corner, 25 C and 1.80 V")
     p_phase.add_argument("--allow-toolchain-drift", action="store_true")
     p_phase.set_defaults(func=cmd_phase_request)
 
     p_phrec = sub.add_parser("phase-record", help="judge a phase-request run and write its record")
     p_phrec.add_argument("run_dir")
+    p_phrec.add_argument("--corner", default="tt")
+    p_phrec.add_argument("--supersedes", help="id of the record this one supersedes")
     p_phrec.set_defaults(func=cmd_phase_record)
 
     p_probe = sub.add_parser("probe-check",

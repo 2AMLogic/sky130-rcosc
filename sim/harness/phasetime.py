@@ -42,27 +42,34 @@ from .waveform import Trace, crossings
 #: less than this between the two solver settings.
 TIMING_LIMIT = 0.0005
 CONVERGENCE_LIMIT = 0.0005
-#: Grading window after the EN 50 % crossing: the [1, 3] us of the existing
-#: benches, not the [5 us, H >= 21 us] of spec Section 7.1 (the internal-node
-#: transient is too slow on the worker), so no spec row is claimed. The
-#: 64-period minimum and the per-cycle frequency band are Section 7.1's.
-WINDOW_S = (1e-6, 3e-6)
-SPEC_WINDOW_END_S = 21e-6
+#: Grading window after the EN 50 % crossing: [5 us, H = 21 us] of spec Section
+#: 7.1. The 64-period minimum and the per-cycle frequency band are Section 7.1's.
+WINDOW_S = (5e-6, 21e-6)
 MIN_CYCLES = 64
 BAND = 0.05
+#: A window end this close past the last sample is the stop time itself: the EN
+#: crossing that sets the window origin is interpolated.
+END_SLACK_S = 1e-12
 #: design/design-notes.md: estimated comparator delay share.
 ESTIMATE_D = (0.14, 0.23)
 
 #: The TRIM code of this check.
 CODE = 125
-#: The two solver settings: ``label -> (analysis, reltol)``. ``base`` is the
-#: ``comparator-delay`` manifest's (:func:`check_manifest`). The stop time leaves
-#: about 5 ns beyond the window end; move it along with ``WINDOW_S``.
+#: The two solver settings, those of the oscillator benches
+#: (``oscillator-convergence``): ``label -> (analysis, tolerances)``. ``default``
+#: is the ``comparator-delay`` manifest's (:func:`check_manifest`); ``refined``
+#: is what ``--solver refined`` makes of it (spec Section 7.1; ``abstol`` keeps
+#: ngspice's default, which that rewrite states).
 SETTINGS = {
-    "base": ("tran 0.05n 3.02u 0 0.1n", 1e-3),
-    "tight": ("tran 0.05n 3.02u 0 0.05n", 1e-4),
+    "default": ("tran 0.05n 21.015u 0 0.2n", {"reltol": 1e-4, "vntol": 1e-7, "chgtol": 1e-17}),
+    "refined": ("tran 0.05n 21.015u 0 0.1n",
+                {"reltol": 1e-5, "vntol": 1e-8, "chgtol": 1e-20, "abstol": 1e-12}),
 }
-MAX_STEP_S = {"base": 0.1e-9, "tight": 0.05e-9}
+MAX_STEP_S = {"default": 0.2e-9, "refined": 0.1e-9}
+#: Times after the drive switches from which the ramp law is also evaluated
+#: (diagnostic only, never graded): an error that vanishes with the offset
+#: belongs to the switching edge, one that stays belongs to the ramp itself.
+OFFSETS_S = (0.5e-9, 1e-9, 2e-9, 4e-9)
 CAPTURE = ("v(cap)", "v(refp)", "v(refn)", "v(cmph)", "v(cmpl)", "v(rn)", "v(sn)",
            "v(drv)", "v(clk_out)", "v(en)")
 PROBE_CAPTURE = ("v(cap)", "v(drv)", "i(vcap)")
@@ -90,13 +97,27 @@ class PhaseError(ValueError):
 
 
 def check_manifest(tb: Testbench) -> None:
-    """Raise unless the manifest states the ``base`` solver setting."""
-    analysis, reltol = SETTINGS["base"]
-    options = dict(option.split("=", 1) for option in tb.options)
-    if (tuple(tb.analyses) != (analysis,) or set(options) != {"reltol"}
-            or float(options["reltol"]) != reltol):
+    """Raise unless the manifest states the ``default`` solver setting."""
+    analysis, tolerances = SETTINGS["default"]
+    options = klt_sim.ngspice_options(tb.options)
+    if (tuple(tb.analyses) != (analysis,) or set(options) != set(tolerances)
+            or any(klt_sim.spice_number(options[k]) != v for k, v in tolerances.items())):
         raise ValueError(f"{tb.name}: manifest analyses {list(tb.analyses)} / options {list(tb.options)} "
-                         f"differ from the base setting {analysis!r}, reltol={reltol:g}")
+                         f"differ from the default setting {analysis!r}, {tolerances}")
+
+
+def check_request(label: str, request: Mapping) -> None:
+    """Raise unless ``request`` asks for the transient and tolerances of
+    setting ``label``."""
+    analysis, tolerances = SETTINGS[label]
+    asked = request.get("analysis") or {}
+    options = (request.get("options") or {}).get("ngspice_options") or {}
+    got = f"{asked.get('kind')} {asked.get('args')}"
+    if (got != analysis or set(options) != set(tolerances)
+            or any(not math.isclose(klt_sim.spice_number(options[k]), v, rel_tol=1e-9)
+                   for k, v in tolerances.items())):
+        raise ValueError(f"the {label} request asks for {got!r} with {options}, not {analysis!r} "
+                         f"with {tolerances}")
 
 
 def bench_supply(vdd: float, drive: Sequence[float] | None = None) -> dict[str, list[float]]:
@@ -139,7 +160,7 @@ def extract(time: Sequence[float], waves: Mapping[str, Sequence[float]], vdd: fl
     """Every core period lying wholly inside ``window`` as
     ``{"start", "period", "H": {...}, "L": {...}}``; :class:`PhaseError` when
     any phase does not show its events once each and in order."""
-    if time[-1] < window[1]:
+    if time[-1] < window[1] - END_SLACK_S:
         raise PhaseError(f"trace ends at {time[-1]:.6e} s, before the window end {window[1]:.6e} s")
     half = vdd / 2.0
     drive_up = _edges(time, waves["v(drv)"], "rising", half)
@@ -206,6 +227,14 @@ class RampProbe:
             raise PhaseError(f"no RC ramp from {v_start:.3f} V to {v_trip:.3f} V: R={r:.4g}, "
                              f"C={c:.4g}, V_inf={v_inf:.4g}")
         return {"r_ohm": r, "v_inf": v_inf, "c_f": c, "ramp_s": r * c * math.log(ratio)}
+
+    def quadrature(self, v_start: float, v_trip: float, steps: int = 64) -> float:
+        """The quasi-static ramp time ``integral C(v)/I(v) dv`` over the probed
+        points, with no single-``R``, single-``C`` approximation (diagnostic)."""
+        dv = (v_trip - v_start) / steps
+        return math.fsum(interpolate(self.volts, self.cap_f, v) * dv
+                         / interpolate(self.volts, self.current_a, v)
+                         for v in (v_start + dv * (k + 0.5) for k in range(steps)))
 
     def as_dict(self) -> dict:
         return {"volts": list(self.volts), "current_a": list(self.current_a), "cap_f": list(self.cap_f)}
@@ -283,6 +312,29 @@ def summarize(cycles: list[dict], probes: Mapping[str, RampProbe]) -> dict:
     }
 
 
+def ramp_diagnostics(time: Sequence[float], cap: Sequence[float], cycles: list[dict],
+                     probes: Mapping[str, RampProbe], offsets: Sequence[float] = OFFSETS_S) -> dict:
+    """Mean predicted-minus-measured ramp time of each phase, by the ramp law
+    and by :meth:`RampProbe.quadrature`, from the drive switch (offset 0) and
+    from each later offset. Diagnostic only: no check reads it."""
+    out: dict = {}
+    for name in PHASES:
+        rows = []
+        for offset in (0.0, *offsets):
+            law, quad = [], []
+            for cycle in cycles:
+                t0 = cycle[name]["t_start"] + offset
+                v0 = interpolate(time, cap, t0)
+                v1 = cycle[name]["v_trip"]
+                measured = cycle[name]["t_trip"] - t0
+                law.append(probes[name].law(v0, v1)["ramp_s"] - measured)
+                quad.append(probes[name].quadrature(v0, v1) - measured)
+            rows.append({"offset_s": offset, "ramp_law_error_s": _mean(law),
+                         "quadrature_error_s": _mean(quad)})
+        out[name] = rows
+    return out
+
+
 def clock_check(time: Sequence[float], clk: Sequence[float], vdd: float,
                 window: tuple[float, float]) -> dict:
     """``CLK_OUT`` mean period over ``window`` and the Section 7.1 steadiness
@@ -305,7 +357,11 @@ def analyse(time, waves, vdd: float, probes: Mapping[str, RampProbe]) -> dict:
     if not enable:
         raise PhaseError("EN never rises")
     window = (enable[0] + WINDOW_S[0], enable[0] + WINDOW_S[1])
-    out = summarize(extract(time, waves, vdd, window), probes)
+    cycles = extract(time, waves, vdd, window)
+    out = summarize(cycles, probes)
+    out["ramp_diagnostics"] = ramp_diagnostics(time, waves["v(cap)"], cycles, probes,
+                                               [o for o in OFFSETS_S if all(
+                                                   c[p]["ramp_s"] > o for c in cycles for p in PHASES)])
     out["window_s"] = list(window)
     out["reference_at_window_v"] = {
         node: [interpolate(time, waves[node], window[0]), interpolate(time, waves[node], window[1])]
@@ -317,8 +373,8 @@ def analyse(time, waves, vdd: float, probes: Mapping[str, RampProbe]) -> dict:
 
 def verdict(settings: Mapping[str, dict]) -> dict:
     """The record's checks over both solver settings."""
-    base, tight = settings["base"], settings["tight"]
-    change = tight["core_period_s"] / base["core_period_s"] - 1.0
+    base, refined = settings["default"], settings["refined"]
+    change = refined["core_period_s"] / base["core_period_s"] - 1.0
     checks = {
         "timing_within_0.05pct": all(s["timing_check"] for s in settings.values()),
         "period_change_below_0.05pct": abs(change) < CONVERGENCE_LIMIT,
@@ -326,7 +382,7 @@ def verdict(settings: Mapping[str, dict]) -> dict:
         "clock_steady": all(s["clk_out"]["steady"] for s in settings.values()),
     }
     low, high = ESTIMATE_D
-    d = tight["delay_share"]
+    d = refined["delay_share"]
     return {"checks": checks, "status": "pass" if all(checks.values()) else "fail",
             "period_change_fraction": change,
             "delay_share_vs_estimate": "below" if d < low else "above" if d > high else "within",
@@ -360,7 +416,10 @@ def load_waves(report: Mapping, report_path: Path, drive: float | None = None) -
                          f"{[(u['corner_id'], u.get('status')) for u in units]}")
     path = Path(units[0]["artifacts"]["waveform"])
     if not path.is_absolute():
-        path = Path(report_path).parent / path
+        # relative to ``klt sim``'s ``-o`` directory: ``out/`` beside the report
+        # (:func:`harness.klt_sim.prepare`), or the report's own directory
+        beside = Path(report_path).parent
+        path = beside / "out" / path if (beside / "out" / path).is_file() else beside / path
     data = path.read_bytes()
     doc = json.loads(data)
     columns = list(zip(*doc["points"]))
@@ -370,8 +429,8 @@ def load_waves(report: Mapping, report_path: Path, drive: float | None = None) -
 
 
 def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
-           extra: dict, judged_by: dict) -> tuple[Path, dict]:
-    """Judge the three reports under ``run_dir/{base,tight,rc}`` and write the
+           extra: dict, judged_by: dict, supersedes: str | None = None) -> tuple[Path, dict]:
+    """Judge the three reports under ``run_dir/{default,refined,rc}`` and write the
     append-only record; the waveforms themselves are too large to keep and are
     named by hash. The corner and the TRIM code are read from the unit ids of
     all three reports. Each report is read once (:func:`harness.klt_sim.read_json`):
@@ -380,6 +439,16 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
     run_dir = Path(run_dir)
     paths = {label: run_dir / label / "report.json" for label in (*SETTINGS, "rc")}
     captured = {label: klt_sim.read_json(path) for label, path in paths.items()}
+    if supersedes and not (Path(experiment_dir) / "records" / f"{supersedes}.json").is_file():
+        raise ValueError(f"no record {supersedes!r} to supersede")
+    requests = {}
+    for label in paths:
+        request = next((run_dir / label).glob("*.request.json"), None)
+        if request is None:
+            raise ValueError(f"{run_dir / label}: no *.request.json")
+        requests[label] = klt_sim.read_json(request)
+        if label in SETTINGS:
+            check_request(label, requests[label].body)
     reports = {label: read.body for label, read in captured.items()}
     sources = {label: oscrecord.provenance_of(report, point, None) for label, report in reports.items()}
     codes = {oscrecord.code_of(str(u.get("corner_id")))
@@ -393,19 +462,20 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
         probes[name] = probe_from_waves(time, waves["v(cap)"], waves["i(vcap)"], waves["v(drv)"],
                                         rail, point.vdd)
     settings = {}
-    for label, (analysis, reltol) in SETTINGS.items():
+    for label, (analysis, tolerances) in SETTINGS.items():
         time, waves, waveforms[label] = load_waves(reports[label], paths[label])
-        settings[label] = {"analysis": analysis, "reltol": reltol, "max_timestep_s": MAX_STEP_S[label],
+        settings[label] = {"analysis": analysis, **tolerances, "max_timestep_s": MAX_STEP_S[label],
                            **analyse(time, waves, point.vdd, probes)}
     judged = verdict(settings)
-    stem = oscrecord._stem(captured["base"])
+    stem = oscrecord._stem(captured["default"])
     rec = {
         "record_id": stem,
+        **({"supersedes": supersedes} if supersedes else {}),
         "stage": "schematic",
         "signoff": "none (spec/target-spec.md is Status: proposed; characterization only)",
         "claim": claim,
         **judged,
-        **sources["base"],
+        **sources["default"],
         "corner": point.corner_id,
         "code": codes.pop(),
         "limits": {"timing_fraction": TIMING_LIMIT, "period_change_fraction": CONVERGENCE_LIMIT},
@@ -422,13 +492,9 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
         "extra": extra,
         "judged_by": judged_by,
     }
-    companions = {f"{label}-report.json": captured[label] for label in ("tight", "rc")}
-    for label in paths:
-        request = next((run_dir / label).glob("*.request.json"), None)
-        if request is None:
-            raise ValueError(f"{run_dir / label}: no *.request.json")
-        companions[f"{label}-request.json"] = klt_sim.read_json(request)
-    records = oscrecord._store(captured["base"], Path(experiment_dir), rec, companions)
+    companions = {f"{label}-report.json": captured[label] for label in ("refined", "rc")}
+    companions.update({f"{label}-request.json": read for label, read in requests.items()})
+    records = oscrecord._store(captured["default"], Path(experiment_dir), rec, companions)
     (records / f"{stem}.md").write_text(render(rec))
     return records / f"{stem}.json", rec
 
@@ -436,7 +502,7 @@ def record(run_dir: Path, experiment_dir: Path, *, point, claim: str,
 def render_sensitivity(rec: Mapping) -> str:
     """The Section 5 delay-sensitivity paragraph: ``-d * dB/B`` at the measured
     share, with its fixed-``A`` assumption and what one nominal point cannot show."""
-    d = rec["settings"]["tight"]["delay_share"]
+    d = rec["settings"]["refined"]["delay_share"]
     lines = "".join(
         f"- `dB/B = {change}`: `df/f` = {entry['first_order_df_f'] * 100:+.2f} % (first order), "
         f"{entry['finite_df_f'] * 100:+.2f} % (finite)\n"
@@ -445,10 +511,10 @@ def render_sensitivity(rec: Mapping) -> str:
         "\n## Delay sensitivity (spec Section 5)\n\n"
         f"With `T_core = A + B`, `A` the time outside comparator propagation and `B = delay_H + "
         f"delay_L`, the first-order frequency change for a small fractional delay change at fixed `A` "
-        f"is `df/f = -d * dB/B`. At the tight setting's d = {d * 100:.2f} %:\n\n" + lines +
+        f"is `df/f = -d * dB/B`. At the refined setting's d = {d * 100:.2f} %:\n\n" + lines +
         "\nThe finite form is `1 / (1 + d * dB/B) - 1`. Both hold `A` fixed: a delay change also "
         "moves the switch instant, and with it the next ramp's start voltage, so `A` may itself "
-        "depend on `B`. A single nominal point measures neither `dB/B` over temperature nor the "
+        "depend on `B`. A single point measures neither `dB/B` over temperature nor the "
         "ramp contribution to a frequency change; this section states a sensitivity, it records no "
         "measurement.\n"
     )
@@ -473,22 +539,60 @@ def render_limitations(settings: Mapping, labels: Sequence[str]) -> str:
         f"({_mv(levels[1] - levels[0])})" for node, levels in refs.items())
     trip = {p: first["phases"][p]["v_trip_last"] - first["phases"][p]["v_trip_first"] for p in PHASES}
     drift = ", ".join(f"{_mv(trip[p])} ({p})" for p in PHASES)
-    settled = max(abs(v) for v in (*trip.values(), *(b - a for a, b in refs.values()))) * 1e3 <= SETTLED_MV
+    settled = max(abs(v) for v in trip.values()) * 1e3 <= SETTLED_MV
     cycles = ", ".join(f"{s['cycles']} ({label})" for label, s in settings.items())
     return (
         "\n## Limitations of this window\n\n"
         f"- The window is [{window[0] * 1e6:.3f}, {window[1] * 1e6:.3f}] us of simulated time "
-        f"({WINDOW_S[0] * 1e6:g} to {WINDOW_S[1] * 1e6:g} us after EN), not Section 7.1's [5 us, H >= "
-        f"{SPEC_WINDOW_END_S * 1e6:g} us]: earlier and shorter, so no spec-row signoff.\n"
-        f"- The references over the window: {ref_text}. The trip voltage moves {drift} from the "
-        "first to the last graded cycle"
+        f"({WINDOW_S[0] * 1e6:g} to {WINDOW_S[1] * 1e6:g} us after EN), Section 7.1's grading window.\n"
+        f"- The references at the window boundaries: {ref_text}. These are samples at whatever phase "
+        "of the cycle the boundary falls, ripple included; the trip voltage, read at the same phase each "
+        f"cycle, moves {drift} from the first to the last graded cycle"
         + (", so these are not steady-state cycles and the mean core period is not a settled period.\n"
            if not settled else f", within {SETTLED_MV:g} mV: settled to the resolution of this record.\n")
         + f"- {cycles} core periods are graded, against Section 7.1's minimum of {MIN_CYCLES}: the "
-        "mean averages little.\n"
-        "- The transient stop time leaves about 5 ns beyond the window end; a longer window needs "
-        "the bench's stop time moved with it.\n"
+        "mean is over the whole window.\n"
+        "- TRIM code 125 is held; it is not the calibrated `code_opt` of this corner, so the record "
+        "is no G_cal or G_vt point.\n"
     )
+
+
+def render_diagnostics(settings: Mapping) -> str:
+    """The ramp-error breakdown of :func:`ramp_diagnostics` as a table."""
+    labels = list(settings)
+    text = ("\n## Where the ramp error arises (diagnostic, not graded)\n\n"
+            "Mean predicted minus measured ramp time in ps, from the drive switch (offset 0) and from "
+            "later offsets into the same ramp. `law` is the graded `R*C*ln` form; `quad` is the "
+            "integral of `C(v)/I(v)` over the same probe, which removes the single-`R`, single-`C` "
+            "approximation.\n\n| Phase, offset (ns) | "
+            + " | ".join(f"{k} law | {k} quad" for k in labels) + " |\n|---|" + "---|" * 2 * len(labels) + "\n")
+    for phase in PHASES:
+        for i, row in enumerate(settings[labels[0]]["ramp_diagnostics"][phase]):
+            cells = []
+            for k in labels:
+                entry = settings[k]["ramp_diagnostics"][phase][i]
+                cells += [f"{entry['ramp_law_error_s'] * 1e12:+.1f}", f"{entry['quadrature_error_s'] * 1e12:+.1f}"]
+            text += f"| {phase}, {row['offset_s'] * 1e9:g} | " + " | ".join(cells) + " |\n"
+    return text
+
+
+def render_failing_term(settings: Mapping) -> str:
+    """Which part of the ramp-law residual is which, at each setting: the two
+    ramps' shares, and what is left when the same probe is integrated."""
+    text = "\nWhich term: the residual is the sum of the two ramp predictions' errors (predicted - measured).\n\n"
+    for label, setting in settings.items():
+        first = {p: setting["ramp_diagnostics"][p][0] for p in PHASES}
+        law = {p: first[p]["ramp_law_error_s"] for p in PHASES}
+        quad = {p: first[p]["quadrature_error_s"] for p in PHASES}
+        total = sum(quad.values())
+        text += (f"- {label}: "
+                 + ", ".join(f"{p} ramp {law[p] * 1e12:+.1f} ps" for p in PHASES)
+                 + f" (limit on the sum: {TIMING_LIMIT * setting['core_period_s'] * 1e12:.1f} ps). "
+                 "Integrating `C(v)/I(v)` over the same probe gives "
+                 + ", ".join(f"{p} {quad[p] * 1e12:+.1f} ps" for p in PHASES)
+                 + f", sum {total * 1e12:+.1f} ps ({total / setting['core_period_s'] * 100:+.3f} %).\n")
+    return text + ("\nThe graded quantity stays the `R*C*ln` form; the integral is a diagnostic, and changing "
+                   "the graded law is not done by this record.\n")
 
 
 def render(rec: Mapping) -> str:
@@ -503,16 +607,20 @@ def render(rec: Mapping) -> str:
     text = (
         f"# Core phase-time record {rec['record_id']}\n\n"
         f"Schematic-stage characterization of design/rcosc.spice; it claims no spec-row signoff.\n\n"
+        + (f"Supersedes `{rec['supersedes']}`, which is kept: it was taken at looser solver settings "
+           "on an earlier, shorter window where the references were still settling.\n\n"
+           if rec.get("supersedes") else "") +
+        f""
         f"- Status: **{rec['status']}** ({rec['backend']})\n"
         f"- Corner: `{rec['corner']}`, TRIM code {rec['code']}\n"
         f"- Netlist: `design/rcosc.spice` sha256 `{rec['extra']['dut']['sha256']}`\n"
         f"- Window: [{settings[labels[0]]['window_s'][0] * 1e6:.3f}, "
         f"{settings[labels[0]]['window_s'][1] * 1e6:.3f}] us of simulated time ({WINDOW_S[0] * 1e6:g} to "
-        f"{WINDOW_S[1] * 1e6:g} us after EN). Spec Section 7.1 asks for [5 us, H >= {SPEC_WINDOW_END_S * 1e6:g} us]; "
-        "this window is earlier and shorter, so the record claims no spec-row signoff.\n\n"
+        f"{WINDOW_S[1] * 1e6:g} us after EN), the grading window of spec Section 7.1.\n\n"
         "| Quantity | " + " | ".join(labels) + " |\n|---|" + "---|" * len(labels) + "\n"
     )
-    text += row("reltol", lambda s: f"{s['reltol']:g}")
+    for key in ("reltol", "vntol", "chgtol"):
+        text += row(key, lambda s: f"{s[key]:g}")
     text += row("max timestep (ns)", lambda s: ns(s["max_timestep_s"]))
     text += row("core periods graded", lambda s: str(s["cycles"]))
     text += row("mean core period T_core (ns)", lambda s: ns(s["core_period_s"]))
@@ -544,7 +652,7 @@ def render(rec: Mapping) -> str:
     text += row("A = T_core - B (ns)", lambda s: ns(
         s["core_period_s"] - s["phases"]["H"]["delay_s"] - s["phases"]["L"]["delay_s"]))
     text += (
-        f"\nMean core period change, base to tight: {rec['period_change_fraction'] * 100:+.4f} % "
+        f"\nMean core period change, default to refined: {rec['period_change_fraction'] * 100:+.4f} % "
         "(limit 0.05 %).\n"
         f"Measured d is **{rec['delay_share_vs_estimate']}** the 14 to 23 % estimate of "
         "design/design-notes.md.\n\n"
@@ -553,12 +661,13 @@ def render(rec: Mapping) -> str:
     if not rec["checks"]["timing_within_0.05pct"]:
         text += ("\nThe timing check failed: per spec Section 6.3 step 3 this point's R6 evidence is "
                  "incomplete. The limit is unchanged.\n")
+        text += render_failing_term(settings)
     if not rec["checks"]["period_change_below_0.05pct"]:
         closer = min(settings, key=lambda k: abs(settings[k]["residual_fraction"]))
         text += ("\nThe solver-convergence check failed: the mean core period moved by more than 0.05 % "
                  "between the two settings (spec Section 7.1), so neither setting's timings are shown "
                  f"converged; `{closer}` carries the smaller residual.\n")
-    text += render_sensitivity(rec) + render_limitations(settings, labels)
+    text += render_diagnostics(settings) + render_sensitivity(rec) + render_limitations(settings, labels)
     text += (
         "\n## Ramp law\n\n"
         f"`{rec['ramp_law']['formula']}`. {rec['ramp_law']['source']}\n\n"
