@@ -70,7 +70,7 @@ why, never by replacing it.
 
 | Record | Backend | Status | Reading |
 |---|---|---|---|
-| _(none yet)_ | | | The 2026-12-29 submission (`klt-sim-0a62b6cfde8d`, `klt-sim-62ae832d234d`, `klt-sim-4cd86c2bd29f` for the reference at `tt`, `ll`, `hh`; the six composite members refused with `batch_no_capacity`) stayed `pending` for the fleet's shared vCPU budget while this record's PR was prepared; the staged command above reruns it. |
+| _(none yet)_ | | | The 2026-12-29 submission left its three reference members `pending` on the fleet's shared vCPU budget for 77 minutes (`klt-sim-0a62b6cfde8d`, `klt-sim-62ae832d234d`, `klt-sim-4cd86c2bd29f` for `tt`, `ll`, `hh`; the six composite members were refused with `batch_no_capacity`), so they were cancelled to release their reservations. The staged command above reruns the set; a member the fleet launches after its client stops waiting is collected with `klt sim <its request> --backend batch --attach <job id> -o <set-out>/<member> --report-out <set-out>/<member>/report.json`. Two single-unit local probes of the reference at `tt` (25 and 125 °C, code 139) read 15.9947 and 15.0314 MHz, -6.03 % at the hot end; they are a probe, not a record (`design/design-notes.md`). |
 
 Characterization at schematic level: no spec row is signed off, and the drift
 limit (R6, ±2.5 %) is not changed.

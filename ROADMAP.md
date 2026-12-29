@@ -134,7 +134,8 @@ run without settling its oscillator half:
   three sized composites and the numbers the uhrpoly exclusion costs; the
   held-code oscillator drift of the reference and the two segmented
   strings over -40 to 125 °C (`sim/oscillator-drift/`) waits on the batch
-  fleet, which left its members `pending` on 2026-12-29. R6 is not
+  fleet, which never launched its members on 2026-12-29 (cancelled after
+  77 minutes `pending`). R6 is not
   claimed: with modelled bodies the resistor term is -2.71 % / +6.16 % at
   best, and the comparator delay's own temperature dependence adds to it.
 - **Transient-noise stimulus for the R11 jitter row (#31).** A stimulus is
