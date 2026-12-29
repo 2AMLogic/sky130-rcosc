@@ -10,8 +10,28 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #68**: sim: refined Section 7.1 sweeps extended a ninth time at tt, hh and ll (part of #15)
+- **PR #67**: sim: refined Section 7.1 sweeps extended an eighth time at tt, hh and ll (part of #15)
+- **PR #66**: sim: refined Section 7.1 sweeps extended a seventh time at tt, hh and ll; the morning set's six finished members attached (part of #15)
+- **PR #65**: sim: read each report once when writing oscillator and phase records (issue #64)
+- **PR #63**: sim: refined Section 7.1 sweeps extended a sixth time at tt, hh and ll; the morning set's seven finished members attached (part of #15)
+- **PR #62**: sim: refined Section 7.1 sweeps extended a fifth time at tt, hh and ll; the night set's finished members attached (part of #15)
+- **PR #61**: sim: first noise-on jitter reading for R11 at code 139 (#56)
+- **PR #60**: sim: core-stopped probes on the timing bench, three local paired records, and refined Section 7.1 sweeps extended a fourth time (part of #15)
+- **PR #59**: sim: core phase-time record at tt, code 125 (d = 17.9 %, timing check fails)
+- **PR #58**: sim: stage klt merges from one read of each member (issue #53)
+- **PR #57**: sim: refined Section 7.1 sweeps extended a third time as two-code members at tt, hh and ll (part of #15)
+- **Issue #64** (closed): Read each simulation report once when writing oscillator evidence
+- **Issue #56** (closed): Run the oscillator with qualified device noise and take a first jitter reading for row R11
+- **Issue #55** (closed): Run and commit the comparator-delay and phase-time record that issue #30 closed without
+- **Issue #53** (closed): Stage klt merges from one read of each shard
+
 ### 2026-12-27
 
+- **PR #54**: sim: refined Section 7.1 stretches as two-code members at tt, hh and ll; schematic header record fixed (part of #15)
+- **PR #51**: sim: Section 7.3 numerical check at the three codes, refined five-code members at tt/hh/ll, --threads-per-worker (part of #15)
 - **PR #50**: sim: complete default sweeps at tt, ll and hh at the declared settings; 30 us standby check (part of #15)
 - **PR #49**: sim: default Section 7.1 sweeps as single-job members, merged per corner; tt 86-171 and hh 0-171 at the declared default (part of #15)
 - **PR #48**: sim: declare a converged default for the Section 7.1 bench and record the first paired runs at those settings (part of #15)
