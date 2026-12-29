@@ -1421,11 +1421,25 @@ on the resistor term), and that is not a claim the models support. With
 modelled bodies alone the resistor term is -2.71 % / +6.16 % at best, and
 the resistor is one of two temperature-sensitive terms: the comparator
 delay (17.9 % of the core period at the nominal point) and the bias current
-move the same period, in the same direction, with temperature. The
-held-code oscillator drift of the reference and the two strings over -40 to
-125 C at `tt`, `ll` and `hh` is the bench `sim/oscillator-drift/`
-(`sim/README.md`); its record is outstanding on the fleet's capacity, and
-the design does not claim R6 either way. Closing the gap remains work for
+move the same period, in the same direction, with temperature.
+
+**The oscillator's own hot drift (2026-12-29, local, two single units, a
+probe and not a record).** The drift bench `sim/oscillator-drift/` read the
+reference DUT at `tt`, code 139, 1.80 V, over [1, 5] us at the declared
+solver settings: `CLK_OUT` 15.9947 MHz at 25 C and 15.0314 MHz at 125 C,
+-6.03 % at the hot end against the resistor's own -5.79 % (1 / 1.0616 - 1).
+With the comparator delay at 17.9 % of the core period, the RC term alone
+accounts for -4.8 % of frequency (0.821 x 6.16 % of period); the remaining
+-1.3 % is the comparator delay growing with temperature (about 7.5 % over
+100 C, bias current included), the same direction as the resistor. By the
+same split the 47-segment string (+1.82 % on the resistor at 125 C) would
+read about -2.8 % at the hot end with the code held, outside the bound even
+on the simulator's generous head model, and the card-implied xhrpoly +
+uhrpoly composite (+1.46 %) about -2.4 %: at the bound with nothing left
+for the supply term. The held-code drift of all three netlists over the
+full range at `tt`, `ll` and `hh` is the bench's record; it is outstanding
+on the fleet's capacity (its nine members stayed `pending` on 2026-12-29),
+and the design does not claim R6 either way. Closing the gap remains work for
 the corner campaign (#16), by a model or simulator fix that applies the
 uhrpoly body coefficient (the card-implied composite above), or by a
 modelled mechanism (the comparator delay's own temperature dependence, with
