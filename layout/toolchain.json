@@ -49,11 +49,19 @@
     "                         (klayout-tools' own pyproject.toml pins a",
     "                         floor of its own; recorded here so a drift",
     "                         in *this* repo's pin is visible next to",
-    "                         klt's)."
+    "                         klt's).",
+    "",
+    "#76: verified the existing install SHA for isolated-cell GDS generation,",
+    "geometry comparison, curated and native DRC, LVS and parasitic extraction.",
+    "The upstream pyproject.toml still requires klayout>=0.30."
   ],
   "klt_install": "git+https://github.com/2AMLogic/klayout-tools@c3e630d28f19e0f309e8fe6709daf90b8f1cb6c2",
   "klt_required_commands": [
-    "drc"
+    "draw",
+    "diff",
+    "drc",
+    "lvs",
+    "extract"
   ],
   "klt_last_verified_commit": "c3e630d28f19e0f309e8fe6709daf90b8f1cb6c2",
   "klayout_package_min": "klayout>=0.30"

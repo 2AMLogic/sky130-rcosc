@@ -23,8 +23,10 @@ not direction.
 
 The README `Status` block reads `Design stage: schematic-sim` and
 `Area (measured, post-layout): not yet measured`. There is a schematic and a
-first set of schematic-level records at the nominal point. There is no layout,
-nothing is taped out and nothing is measured.
+first set of schematic-level records at the nominal point. The isolated bit-0
+[layout and extraction](sim/fine-trim/records/20261229-210318-1928c6.md) gave
+a 5.57 fF switched step at nominal bias (#76). Full oscillator layout,
+tape-out and silicon measurements are pending.
 
 The specification is on `main` and still `proposed`, not ratified:
 [spec/target-spec.md](spec/target-spec.md), filed by
@@ -84,7 +86,8 @@ design arithmetic and estimates, not recorded results:
   bound.
 - Bias current varies about ±17 % over the supply range, roughly ±2 % of
   frequency.
-- The fine trim unit is close to the minimum MIM size.
+- The 0.89 µm schematic fine unit needs a resize to meet the 1.00 µm MIM
+  width rule (#76).
 
 ## Now
 
@@ -137,8 +140,8 @@ Beside that chain, two spec checks are outstanding:
 ## Later
 
 The README stage ladder continues `layout-DRC-LVS-clean`, `extracted-verified`,
-`silicon`. No issue covers any of these yet, and the repository does not say
-how far up the ladder this block is meant to go (see the open questions).
+`silicon`. No issue covers those stages for the full block yet. How far the block
+is meant to go remains an open question.
 
 - Layout, DRC and LVS through klayout-tools, importing the one shared pin
   implementation ([layout/README.md](layout/README.md)); the measured

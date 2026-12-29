@@ -1,0 +1,15 @@
+# Supplemental geometry checks for capm on met3, missing in sky130A_mr.drc.
+source($input)
+report("Fine-trim capm checks", $report)
+plate = input(89, 44)
+# On the 5 nm grid the first length beyond the 20 um limit is 20.005 um.
+plate.with_bbox_max(20.005.um, nil).output("capm.6", "Maximum plate side, 20 um")
+plate.non_rectangles.output("capm.7", "Rectangular plates")
+# sky130A.tech checks the via below the bottom plate (via2 for this stack).
+via2 = input(69, 44)
+plate.separation(via2, 0.10.um).output("capm.8", "Minimum via2 clearance, 0.10 um")
+(plate & via2).output("capm.8", "No via2 beneath plate")
+# Test each layer separately so one layer cannot hide another layer's edge.
+[[64,20], [65,20], [65,44], [66,20], [67,20], [68,20]].each do |layer, datatype|
+  input(layer, datatype).edges.inside_part(plate).output("capm.10", "No straddled edge")
+end

@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -112,6 +113,23 @@ def check_file(path: Path | str = PIN_PATH) -> list[str]:
     except PinError as exc:
         return [str(exc)]
     return validate_pin(pin, str(path))
+
+
+def check_installed() -> None:
+    """Require the pinned commands on PATH before a layout runner writes anything."""
+    pin = load_pin()
+    problems = validate_pin(pin)
+    if problems:
+        raise PinError("\n".join(problems))
+    install = f"uv tool install '{pin['klt_install']}'"
+    try:
+        help_text = subprocess.check_output(["klt", "--help"], text=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise PinError(f"Cannot read klt --help. Install with {install}") from exc
+    available = set(re.findall(r"^    ([a-z][a-z0-9-]*)[ \n]", help_text, re.MULTILINE))
+    missing = sorted(set(pin["klt_required_commands"]) - available)
+    if missing:
+        raise PinError(f"klt lacks {', '.join(missing)}. Install with {install}")
 
 
 def main(argv: list[str] | None = None) -> int:

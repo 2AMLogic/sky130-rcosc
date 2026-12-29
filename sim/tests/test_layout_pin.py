@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_PATH = REPO_ROOT / "layout" / "toolchain_pin.py"
@@ -41,6 +42,20 @@ def pin(**changes) -> dict:
 class PinValidationTests(unittest.TestCase):
     def test_committed_pin_passes_static_validation(self):
         self.assertEqual(toolchain_pin.check_file(PIN_PATH), [])
+
+    def test_runner_checks_subcommands_in_the_help_listing(self):
+        listing = "    draw     write a cell\n    drc      run rules\n"
+        required = pin(klt_required_commands=["draw", "drc", "lvs"])
+        with mock.patch.object(toolchain_pin, "load_pin", return_value=required), mock.patch.object(
+            toolchain_pin.subprocess, "check_output"
+        ) as help_command:
+            help_command.return_value = listing + "Use lvs for comparison.\n"
+            with self.assertRaises(toolchain_pin.PinError) as caught:
+                toolchain_pin.check_installed()
+            self.assertIn("lacks lvs", str(caught.exception))
+            self.assertIn(INSTALL, str(caught.exception))
+            help_command.return_value = listing + "    lvs      compare netlists\n"
+            toolchain_pin.check_installed()
 
     def test_every_documented_field_is_required(self):
         documented = tuple(sorted(k for k in pin()))

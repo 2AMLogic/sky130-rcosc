@@ -35,9 +35,10 @@ Design stage: schematic-sim
 ([design/](design/README.md)) has first simulation records, at schematic level
 and the nominal point only (`tt`, 25 °C, 1.80 V; for example the
 [timing record](sim/oscillator-timing/records/20261224-100430-806fb1.md)). No
-trim code is calibrated, no spec row is signed off, there is no layout, nothing
-has been taped out, and nothing has been measured. [ROADMAP.md](ROADMAP.md)
-says what is next.
+trim code is calibrated and no spec row is signed off. Bit 0 has a
+[layout and extraction record](sim/fine-trim/records/20261229-210318-1928c6.md).
+Full oscillator layout, tape-out and silicon measurements are pending.
+[ROADMAP.md](ROADMAP.md) says what is next.
 
 **Not being built yet:**
 - **Non-volatile OTP/eFuse trim storage or closed-loop crystal FLL calibration.** The digital trim word (`TRIM[N-1:0]`) is presented on input pins and verified across process corners.
