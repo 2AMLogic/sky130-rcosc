@@ -167,6 +167,27 @@ def _version_tuple(text: str) -> tuple[int, ...]:
     return tuple(parts)
 
 
+def pdk_drift(pdk_version: str, pins: dict) -> list[Drift]:
+    """The PDK half of :func:`check`: zero or one drift. ``pins`` are validated."""
+    pinned = pins.get("pdk_version")
+    if not pinned:
+        return []
+    # Before equality: a pin of "unknown" must not match an unidentified install.
+    if pdk_version == "unknown":
+        detail = (
+            "this PDK install records no version marker, so the "
+            "models it ships cannot be identified"
+        )
+    elif pdk_version == pinned:
+        return []
+    else:
+        detail = (
+            "different PDK revision — the device models, and therefore "
+            "every measured value, differ from the pinned ones"
+        )
+    return [Drift(tool="pdk", pinned=pinned, found=pdk_version, detail=detail)]
+
+
 def check(
     pdk_version: str,
     ngspice_version: str,
@@ -175,30 +196,7 @@ def check(
 ) -> list[Drift]:
     """Compare the resolved toolchain against the pins. Empty list == OK."""
     pins = load_pins() if pins is None else validate_pins(pins)
-    drifts: list[Drift] = []
-
-    pinned_pdk = pins.get("pdk_version")
-    if pinned_pdk:
-        if pdk_version == "unknown":
-            drifts.append(
-                Drift(
-                    tool="pdk",
-                    pinned=pinned_pdk,
-                    found="unknown",
-                    detail="this PDK install records no version marker, so the "
-                    "models it ships cannot be identified",
-                )
-            )
-        elif pdk_version != pinned_pdk:
-            drifts.append(
-                Drift(
-                    tool="pdk",
-                    pinned=pinned_pdk,
-                    found=pdk_version,
-                    detail="different PDK revision — the device models, and therefore "
-                    "every measured value, differ from the pinned ones",
-                )
-            )
+    drifts = pdk_drift(pdk_version, pins)
 
     pinned_ngspice = pins.get("ngspice_min_major")
     if pinned_ngspice is not None:

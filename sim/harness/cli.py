@@ -583,8 +583,7 @@ def _pdk_pin_preflight(pdk, allow_drift: bool) -> "int | dict":
               "Fix sim/toolchain.json (or remove the bad key); nothing was staged.",
               file=sys.stderr)
         return 1
-    drifts = [d for d in toolchain_mod.check(pdk.version, "", sys.version.split()[0], pins)
-              if d.tool == "pdk"]
+    drifts = toolchain_mod.pdk_drift(pdk.version, pins)
     if drifts and not allow_drift:
         print(toolchain_mod.format_drifts(drifts), file=sys.stderr)
         return 3
