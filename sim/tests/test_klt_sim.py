@@ -941,6 +941,33 @@ class CliTests(PdkTestCase):
         self.assertEqual(toolchain.load_pins()["pdk_version"], sources.strip().splitlines()[0])
         self.assertEqual(request["options"]["pdk_revision"], token)
 
+    def test_klt_request_staging_applies_only_the_pdk_pin_after_validating_them_all(self):
+        pins_file = self.tmp / "pins.json"
+
+        def stage(name, pins, *extra):
+            pins_file.write_text(json.dumps(pins))
+            with patch.object(toolchain, "PINS_FILENAME", str(pins_file)):
+                return self.run_cli(
+                    "klt-request", str(self.experiment), "--out", str(self.tmp / name), *extra
+                )
+
+        rc, _, stderr = stage("floors", {**PINS, "python_min": "99", "ngspice_min_major": 999})
+        self.assertEqual((rc, stderr), (0, ""))
+
+        other = {**PINS, "pdk_version": "open_pdks " + "0" * 40}
+        rc, _, stderr = stage("refused", other)
+        self.assertEqual(rc, 3)
+        self.assertIn("toolchain drift", stderr)
+        self.assertNotIn("ngspice:", stderr)
+        self.assertFalse((self.tmp / "refused").exists())
+        rc, _, stderr = stage("allowed", other, "--allow-toolchain-drift")
+        self.assertEqual((rc, stderr), (0, ""))
+
+        rc, _, stderr = stage("malformed", {**PINS, "python_min": "new"})
+        self.assertEqual(rc, 1)
+        self.assertIn("invalid toolchain pins", stderr)
+        self.assertFalse((self.tmp / "malformed").exists())
+
     def test_klt_request_takes_a_per_corner_timeout(self):
         out = self.tmp / "timed"
         rc, _, stderr = self.run_cli(
