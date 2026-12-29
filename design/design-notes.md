@@ -1312,6 +1312,34 @@ from the first to the last cycle), so the mean period is not a settled
 period, and the base setting is the bench's own, looser than the
 oscillator benches' declared default.
 
+## Converged core phase times (recorded 2026-12-29, tt MOS)
+
+[20261229-180849-e79ab7](../sim/comparator-delay/records/20261229-180849-e79ab7.md)
+supersedes the record above (which is kept). Same netlist, code and load, on
+the Section 7.1 window, [5, 21] us after `EN` (532 core periods), at the
+oscillator benches' two solver settings:
+
+| Quantity | default | refined |
+|---|---|---|
+| mean core period `T_core` | 29.9787 ns | 29.9796 ns |
+| H: ramp measured / ramp law | 12.6018 / 12.5857 ns | 12.6017 / 12.5857 ns |
+| L: ramp measured / ramp law | 11.3375 / 11.3311 ns | 11.3377 / 11.3315 ns |
+| comparator delay, H / L | 1.766 / 3.624 ns | 1.767 / 3.625 ns |
+| predicted - measured | -0.075 % | -0.074 % |
+| delay share `d` | 17.98 % | 17.98 % |
+
+The period now moves +0.0031 % between settings and the trip voltages are
+steady to 1 uV across the window, so solver convergence and settling are no
+longer in question. The timing check still fails: about -22 ps of residual
+against a 15 ps limit, of which the H ramp is -16 ps and the L ramp -6 ps.
+The record's ungraded breakdown integrates `C(v)/I(v)` over the same probe
+instead of using one chord `R` and one mean `C`: H then closes to +2 ps,
+L moves to -12 ps, and the sum is -10 ps (-0.033 %). So the H term is mostly
+the single-`R`, single-`C` approximation; the L term is not explained by it,
+and its cause is not identified. The graded law is unchanged: which form
+Section 6.3 step 3 should use is a question for the spec, not for a re-run.
+The point's R6 evidence stays incomplete, and no other corner was recorded.
+
 ## Temperature coefficient: how the resistor network avoids the inert uhrpoly coefficient
 
 Every resistor in the DUT is xhrpoly (`res_high_po`, `tc1 = +514 ppm/C`),
@@ -1335,11 +1363,10 @@ sized so that neither option clips it.
 
 - **Comparator delay share, measured 17.9 % (estimate 14 to 23 %).** The
   phase-time record at `tt`, code 125
-  ([20261228-013706-0ca09c](../sim/comparator-delay/records/20261228-013706-0ca09c.md))
-  reads `d` = 17.96 %: 1.77 ns (high comparator) and 3.62 ns (low) on a
-  29.97 ns core period, and fails the Section 6.3 step 3 timing check
-  (residual -0.077 % against 0.05 %) and the solver-convergence check
-  (-0.224 % against 0.05 %). The mirror-loaded pairs recover slowly from
+  ([20261229-180849-e79ab7](../sim/comparator-delay/records/20261229-180849-e79ab7.md))
+  reads `d` = 17.98 %: 1.77 ns (high comparator) and 3.62 ns (low) on a
+  29.98 ns core period. It passes the solver-convergence check and fails the
+  Section 6.3 step 3 timing check (residual -0.074 % against 0.05 %). The mirror-loaded pairs recover slowly from
   the rail between decisions. This is the dominant supply- and
   temperature-sensitive term and the first thing #16 must reduce (a
   regenerative second stage or more tail current).

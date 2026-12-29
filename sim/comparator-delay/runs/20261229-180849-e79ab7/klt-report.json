@@ -1,0 +1,417 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Dec 26 16:39:28 UTC 2026\n******",
+      "binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+      "probe": "ok",
+      "reason": null,
+      "binary_kind": "binary",
+      "launcher_target": null,
+      "launcher_target_sha256": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null,
+      "observed": {
+        "source": "request",
+        "lines": [
+          "set num_threads=1",
+          "set numdgt=10",
+          "* measurements sha256=99b59aa07bd938615d687a886692b6f8004ea46e4781145df1e47b4009a0b88d"
+        ],
+        "sha256": "sha256:4cec05930401137c6bcd39153074f88871c7d6dd2427326bb45264bfb1c2c422"
+      }
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "8c0d3b5fca12ee13388976e38c87c66bc06cee14ea605fef8fd20853e808fe22",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "8c0d3b5fca12ee13388976e38c87c66bc06cee14ea605fef8fd20853e808fe22"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "ngspice_options": {
+      "reltol": 0.0001,
+      "vntol": 1e-07,
+      "chgtol": 1e-17
+    },
+    "request_identity": "sha256:5b921f9b1299205bbb1cc1b00615907f71d7ccaebff63e7e2e5809a9f253e0c0",
+    "netlist_identity": "sha256:636cf819a4aa654a8b14eeba90a7f4dcd19fa7e5206a09d763b50bef504f89d4",
+    "corner_section_libs": [
+      {
+        "name": "sky130.lib.spice",
+        "path": null,
+        "scope": "external",
+        "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      }
+    ],
+    "portable_artifacts": {
+      "substitutions": [
+        {
+          "token": "$CORNER_DIR",
+          "stands_for": "per-corner artifact directory"
+        },
+        {
+          "token": "$SECTION_LIB_DIR_0",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$REQUEST_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$ARTIFACTS_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$HOME",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        }
+      ]
+    },
+    "device_multiplier": {
+      "findings": [],
+      "note": "13 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XC_f1 (sky130_fd_pr__cap_mim_m3_1), XC_d1 (sky130_fd_pr__cap_mim_m3_1), XC_f2 (sky130_fd_pr__cap_mim_m3_1), XC_d2 (sky130_fd_pr__cap_mim_m3_1), XC_f3 (sky130_fd_pr__cap_mim_m3_1), +8 more. Their vendor-mult/m= pair was not cross-checked."
+    },
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-00add19ccd9d",
+      "capacity": "spot",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "c6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 516,
+      "client_submitted_at": "2026-12-29T17:16:42.430025Z",
+      "client_launched_at": "2026-12-29T17:25:35.868930Z",
+      "client_status_terminal_at": "2026-12-29T17:34:33.832395Z",
+      "client_collected_at": "2026-12-29T17:34:36.885241Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "flag",
+        "waited_s": 0.0,
+        "attempts": 0
+      },
+      "requested_max_workers": null,
+      "worker_max_workers": 8,
+      "runner_netlist_closure": [
+        {
+          "sha256": "8c0d3b5fca12ee13388976e38c87c66bc06cee14ea605fef8fd20853e808fe22"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.9",
+      "client_klt_version": "0.10.16.dev346+g0863f12a16ff",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "measurements[].expr",
+          "corners.process[].sections[]",
+          "options.ngspice_init",
+          "options.ngspice_options",
+          "analysis_overrides"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Dec 26 16:39:28 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+          "binary_kind": "binary"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "model_inputs_closure": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set numdgt=10",
+            "* measurements sha256=99b59aa07bd938615d687a886692b6f8004ea46e4781145df1e47b4009a0b88d"
+          ],
+          "sha256": "sha256:4cec05930401137c6bcd39153074f88871c7d6dd2427326bb45264bfb1c2c422"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": null,
+      "runner_corner_section_libs": [
+        {
+          "name": "sky130.lib.spice",
+          "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+        }
+      ],
+      "runner_osdi_preload": null,
+      "corner_ids": [
+        "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C"
+      ],
+      "job_ceiling": {
+        "basis": "caller_job_timeout",
+        "unit_count": 1,
+        "per_unit_timeout_s": 3500,
+        "overhead_s": 0.0,
+        "job_bound_s": 3600.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 1,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "no_models_lib"
+      },
+      "corner_section_libs_comparison": {
+        "status": "match"
+      }
+    },
+    "pdk_revision_comparison": {
+      "status": "match",
+      "worker_stamp": {
+        "variant": "sky130A",
+        "stamp_scheme": "sources-sha256",
+        "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+        "revision_token": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "stamp_scope": "executed"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null,
+      "binary_kind": "launcher",
+      "launcher_target": null,
+      "launcher_target_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "timeout_preflight_warning": "options.timeout_s (3500s) looks implausible for a tran analysis with ~4.2e+05 timepoints (0.05n step, 21.015u window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 8.41e+03s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 1,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vcap_max\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vcap_max\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.16.dev346+g0863f12a16ff",
+    "klt_git_commit": "0863f12a16ffa2a868009f77573d295606d6cfaf",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@0863f12a16ffa2a868009f77573d295606d6cfaf",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-12-26T06:19:48Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:8c0d3b5fca12ee13388976e38c87c66bc06cee14ea605fef8fd20853e808fe22",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "vcap_max",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.265086805,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.265086805
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.265086805
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+      "process": "tt",
+      "supply_v": {
+        "vvdd": 1.8,
+        "vt0": 1.8,
+        "vt1": 0.0,
+        "vt2": 1.8,
+        "vt3": 1.8,
+        "vt4": 1.8,
+        "vt5": 1.8,
+        "vt6": 1.8,
+        "vt7": 0.0
+      },
+      "temperature_c": 25.0,
+      "analysis_args": "0.05n 21.015u 0 0.2n",
+      "status": "pass",
+      "runtime_s": 462.335,
+      "peak_rss_bytes": 380731392,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vcap_max",
+          "value": 1.265086805,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/ngspice.log",
+        "raw": "tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/waveform.raw",
+        "waveform": "tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/waveform.raw.json",
+        "deck": "tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/corner.cir",
+        "raw_bytes": 117676231
+      },
+      "waveform_vectors": [
+        "v(cap)",
+        "v(refp)",
+        "v(refn)",
+        "v(cmph)",
+        "v(cmpl)",
+        "v(rn)",
+        "v(sn)",
+        "v(drv)",
+        "v(clk_out)",
+        "v(en)"
+      ],
+      "monte_carlo": null,
+      "job_id": "klt-sim-00add19ccd9d"
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-00add19ccd9d",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ],
+  "outdir": {
+    "path": null,
+    "scope": "external"
+  }
+}

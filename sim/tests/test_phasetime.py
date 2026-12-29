@@ -198,8 +198,8 @@ class SetupTests(unittest.TestCase):
     def test_manifest_states_the_base_setting(self):
         tb = load(SIM_DIR / "comparator-delay")
         pt.check_manifest(tb)
-        for changed in ({"options": ("reltol=1e-4",)}, {"analyses": ("tran 0.05n 3u 0 0.1n",)}):
-            with self.subTest(**changed), self.assertRaisesRegex(ValueError, "base setting"):
+        for changed in ({"options": ("reltol=1e-4",)}, {"analyses": ("tran 0.05n 3.02u 0 0.1n",)}):
+            with self.subTest(**changed), self.assertRaisesRegex(ValueError, "default setting"):
                 pt.check_manifest(dataclasses.replace(tb, **changed))
 
     def test_request_sources_encode_the_code_and_exist_in_both_benches(self):
@@ -210,6 +210,15 @@ class SetupTests(unittest.TestCase):
             text = load(SIM_DIR / bench).captured_netlist().decode()
             declared = {line.split()[0].lower() for line in text.splitlines() if line.startswith("V")}
             self.assertLessEqual(set(pt.bench_supply(VDD, drive)), declared)
+
+
+def request_of(label):
+    """The parts of a staged request the record checks (nothing for the probe)."""
+    if label not in pt.SETTINGS:
+        return {}
+    analysis, tolerances = pt.SETTINGS[label]
+    kind, _, args = analysis.partition(" ")
+    return {"analysis": {"kind": kind, "args": args}, "options": {"ngspice_options": dict(tolerances)}}
 
 
 def unit_id(rails, i):
@@ -246,13 +255,13 @@ class RecordTests(unittest.TestCase):
                             "artifacts": {"waveform": f"w{i}.json"}})
         report = {"environment": {"backend": {"resolved": "local"}}, "corners": corners}
         (directory / "report.json").write_text(json.dumps(report))
-        (directory / f"{label}.request.json").write_text("{}")
+        (directory / f"{label}.request.json").write_text(json.dumps(request_of(label)))
 
-    def record(self):
+    def record(self, **kwargs):
         point = PvtPoint(resolve_corners(["tt"])[0], 25, VDD)
         with mock.patch.object(pt, "WINDOW_S", (0.1e-6, 1.0e-6)):
             return pt.record(self.root / "run", self.root / "exp", point=point, claim="c",
-                             extra={"dut": {"sha256": "0" * 64}}, judged_by={})
+                             extra={"dut": {"sha256": "0" * 64}}, judged_by={}, **kwargs)
 
     def relabel(self, label, old, new):
         path = self.root / "run" / label / "report.json"
@@ -266,13 +275,13 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(saved["status"], "fail")  # too few periods in a 0.9 us window
         self.assertFalse(saved["checks"]["at_least_64_core_periods"])
         self.assertIn("claims no spec-row signoff", path.with_suffix(".md").read_text())
-        self.assertTrue((self.root / "exp" / "runs" / rec["record_id"] / "tight-report.json").is_file())
+        self.assertTrue((self.root / "exp" / "runs" / rec["record_id"] / "refined-report.json").is_file())
 
     def test_a_report_replaced_after_its_read_is_judged_named_and_kept_as_read(self):
         """The record ID's digest suffix and the retained reports come from
-        the one read of each report: the base and tight reports replaced on
+        the one read of each report: both solver reports replaced on
         disk right after their reads are named and kept as they were read."""
-        base, tight = (self.root / "run" / label / "report.json" for label in ("base", "tight"))
+        base, tight = (self.root / "run" / label / "report.json" for label in ("default", "refined"))
         original = {p: p.read_text() for p in (base, tight)}
         with replaced_after_first_read(base, "{}"), replaced_after_first_read(tight, "{}"):
             _, rec = self.record()
@@ -280,10 +289,26 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(rec["record_id"][-6:], hashlib.sha256(original[base].encode()).hexdigest()[:6])
         bundle = self.root / "exp" / "runs" / rec["record_id"]
         self.assertEqual((bundle / "klt-report.json").read_text(), original[base])
-        self.assertEqual((bundle / "tight-report.json").read_text(), original[tight])
+        self.assertEqual((bundle / "refined-report.json").read_text(), original[tight])
+
+    def test_a_request_at_other_solver_settings_is_refused(self):
+        stale = request_of("default")
+        (self.root / "run" / "refined" / "refined.request.json").write_text(json.dumps(stale))
+        with self.assertRaisesRegex(ValueError, "refined request asks for"):
+            self.record()
+
+    def test_supersedes_names_a_kept_record(self):
+        with self.assertRaisesRegex(ValueError, "to supersede"):
+            self.record(supersedes="absent")
+        records = self.root / "exp" / "records"
+        records.mkdir(parents=True)
+        (records / "old.json").write_text("{}")
+        path, rec = self.record(supersedes="old")
+        self.assertEqual(rec["supersedes"], "old")
+        self.assertIn("Supersedes `old`", path.with_suffix(".md").read_text())
 
     def test_another_code_is_refused(self):
-        self.relabel("tight", "vt1=0.000", "vt1=1.800")
+        self.relabel("refined", "vt1=0.000", "vt1=1.800")
         with self.assertRaisesRegex(ValueError, "TRIM code"):
             self.record()
 
@@ -304,9 +329,9 @@ def envelope(**kwargs):
     time, waves = synthetic(**kwargs)
     waves.update({"v(clk_out)": waves["v(drv)"], "v(en)": [0.0 if t < STEP else VDD for t in time]})
     with mock.patch.object(pt, "WINDOW_S", WINDOW):
-        settings = {label: {"analysis": analysis, "reltol": reltol, "max_timestep_s": pt.MAX_STEP_S[label],
+        settings = {label: {"analysis": analysis, **tolerances, "max_timestep_s": pt.MAX_STEP_S[label],
                             **pt.analyse(time, waves, VDD, PROBES)}
-                    for label, (analysis, reltol) in pt.SETTINGS.items()}
+                    for label, (analysis, tolerances) in pt.SETTINGS.items()}
     judged = pt.verdict(settings)
     return {"record_id": "test", "status": judged["status"], "backend": "local", "corner": "tt",
             "code": pt.CODE, "extra": {"dut": {"sha256": "0" * 64}}, "checks": judged["checks"],
@@ -338,7 +363,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("| +0.000 mV |", self.text)
 
     def test_delay_sensitivity_states_section_5_with_its_assumption(self):
-        d = self.rec["settings"]["tight"]["delay_share"]
+        d = self.rec["settings"]["refined"]["delay_share"]
         plus = self.rec["delay_sensitivity"]["+1"]
         self.assertAlmostEqual(plus["first_order_df_f"], -d)
         self.assertAlmostEqual(plus["finite_df_f"], 1.0 / (1.0 + d) - 1.0)
@@ -354,12 +379,12 @@ class RenderTests(unittest.TestCase):
                       self.text)
         self.assertIn("settled to the resolution of this record", self.text)
         self.assertIn(f"against Section 7.1's minimum of {pt.MIN_CYCLES}", self.text)
-        self.assertIn("not Section 7.1's [5 us, H >= 21 us]", self.text)
+        self.assertIn("Section 7.1's grading window", self.text)
         failed = pt.render({**envelope(), "checks": {**self.rec["checks"],
                                                      "period_change_below_0.05pct": False}})
         self.assertIn("solver-convergence check failed", failed)
         drifting = envelope()
-        base = drifting["settings"]["base"]
+        base = drifting["settings"]["default"]
         base["reference_at_window_v"]["v(refp)"] = [1.162, 1.187]
         base["phases"]["H"].update(v_trip_first=1.168, v_trip_last=1.190)
         unsettled = pt.render(drifting)
@@ -368,18 +393,30 @@ class RenderTests(unittest.TestCase):
                       unsettled)
 
 
+class DiagnosticTests(unittest.TestCase):
+    def test_ideal_ramps_leave_no_error_at_any_offset(self):
+        time, waves = synthetic()
+        cycles = pt.extract(time, waves, VDD, WINDOW)
+        out = pt.ramp_diagnostics(time, waves["v(cap)"], cycles, PROBES)
+        for phase in "HL":
+            self.assertEqual([r["offset_s"] for r in out[phase]], [0.0, *pt.OFFSETS_S])
+            for row in out[phase]:
+                self.assertAlmostEqual(row["ramp_law_error_s"], 0.0, delta=20e-12)
+                self.assertAlmostEqual(row["quadrature_error_s"], 0.0, delta=20e-12)
+
+
 class VerdictTests(unittest.TestCase):
     def test_residual_and_convergence_fail_the_record(self):
         def setting(period, ok):
             return {"core_period_s": period, "timing_check": ok, "cycles": 100,
                     "clk_out": {"steady": True}, "delay_share": 0.3}
 
-        good = pt.verdict({"base": setting(28e-9, True), "tight": setting(28.001e-9, True)})
+        good = pt.verdict({"default": setting(28e-9, True), "refined": setting(28.001e-9, True)})
         self.assertEqual(good["status"], "pass")
         self.assertEqual(good["delay_share_vs_estimate"], "above")
-        self.assertEqual(pt.verdict({"base": setting(28e-9, False), "tight": setting(28e-9, True)})["status"],
+        self.assertEqual(pt.verdict({"default": setting(28e-9, False), "refined": setting(28e-9, True)})["status"],
                          "fail")
-        moved = pt.verdict({"base": setting(28e-9, True), "tight": setting(28.1e-9, True)})
+        moved = pt.verdict({"default": setting(28e-9, True), "refined": setting(28.1e-9, True)})
         self.assertFalse(moved["checks"]["period_change_below_0.05pct"])
 
 

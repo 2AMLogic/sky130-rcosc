@@ -20,7 +20,7 @@
     "tran 0.05n 2.08u 0 0.05n"
   ],
   "options": [
-    "reltol=1e-4"
+    "reltol=1e-4 vntol=1e-7 chgtol=1e-17"
   ],
   "measure": {
     "vcap_max": "vecmax(tran1.v(cap))"

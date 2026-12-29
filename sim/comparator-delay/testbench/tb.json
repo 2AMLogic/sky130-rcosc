@@ -6,8 +6,8 @@
     "path": "../../../design/rcosc.spice",
     "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1"
   },
-  "description": "Internal-node transient of design/rcosc.spice at TRIM code 125 (issue #30), tt, 25 C, 1.80 V, 20 fF load, for the core phase-time check.",
-  "claim": "Characterization only: comparator delays, delay share and core phase-time residual at one nominal point. No spec row is signed off.",
+  "description": "Internal-node transient of design/rcosc.spice at TRIM code 125 (issue #30), 25 C, 1.80 V, 20 fF load, for the core phase-time check on the [5, 21] us window of spec Section 7.1, at the oscillator benches' two solver settings.",
+  "claim": "Characterization only: comparator delays, delay share and core phase-time residual at one process corner a record. No spec row is signed off.",
   "nominal_supply_v": 1.8,
   "supply_tolerance": 0,
   "temperatures_c": [
@@ -17,10 +17,10 @@
     "tt"
   ],
   "analyses": [
-    "tran 0.05n 3.02u 0 0.1n"
+    "tran 0.05n 21.015u 0 0.2n"
   ],
   "options": [
-    "reltol=1e-3"
+    "reltol=1e-4 vntol=1e-7 chgtol=1e-17"
   ],
   "measure": {
     "vcap_max": "vecmax(tran1.v(cap))"
