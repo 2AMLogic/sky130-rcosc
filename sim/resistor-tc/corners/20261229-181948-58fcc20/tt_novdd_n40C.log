@@ -1,0 +1,51 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Warning: Model issue on line 2141 :
+  .model rndiff r tc1=    1.422000000000000e-03     tc2=    6.569000000000 ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 2142 :
+  .model rpdiff r tc1=    1.259000000000000e-03     tc2=    2.204000000000 ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 2146 :
+  .model sky130_fd_pr__res_generic_l1 r tc1=    6.045000000000000e-04      ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 2147 :
+  .model sky130_fd_pr__res_generic_m1 r tc1=    3.179000000000000e-03      ...
+unrecognized parameter (tref) - ignored
+
+klt_step_begin 0 unknown1
+Doing analysis at TEMP = -40.000000 and TNOM = 27.000000
+
+Warning: xpw.xdnw2:diodeint: IKR too small - model effect disabled!
+Warning: xpw.xdnw1:diodeint: IKR too small - model effect disabled!
+Warning: xpd.xd1:diodeint: IKR too small - model effect disabled!
+Warning: xpd.xd0:diodeint: IKR too small - model effect disabled!
+Warning: xnd.xd1:ndiode: IKR too small - model effect disabled!
+Warning: xnd.xd0:ndiode: IKR too small - model effect disabled!
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+klt_step_end 0 op1
+op__r_xhp = 7.4233673369e+03
+op__r_xhb = 3.1390099823e+03
+op__r_xh015 = 1.5902201310e+02
+op__r_uhb = 3.5547718784e+03
+op__r_uh015 = 7.2315596131e+01
+op__r_gp = 4.6018758073e+02
+op__r_nd = 1.0855190242e+03
+op__r_pd = 1.8218577911e+03
+op__r_pw = 2.9960128986e+03
+op__r_l1 = 1.1584504190e+03
+op__r_m1 = 1.0172850279e+01
+op__r_seg16 = 7.4573290927e+03
+op__r_seg47 = 7.5624460691e+03
+op__r_xhuh = 7.4549049828e+03
+op__r_carduh = 4.1059531013e+03
+ngspice-47 done

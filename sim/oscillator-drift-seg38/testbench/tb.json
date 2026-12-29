@@ -1,0 +1,87 @@
+{
+  "name": "oscillator-drift-seg38",
+  "netlist": "drift.spice",
+  "description": "Issue #74: CLK_OUT frequency of the oscillator with 38 shortest-drawable xhrpoly segments (design/rcosc_seg38.spice) at one held TRIM code (--supply), 1.80 V, 20 fF load, over spec Section 2.4's temperatures (-40, -20, 0, 25, 125 C) at the declared solver settings of the Section 7.1 bench. The held code is the Section 7.1 sweeps' code nearest 16 MHz at each resistor corner (tt 139, ll 218, hh 48).",
+  "claim": "Characterization only: the held-code frequency drift f(T)/f(25 C) - 1 of this timing resistor. No spec row is signed off by this record; the resistor survey under sim/resistor-tc/ is the other half of the study.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 1.8,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    -40,
+    -20,
+    0,
+    25,
+    125
+  ],
+  "corners": [
+    "tt"
+  ],
+  "analyses": [
+    "tran 0.05n 5u 0 0.2n"
+  ],
+  "options": [
+    "reltol=1e-4 vntol=1e-7 chgtol=1e-17"
+  ],
+  "measure": {
+    "voh": "vecmax(tran1.v(clk_out))",
+    "vol": "vecmin(tran1.v(clk_out))"
+  },
+  "measure_forms": [
+    {
+      "name": "t_start",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "0",
+        "to": "1u",
+        "max": 400
+      }
+    },
+    {
+      "name": "f_clk",
+      "unit": "Hz",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "1u",
+        "to": "5u",
+        "max": 400,
+        "reduce": [
+          "period"
+        ],
+        "value_from": "frequency"
+      }
+    },
+    {
+      "name": "n_rise",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "1u",
+        "to": "5u",
+        "max": 400
+      }
+    }
+  ],
+  "dut": {
+    "path": "../../../design/rcosc_seg38.spice",
+    "sha256": "db45fb2f646527a30025258901e9990db7f923eb724f8fc59db2142feb6ad759"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated",
+    "extra": {
+      "stage": "schematic",
+      "signoff": "none",
+      "units": "f_clk in Hz over every complete period in [1, 5] us; t_start: first CLK_OUT rise after the EN 50 % point (15 ns); voh and vol in V",
+      "solver": "the Section 7.1 bench's declared default (reltol 1e-4, vntol 1e-7, chgtol 1e-17 at the deck's 0.2 ns maximum step), the setting its probes show converged"
+    },
+    "notes": [
+      "The code is held across the temperatures; the drift is f(T)/f(25 C) - 1 at that code, the temperature term of spec Section 5's budget.",
+      "Schematic-stage record: it claims no spec-row signoff (spec/target-spec.md is Status: proposed)."
+    ]
+  }
+}

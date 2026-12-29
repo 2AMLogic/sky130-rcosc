@@ -850,6 +850,102 @@ def cmd_probe_check(args: argparse.Namespace) -> int:
     return rc
 
 
+def cmd_drift_request(args: argparse.Namespace) -> int:
+    """Stage the held-code drift benches (issue #74): one request a (variant,
+    corner) for one ``--batch-set`` submission; run nothing."""
+    from . import resistor_tc
+
+    tbs = {}
+    for variant in resistor_tc.DRIFT_VARIANTS:
+        try:
+            tbs[variant] = load(SIM_DIR / resistor_tc.drift_experiment(variant))
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    pdk = _resolve_pdk()
+    if pdk is None:
+        return 1
+    pins = _pdk_pin_preflight(pdk, args.allow_toolchain_drift)
+    if isinstance(pins, int):
+        return pins
+    out_root = absolute_path(args.out)
+    try:
+        requests, out, report = resistor_tc.stage_drift(
+            tbs, pdk, out_root, pdk_revision=pins.get("pdk_version"), timeout_s=args.timeout_s,
+            capacity_retries=args.capacity_retries)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print("run:")
+    print("  " + " ".join(klt_sim.set_command(requests, out, report, max_in_flight=args.max_in_flight)))
+    for request in requests:
+        print(f"request {request.parent.name}: {request}")
+        print(f"report will be at: {klt_sim.member_report(out, request)}")
+    return 0
+
+
+def cmd_rtc_record(args: argparse.Namespace) -> int:
+    """Judge a resistor survey ``klt sim`` report and write its record."""
+    from . import resistor_tc
+
+    try:
+        tb = load(args.experiment)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    pdk = _resolve_pdk()
+    if pdk is None:
+        return 1
+    try:
+        rc, _ = resistor_tc.check_survey(tb, pdk, absolute_path(args.report), repo_root=SIM_DIR.parent,
+                                         allow_toolchain_drift=args.allow_toolchain_drift, out=sys.stderr)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return rc
+
+
+def cmd_drift_record(args: argparse.Namespace) -> int:
+    """Judge the drift benches' ``klt sim`` reports and write their record.
+
+    The reports are found from the ``--batch-set`` output root the
+    ``drift-request`` command named (``<out>/<variant>-<corner>/report.json``),
+    or one a corner with ``--report <variant>=<corner>=<path>``."""
+    from . import resistor_tc
+
+    tbs = {}
+    for variant in resistor_tc.DRIFT_VARIANTS:
+        try:
+            tbs[variant] = load(SIM_DIR / resistor_tc.drift_experiment(variant))
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    pdk = _resolve_pdk()
+    if pdk is None:
+        return 1
+    reports: dict[str, dict[str, Path]] = {variant: {} for variant in tbs}
+    if args.set_out:
+        set_out = absolute_path(args.set_out)
+        for variant in tbs:
+            for corner in resistor_tc.RESISTOR_CORNERS:
+                member = resistor_tc.drift_member_name(variant, corner)
+                reports[variant][corner] = set_out / member / "report.json"
+    for item in args.report or []:
+        try:
+            variant, corner, path = item.split("=", 2)
+        except ValueError:
+            print(f"error: --report {item!r}: expected <variant>=<corner>=<path>", file=sys.stderr)
+            return 2
+        reports[variant][corner] = absolute_path(path)
+    try:
+        rc, _ = resistor_tc.check_drift(tbs, pdk, reports, repo_root=SIM_DIR.parent,
+                                        allow_toolchain_drift=args.allow_toolchain_drift, out=sys.stderr)
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return rc
+
+
 def cmd_osc_record(args: argparse.Namespace) -> int:
     """Judge an oscillator code-sweep ``klt sim`` report and write its record."""
     try:
@@ -1148,6 +1244,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_osc.add_argument("--set-report", default=None,
                        help="for oscillator code sweeps, the klt sim --batch-set envelope; kept "
                             "beside the report and summarised under fleet.set")
+    p_drq = sub.add_parser("drift-request", help="stage the held-code drift benches (issue #74) for one --batch-set")
+    p_drq.add_argument("--out", required=True, help="root the per-(variant, corner) requests are staged under")
+    p_drq.add_argument("--timeout-s", type=float, default=900)
+    p_drq.add_argument("--capacity-retries", type=_int_at_least(0), default=3)
+    p_drq.add_argument("--max-in-flight", type=_int_at_least(1), default=3)
+    p_drq.add_argument("--allow-toolchain-drift", action="store_true")
+    p_rtc = sub.add_parser("rtc-record", help="judge a resistor-tc survey report and write its record")
+    p_rtc.add_argument("experiment")
+    p_rtc.add_argument("report", help="the klt sim report (--report-out) to judge")
+    p_rtc.add_argument("--allow-toolchain-drift", action="store_true")
+    p_drr = sub.add_parser("drift-record", help="judge the drift benches' reports and write their record")
+    p_drr.add_argument("--set-out", default=None,
+                       help="the drift-request's --batch-set -o directory (reports at <out>/<variant>-<corner>/)")
+    p_drr.add_argument("--report", action="append", metavar="VARIANT=CORNER=PATH",
+                       help="one report explicitly (repeatable); overrides --set-out for that run")
+    p_drr.add_argument("--allow-toolchain-drift", action="store_true")
     p_phase = sub.add_parser("phase-request",
                              help="stage the core phase-time runs (issue #30); run nothing")
     p_phase.add_argument("--out", required=True)
@@ -1174,6 +1286,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_probe.add_argument("--allow-toolchain-drift", action="store_true")
     p_probe.set_defaults(func=cmd_probe_check)
     p_osc.set_defaults(func=cmd_osc_record)
+    p_drq.set_defaults(func=cmd_drift_request)
+    p_rtc.set_defaults(func=cmd_rtc_record)
+    p_drr.set_defaults(func=cmd_drift_record)
 
     return parser
 

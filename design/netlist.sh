@@ -12,6 +12,9 @@
 #   ./design/netlist.sh          # rewrite design/rcosc.spice in place
 #   ./design/netlist.sh --check  # regenerate to a temp file and diff; non-zero
 #                                # exit means the committed netlist is stale
+#   ./design/netlist.sh <variant> [--check]
+#                                # the same for a timing-resistor variant of
+#                                # issue #74 (design/rcosc_<variant>.{sch,spice})
 #
 # `klt netlist` owns the xschem invocation: it forces the headless flags,
 # bounds the run with a timeout and judges success by the netlist being
@@ -21,8 +24,26 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCH="${REPO_ROOT}/design/rcosc.sch"
-OUT="${REPO_ROOT}/design/rcosc.spice"
+
+args=()
+VARIANT=""
+for arg in "$@"; do
+  if [[ "$arg" == "--check" ]]; then
+    args+=("$arg")
+  elif [[ -z "$VARIANT" && -n "$arg" ]]; then
+    VARIANT="$arg"
+  else
+    echo "usage: $0 [<variant>] [--check]" >&2
+    exit 2
+  fi
+done
+if [[ -n "$VARIANT" ]]; then
+  SCH="${REPO_ROOT}/design/rcosc_${VARIANT}.sch"
+  OUT="${REPO_ROOT}/design/rcosc_${VARIANT}.spice"
+else
+  SCH="${REPO_ROOT}/design/rcosc.sch"
+  OUT="${REPO_ROOT}/design/rcosc.spice"
+fi
 
 PDK_ROOT="${PDK_ROOT:-$HOME/.ciel}"
 PDK="${PDK:-sky130A}"
@@ -34,15 +55,15 @@ RCFILE="${PDK_ROOT}/${PDK}/libs.tech/xschem/xschemrc"
 STAMP="$(mktemp -d)"
 trap 'rm -rf "${STAMP}"' EXIT
 
-if [[ "${1:-}" == "--check" ]]; then
+if [[ "${args[*]:-}" == *--check* ]]; then
   klt netlist "${SCH}" -o "${STAMP}/rcosc.spice" --backend local \
     --rcfile "${RCFILE}" --pdk "${PDK}" --pdk-root "${PDK_ROOT}" >/dev/null
   grep -v '^\*\* sch_path:' "${STAMP}/rcosc.spice" > "${STAMP}/norm.spice"
   if diff -u "${OUT}" "${STAMP}/norm.spice" >/dev/null; then
-    echo "netlist.sh --check: design/rcosc.spice is up to date with design/rcosc.sch"
+    echo "netlist.sh --check: ${OUT#"${REPO_ROOT}/"} is up to date with ${SCH#"${REPO_ROOT}/"}"
     exit 0
   fi
-  echo "netlist.sh --check: STALE -- re-run ./design/netlist.sh" >&2
+  echo "netlist.sh --check: STALE -- re-run ./design/netlist.sh ${VARIANT}" >&2
   diff -u "${OUT}" "${STAMP}/norm.spice" | head -40 >&2 || true
   exit 1
 fi
@@ -50,4 +71,4 @@ fi
 klt netlist "${SCH}" -o "${STAMP}/rcosc.spice" --backend local \
   --rcfile "${RCFILE}" --pdk "${PDK}" --pdk-root "${PDK_ROOT}" >/dev/null
 grep -v '^\*\* sch_path:' "${STAMP}/rcosc.spice" > "${OUT}"
-echo "netlist.sh: wrote design/rcosc.spice from design/rcosc.sch ($(grep -c '^[XV]' "${OUT}") element lines)"
+echo "netlist.sh: wrote ${OUT#"${REPO_ROOT}/"} from ${SCH#"${REPO_ROOT}/"} ($(grep -c '^[XV]' "${OUT}") element lines)"
