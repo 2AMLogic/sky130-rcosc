@@ -8,21 +8,30 @@ R6 bound (spec Sections 2.4 and 11). This module is the study the spec asks
 for before a compensating resistor is chosen:
 
 - :data:`DEVICES` is every resistor the PDK's ``sky130_fd_pr`` family lets a
-  schematic place, probed at one bias over :data:`SURVEY_TEMPERATURES_C` on
-  the three resistor corners, and :data:`COMPOSITES` the series strings sized
-  to the reference resistor's 25 C resistance (:func:`size_series`). The deck
-  (:func:`survey_fragment`) also carries the exclusion control: the uhrpoly
-  body's own model card on a plain resistor, so the report shows what the
-  subcircuit does not apply (spec Section 2.5).
+  schematic place, probed at one bias (:data:`BIAS_V`) over
+  :data:`SURVEY_TEMPERATURES_C` on the three resistor corners, and
+  :data:`COMPOSITE_SEGMENTS` the series strings sized to the reference
+  resistor's 25 C resistance (:func:`size_series`, :func:`segment_length`).
+  :data:`DUT_VARIANTS` are the composites that exist as design netlists
+  (``design/gen_rcosc.py`` writes them from the same numbers); ``xhuh`` is
+  probed at resistor level only, since its modelled drift rests on the
+  uhrpoly body's inert coefficient. The deck (:func:`survey_fragment`) also
+  carries the exclusion control: the uhrpoly body's own model card on a
+  plain resistor, so the report shows what the subcircuit does not apply
+  (spec Section 2.5).
 - :func:`check_survey` judges a ``klt sim`` report of that deck: every
-  reading against its 25 C value per corner (:func:`drift`), which
-  coefficients the simulator applied, the sized composites' drift, area,
-  parasitic capacitance and ratio sensitivity (:func:`composite_costs`), and
-  writes the append-only record under ``sim/resistor-tc/records/``.
+  reading against its 25 C value per corner (:func:`drift`), the sized
+  composites' drift, area, parasitic capacitance (:func:`composite_costs`),
+  head share and ratio sensitivity (:func:`head_share`,
+  :func:`ratio_sensitivity`, :func:`alternative_head_card`), and the
+  composite the two body cards imply but the simulator cannot verify
+  (:func:`card_composite`); it writes the append-only record under
+  ``sim/resistor-tc/records/``.
 - :func:`check_drift` judges the oscillator drift benches: ``CLK_OUT`` at
-  the held code over the same temperatures for the reference DUT and each
-  composite netlist (``design/rcosc_<variant>.spice``), and writes the
-  record under ``sim/oscillator-drift/records/``.
+  the held code (:data:`HELD_CODES`) over the same temperatures for the
+  reference DUT and each design netlist (:func:`stage_drift` stages the
+  nine requests for one ``--batch-set``), and writes the record under
+  ``sim/oscillator-drift/records/``.
 
 Characterization only: no spec row is signed off by either record.
 """
@@ -41,7 +50,7 @@ from pathlib import Path
 
 from . import toolchain as toolchain_mod
 from .cornerprobe import engine_banner, report_diagnostics, retain_bytes
-from .klt_sim import executed_model_digests, read_report, read_json
+from .klt_sim import executed_model_digests, read_report
 from .pdk import Pdk
 from .report import (
     RECORDS_DIR,

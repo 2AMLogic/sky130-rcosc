@@ -1435,7 +1435,7 @@ accounts for -4.8 % of frequency (0.821 x 6.16 % of period); the remaining
 same split the 47-segment string (+1.82 % on the resistor at 125 C) would
 read about -2.8 % at the hot end with the code held, outside the bound even
 on the simulator's generous head model, and the card-implied xhrpoly +
-uhrpoly composite (+1.46 %) about -2.4 %: at the bound with nothing left
+uhrpoly composite (+1.46 %) about -2.5 %: at the bound with nothing left
 for the supply term. The held-code drift of all three netlists over the
 full range at `tt`, `ll` and `hh` is the bench's record; it is outstanding
 on the fleet's capacity (its nine members stayed `pending` on 2026-12-29),

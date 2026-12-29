@@ -17,7 +17,7 @@ from harness import resistor_tc as rtc
 from harness.klt_sim import read_json
 from harness.pdk import SIM_DIR
 from harness.testbench import load
-from tests.pdkfixture import PdkTestCase, VERSION, pdk_env
+from tests.pdkfixture import PdkTestCase, VERSION
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SURVEY = SIM_DIR / "resistor-tc" / "testbench"
