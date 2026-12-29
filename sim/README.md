@@ -17,6 +17,7 @@ Testbenches and PVT corner results (ngspice). harness/ carries the generic sim-h
 | `joint_corners.py` | The 45 joint `(MOS, R, C)` process corners of spec Section 6.1 as the `joint` corner set: 24 named by the PDK library, 21 composed at run time into a bench-local library with exactly the Section 6.1 substitutions; the include comparison against the pinned MOS template, the deck A probe comparisons within 0.1 %, and the NC-21 control. |
 | `klt_sim.py` | `klt sim` wiring: a request built from a testbench and its corners, the command that runs it on the batch fleet, and the report read back as readings. |
 | `cornerprobe.py` | Judges a `klt sim` corner-probe report against the pinned PDK and writes the append-only record. |
+| `resistor_tc.py` | The timing resistor's temperature coefficient (issue #74): the PDK resistor survey deck and its composite sizing, the record of a `klt sim` survey report (`rtc-record`: every resistor's drift against 25 °C, the uhrpoly body-card control, the composites' area, parasitic and ratio sensitivity), and the held-code drift record of the oscillator benches (`drift-request`, `drift-record`). See [resistor-tc/README.md](resistor-tc/README.md) and [oscillator-drift/README.md](oscillator-drift/README.md). |
 
 ## Experiment: `pdk-corner-probes/`
 
@@ -35,6 +36,36 @@ against the `[5, 261]` us window of spec Section 7.4 over whatever interval
 the units reached; a shorter run is an incomplete window and R11 stays
 `unresolved`. Commands and the measured cost are in
 [oscillator-jitter/README.md](oscillator-jitter/README.md).
+
+## Experiments: `resistor-tc/` and `oscillator-drift/`
+
+The timing resistor's temperature coefficient (issue #74). `resistor-tc/`
+probes every `sky130_fd_pr` resistor a schematic can place, three series
+composites sized to the present timing resistor and the uhrpoly body-card
+control at deck B's bias over −40 to 125 °C on `tt`, `ll` and `hh` (one `op`
+a unit). `oscillator-drift/`, `oscillator-drift-seg16/` and
+`oscillator-drift-seg47/` read `CLK_OUT` at the held code over the same
+temperatures for the reference DUT and the two composite netlists. Both are
+characterization; commands are in their READMEs:
+
+```sh
+python3 -m harness.cli klt-request resistor-tc --corners tt,ll,hh --timeout-s 120 \
+    --out "$PWD/resistor-tc/_klt/survey"
+# run the printed `klt sim` command, then:
+python3 -m harness.cli rtc-record resistor-tc resistor-tc/_klt/survey/report.json
+
+python3 -m harness.cli drift-request --out "$PWD/oscillator-drift/_klt/drift" --timeout-s 600
+# run the printed `klt sim --batch-set` command, then:
+python3 -m harness.cli drift-record --set-out "$PWD/oscillator-drift/_klt/drift/out"
+```
+
+The survey record is
+[20261229-181948-58fcc20](resistor-tc/records/20261229-181948-58fcc20.md),
+status `pass`, batch fleet: every modelled body coefficient is positive and
+xhrpoly's is the smallest; the uhrpoly body's card (−22.0 % at 125 °C) is
+not applied; 47 minimum-length xhrpoly segments drift −0.80 % / +1.82 %
+against the reference's −2.71 % / +6.16 %, a gain that rests on the xhrpoly
+head carrying no coefficient.
 
 ## Experiments: `oscillator/` and `oscillator-timing/`
 

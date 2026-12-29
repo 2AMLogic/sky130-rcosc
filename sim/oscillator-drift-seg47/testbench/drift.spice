@@ -1,0 +1,17 @@
+* oscillator temperature-drift bench (issue #74): supply, enable held high
+* for the whole run, eight static trim sources at the held code (--supply) and
+* the 20 fF load. EN rises at 10 ns; CLK_OUT is read over every complete period
+* in [1, 5] us; the design netlist is embedded at the marker (manifest "dut").
+Vvdd VDD 0 1.8
+Vvss VSS 0 0
+Ven EN 0 PULSE(0 1.8 10n 10n 10n 30u 60u)
+Vt0 TRIM0 0 0
+Vt1 TRIM1 0 0
+Vt2 TRIM2 0 0
+Vt3 TRIM3 0 0
+Vt4 TRIM4 0 0
+Vt5 TRIM5 0 0
+Vt6 TRIM6 0 0
+Vt7 TRIM7 0 0
+Cload CLK_OUT 0 20f
+* @dut@

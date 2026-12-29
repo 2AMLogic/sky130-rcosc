@@ -12,8 +12,9 @@ net table below. Re-run after changing the sizing table and commit both:
 Pin coordinates are read from the sky130_fd_pr symbols (xschem units,
 relative to the instance origin).  Everything the DUT instantiates is a
 `sky130_fd_pr` primitive: nfet_01v8, pfet_01v8, res_high_po and
-cap_mim_m3_1.  There are no behavioural sources, ideal switches or
-standard cells inside the DUT.
+cap_mim_m3_1.
+There are no behavioural sources, ideal switches or standard cells inside
+the DUT.
 """
 
 from __future__ import annotations
@@ -108,7 +109,7 @@ class Sch:
         self.fet("pfet", f"M_{name}_p", WP, LN, a, p, b, "VDD", mult)
 
 
-def build(sizing: dict) -> str:
+def build(sizing: dict, timing_resistor: str = "reference") -> str:
     sch = Sch()
     # ---- enable and bias --------------------------------------------------
     sch.inv("enb", "EN", "ENB")
@@ -171,7 +172,15 @@ def build(sizing: dict) -> str:
     # ---- timing resistor drive buffer -------------------------------------
     sch.inv("drv_i1", "CHG", "drv_b1")
     sch.inv("drv_i2", "drv_b1", "DRV", wn=2.0, wp=4.0)
-    sch.res("R_tim", sizing["r_tim_w"], sizing["r_tim_l"], "DRV", "CAP")
+    if timing_resistor == "reference":
+        sch.res("R_tim", sizing["r_tim_w"], sizing["r_tim_l"], "DRV", "CAP")
+    else:
+        # a series string from DRV to CAP, sized to the reference resistor's
+        # 25 C resistance (TIMING_RESISTORS); each segment keeps its own name
+        chain = TIMING_RESISTORS[timing_resistor]
+        nodes = ["DRV"] + [f"RT{i}" for i in range(len(chain) - 1)] + ["CAP"]
+        for i, (model, w, l) in enumerate(chain):
+            sch.res(f"R_t{i}", w, l, nodes[i], nodes[i + 1])
     # ---- timing capacitor bank -------------------------------------------
     sch.cap("C_tim0", sizing["c0_w"], sizing["c0_w"], "CAP", "VSS")
     for i in range(7):
@@ -230,9 +239,26 @@ SIZING = {
     "u_w": 0.89,        # um square trim unit, ~2.2 fF (one unit per step to 127)
 }
 
+#: Timing-resistor variants (issue #74), each a series string from DRV to CAP
+#: of short xhrpoly segments sized to the reference resistor's simulated 25 C
+#: resistance at tt (7630.28 ohm, sim/resistor-tc): the model gives the
+#: xhrpoly head no coefficient, so the more heads a string carries the more
+#: the body's +514 ppm/C is diluted (sim/harness/resistor_tc.py sizes them).
+#: Each is its own schematic and netlist (rcosc_<variant>.{sch,spice}); the
+#: reference DUT and its records do not move.
+TIMING_RESISTORS = {
+    "seg16": [("res_high_po", 2.85, 2.925)] * 16,
+    "seg47": [("res_high_po", 2.85, 0.167)] * 47,
+}
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", default=str(Path(__file__).with_name("rcosc.sch")))
+    ap.add_argument("--out", default="", help="output path (default: design/rcosc.sch, or "
+                        "design/rcosc_<variant>.sch with --timing-resistor)")
+    ap.add_argument("--timing-resistor", default="reference", choices=["reference", *TIMING_RESISTORS],
+                    help="the timing resistor the schematic carries (issue #74)")
     args = ap.parse_args()
-    Path(args.out).write_text(build(SIZING))
-    print(f"wrote {args.out}")
+    out = args.out or str(Path(__file__).with_name(
+        "rcosc.sch" if args.timing_resistor == "reference" else f"rcosc_{args.timing_resistor}.sch"))
+    Path(out).write_text(build(SIZING, args.timing_resistor))
+    print(f"wrote {out}")

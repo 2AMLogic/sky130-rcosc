@@ -73,7 +73,12 @@ design arithmetic and estimates, not recorded results:
 
 - **The design does not claim R6** (held-code frequency within ±2.5 %). The
   xhrpoly timing resistor alone drifts about -5.8 % at 125 °C and +2.8 % at
-  -40 °C.
+  -40 °C. The resistor survey (#74) found no modelled PDK resistor to
+  cancel it with: every modelled body coefficient is positive and
+  xhrpoly's is the smallest, the uhrpoly body's negative card is not
+  applied by ngspice, and the one modelled lever (dilution by the
+  xhrpoly head, which the model gives no coefficient) rests on an
+  omission the PDK source's commented-out head card would erase.
 - Comparator delay is measured at 18.0 % of the core period at the nominal
   point (14-23 % was the estimate; the phase-time record fails its timing
   check), and is the dominant supply- and
@@ -109,7 +114,8 @@ trim range cannot clip ([CLAUDE.md](CLAUDE.md)).
 
 ## Next
 
-Beside that chain, two spec checks are outstanding:
+Beside that chain, two spec checks are outstanding, and one study has
+run without settling its oscillator half:
 
 - **Comparator delay share and core phase times (#30, #55, #75).** The
   current record is
@@ -122,6 +128,15 @@ Beside that chain, two spec checks are outstanding:
   would give -0.033 %; whether Section 6.3 step 3 allows or asks for that, and
   the cause of the low ramp's remaining -12 ps, have no issue yet. The other
   corners wait on a passing nominal point.
+- **The timing resistor's temperature coefficient (#74, study recorded).**
+  Every PDK resistor's modelled drift is on record
+  ([survey](sim/resistor-tc/records/20261229-181948-58fcc20.md)), with
+  three sized composites and the numbers the uhrpoly exclusion costs; the
+  held-code oscillator drift of the reference and the two segmented
+  strings over -40 to 125 °C (`sim/oscillator-drift/`) waits on the batch
+  fleet, which left its members `pending` on 2026-12-29. R6 is not
+  claimed: with modelled bodies the resistor term is -2.71 % / +6.16 % at
+  best, and the comparator delay's own temperature dependence adds to it.
 - **Transient-noise stimulus for the R11 jitter row (#31).** A stimulus is
   qualified at the nominal point, code 125
   ([record](sim/noise-stimulus/records/20261225-174640-ae13942.md)), and

@@ -1341,6 +1341,7 @@ Section 6.3 step 3 should use is a question for the spec, not for a re-run.
 The point's R6 evidence stays incomplete, and no other corner was recorded.
 
 ## Temperature coefficient: how the resistor network avoids the inert uhrpoly coefficient
+## Temperature coefficient: the resistor survey and what it leaves open (#74)
 
 Every resistor in the DUT is xhrpoly (`res_high_po`, `tc1 = +514 ppm/C`),
 including the bias and reference resistors; uhrpoly (`res_xhigh_po`) is not
@@ -1352,12 +1353,84 @@ design is chosen) is respected by not choosing it.
 The consequence is stated plainly: the timing resistor's own drift is the
 xhrpoly body's, so with the code held the RC term drifts about -5.8 % at
 125 C and +2.8 % at -40 C (spec Section 2.4), which alone exceeds the
-proposed R6 bound of +-2.5 %. The design does not claim R6. Closing that gap
-is work for the corner campaign (#16), by one of: a composite xhrpoly +
-uhrpoly timing resistor once the model applies the uhrpoly body coefficient;
-or a modelled mechanism (the comparator delay's own temperature
-dependence, with `d` reduced by a faster comparator). The trim bank is
-sized so that neither option clips it.
+proposed R6 bound of +-2.5 %. The design does not claim R6.
+
+**The survey (2026-12-29, batch fleet, schematic stage; record
+[20261229-181948-58fcc20](../sim/resistor-tc/records/20261229-181948-58fcc20.md),
+`pass`).** Every `sky130_fd_pr` resistor a schematic can place, at deck B's
+bias, from -40 to 125 C at `tt`, `ll` and `hh`, as R / R(25 C) - 1 at -40 /
+125 C (the corners differ only in the 25 C value; the drifts are the same
+to 0.05 %):
+
+| Resistor | R(25 C) at tt | -40 C | 125 C | Modelled? |
+|---|---:|---:|---:|---|
+| xhrpoly, the present `R_tim` (2.85 x 65.8 um) | 7630.28 ohm | -2.71 % | +6.16 % | yes, +514 ppm/C body, head none |
+| xhrpoly, minimum length (2.85 x 0.15 um) | 160.27 ohm | -0.78 % | +1.76 % | yes: 72 % head, which carries none |
+| uhrpoly, deck B (5.73 x 10 um) | 3556.21 ohm | -0.04 % | -0.26 % | head only; the body's card would give -22.0 % |
+| uhrpoly, minimum length (5.73 x 0.15 um) | 73.94 ohm | -2.19 % | -14.20 % | head only, quadratic (`tc2` -13e-6/C^2) |
+| generic poly, 48 ohm/sq | 486.59 ohm | -5.43 % | +9.74 % | yes, +892 ppm/C |
+| li1, 12.3 ohm/sq | 1207.98 ohm | -4.10 % | +5.70 % | yes, +605 ppm/C |
+| n+ diffusion, 120 ohm/sq | 1192.54 ohm | -8.97 % | +14.89 % | yes, +1422 ppm/C |
+| p+ diffusion, 197 ohm/sq | 1963.49 ohm | -7.21 % | +14.74 % | yes, +1259 ppm/C |
+| isolated p-well, 3816 ohm/sq | 3734.21 ohm | -19.77 % | +42.57 % | yes, +3531 ppm/C |
+| met1, 0.124 ohm/sq | 12.82 ohm | -20.66 % | +32.29 % | yes, +3179 ppm/C |
+
+- **No modelled body cancels another.** Every modelled body coefficient is
+  positive and xhrpoly's is the smallest, so a series or parallel
+  combination of bodies has a coefficient between its members' and can only
+  be worse than the present resistor: the reference is already the best
+  body. The only negative modelled coefficient in the family belongs to the
+  uhrpoly head (quadratic, and beside a body whose card the simulator does
+  not apply), and the xhrpoly head carries none at all. The control in the
+  record shows the exclusion: the uhrpoly subcircuit reads -0.26 % at
+  125 C where its body card, on a plain resistor, reads -22.00 %.
+- **Head dilution is the one modelled lever.** A string of short xhrpoly
+  segments keeps more of its resistance in the heads, which the model gives
+  no coefficient, so the body's drift scales with the body share. Sized to
+  the reference's 25 C resistance: 16 segments of 2.85 x 2.925 um (head share
+  24 %) drift -2.09 % / +4.74 %; 47 minimum-length segments (2.85 x 0.167 um,
+  head share 71 %) drift -0.80 % / +1.82 %, inside the bound on the resistor
+  term alone. The poly body area is 133 and 22 um^2 against the reference's
+  188 um^2, but the heads, contacts and spacing a layout adds per segment are
+  not in the model and would dominate a 47-segment string's footprint; the
+  model attaches 11.9 and 15.6 fF of poly parasitic to the strings against
+  the reference's 10.1 fF. A 1 % error in the head share (the head's
+  mismatch coefficient is 6.3 %/sqrt(area), 3.7 % a head at W 2.85; its
+  corner factor +-12.5 % against the body's -14.8 / +13.8 %) moves the
+  47-segment string's hot drift by 0.04 %.
+- **That lever rests on an omission.** The xhrpoly head's zero coefficient is
+  the active model's silence, not a characterised value: the PDK source
+  carries an alternative head model commented out ("to be verified",
+  `tc1 = -4.3e-4`, `tc2 = 12e-6` at 30 C). Under it the 16- and 47-segment
+  strings would read +6.31 % / +0.00 % and +6.42 % / +5.33 %, no better than
+  the reference at hot and worse at cold. The strings are therefore study
+  netlists (`design/rcosc_seg16.spice`, `design/rcosc_seg47.spice`), not a
+  design change, until the head's coefficient is characterised.
+- **What the exclusion costs.** Sized by spec Section 2.4's rule on the two
+  body cards (slopes balanced at 25 C), xhrpoly and uhrpoly in series put
+  1291 ohm of uhrpoly beside 6339 ohm of xhrpoly (ratio 0.204) and imply
+  +1.46 % / +0.63 % at 125 / -40 C, with a 0.39 % change at 125 C for a 10 %
+  error in that ratio. ngspice does not apply the uhrpoly body's card, so
+  that composite cannot be verified in the simulator and is not a
+  candidate; the numbers are the case for raising the model or simulator
+  issue spec Section 11 asks for.
+
+**Is 2.5 % reachable with a PDK resistor?** On the simulator's own models,
+only through the head's omitted coefficient (47 segments, -0.80 % / +1.82 %
+on the resistor term), and that is not a claim the models support. With
+modelled bodies alone the resistor term is -2.71 % / +6.16 % at best, and
+the resistor is one of two temperature-sensitive terms: the comparator
+delay (17.9 % of the core period at the nominal point) and the bias current
+move the same period, in the same direction, with temperature. The
+held-code oscillator drift of the reference and the two strings over -40 to
+125 C at `tt`, `ll` and `hh` is the bench `sim/oscillator-drift/`
+(`sim/README.md`); its record is outstanding on the fleet's capacity, and
+the design does not claim R6 either way. Closing the gap remains work for
+the corner campaign (#16), by a model or simulator fix that applies the
+uhrpoly body coefficient (the card-implied composite above), or by a
+modelled mechanism (the comparator delay's own temperature dependence, with
+`d` reduced by a faster comparator). The trim bank is sized so that none of
+these clips it.
 
 ## Known limitations (schematic stage)
 

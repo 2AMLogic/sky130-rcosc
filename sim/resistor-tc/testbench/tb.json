@@ -1,0 +1,58 @@
+{
+  "name": "resistor-tc",
+  "netlist": "resistor_tc.spice",
+  "description": "Issue #74: every sky130_fd_pr resistor a schematic can place, three series composites sized to the reference timing resistor's 25 C resistance, and the uhrpoly body-card control, each at deck B's 0.5 V bias over spec Section 2.4's temperatures (-40, -20, 0, 25, 125 C) on the three resistor corners (tt, ll, hh). One op per unit; r_<key> = 0.5/i(V<key>0).",
+  "claim": "Characterization only: which PDK resistor coefficients ngspice-47 applies, the drift of each probed resistor against its 25 C value, and the sized composites' drift, area, parasitic capacitance and ratio sensitivity. No spec row is signed off by this record.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 1.8,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    -40.0,
+    -20.0,
+    0.0,
+    25.0,
+    125.0
+  ],
+  "corners": [
+    "tt",
+    "ll",
+    "hh"
+  ],
+  "analyses": [
+    "op"
+  ],
+  "measure": {
+    "r_xhp": "0.5/abs(op1.vxhp0#branch)",
+    "r_xhb": "0.5/abs(op1.vxhb0#branch)",
+    "r_xh015": "0.5/abs(op1.vxh0150#branch)",
+    "r_uhb": "0.5/abs(op1.vuhb0#branch)",
+    "r_uh015": "0.5/abs(op1.vuh0150#branch)",
+    "r_gp": "0.5/abs(op1.vgp0#branch)",
+    "r_nd": "0.5/abs(op1.vnd0#branch)",
+    "r_pd": "0.5/abs(op1.vpd0#branch)",
+    "r_pw": "0.5/abs(op1.vpw0#branch)",
+    "r_l1": "0.5/abs(op1.vl10#branch)",
+    "r_m1": "0.5/abs(op1.vm10#branch)",
+    "r_seg16": "0.5/abs(op1.vseg160#branch)",
+    "r_seg47": "0.5/abs(op1.vseg470#branch)",
+    "r_xhuh": "0.5/abs(op1.vxhuh0#branch)",
+    "r_carduh": "0.5/abs(op1.vcarduh0#branch)"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated",
+    "extra": {
+      "stage": "schematic",
+      "signoff": "none",
+      "units": "every r_<key> in ohm",
+      "devices": "xhrpoly (res_high_po) W 2.85 L 65.8 (the present R_tim), 5.73 x 55.73 (deck B) and 2.85 x 0.15; uhrpoly (res_xhigh_po) 5.73 x 10 (deck B) and 5.73 x 0.15; res_generic_po 5 x 50; res_generic_nd 5 x 50; res_generic_pd 5 x 50; res_iso_pw 2.65 x 2; res_generic_l1 1 x 100; res_generic_m1 1 x 100",
+      "composites": "seg16: 16 x xhrpoly 2.85 x 2.925; seg47: 47 x xhrpoly 2.85 x 0.167; xhuh: one xhrpoly 2.85 x 41.88 in series with 32 x uhrpoly 5.73 x 0.15; each sized to the reference's 25 C resistance at tt (7630.28 ohm)",
+      "control": "carduh: a plain resistor of the deck B uhrpoly body's 25 C resistance (3503.5 ohm) under .model carduhbody r tc1=-2.47e-3 tc2=2.7e-6 tnom=25, the body card spec Section 2.1 quotes"
+    },
+    "notes": [
+      "Deck B's bias (0.5 V) and spec Section 2.4's temperatures, so the readings compare with the spec's tables.",
+      "Schematic-stage record: it claims no spec-row signoff (spec/target-spec.md is Status: proposed).",
+      "The uhrpoly subcircuit's body coefficient is not applied by ngspice-47 (spec Section 2.5); the control shows the gap and the device is excluded as a compensating element."
+    ]
+  }
+}

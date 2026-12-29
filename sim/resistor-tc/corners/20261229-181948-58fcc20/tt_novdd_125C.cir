@@ -1,0 +1,59 @@
+* klt sim -- generated corner deck, do not edit
+.lib $PDK_ROOT/sky130A/libs.tech/combined/sky130.lib.spice tt
+.include $REQUEST_DIR/netlist.cir
+.temp 125.0
+.control
+save all
+setplot new
+echo klt_step_begin 0 $curplot
+op
+echo klt_step_end 0 $curplot
+set klt_plot_0 = $curplot
+let r_xhp = 0.5/abs(vxhp0#branch)
+let op__r_xhp = r_xhp
+print op__r_xhp
+let r_xhb = 0.5/abs(vxhb0#branch)
+let op__r_xhb = r_xhb
+print op__r_xhb
+let r_xh015 = 0.5/abs(vxh0150#branch)
+let op__r_xh015 = r_xh015
+print op__r_xh015
+let r_uhb = 0.5/abs(vuhb0#branch)
+let op__r_uhb = r_uhb
+print op__r_uhb
+let r_uh015 = 0.5/abs(vuh0150#branch)
+let op__r_uh015 = r_uh015
+print op__r_uh015
+let r_gp = 0.5/abs(vgp0#branch)
+let op__r_gp = r_gp
+print op__r_gp
+let r_nd = 0.5/abs(vnd0#branch)
+let op__r_nd = r_nd
+print op__r_nd
+let r_pd = 0.5/abs(vpd0#branch)
+let op__r_pd = r_pd
+print op__r_pd
+let r_pw = 0.5/abs(vpw0#branch)
+let op__r_pw = r_pw
+print op__r_pw
+let r_l1 = 0.5/abs(vl10#branch)
+let op__r_l1 = r_l1
+print op__r_l1
+let r_m1 = 0.5/abs(vm10#branch)
+let op__r_m1 = r_m1
+print op__r_m1
+let r_seg16 = 0.5/abs(vseg160#branch)
+let op__r_seg16 = r_seg16
+print op__r_seg16
+let r_seg47 = 0.5/abs(vseg470#branch)
+let op__r_seg47 = r_seg47
+print op__r_seg47
+let r_xhuh = 0.5/abs(vxhuh0#branch)
+let op__r_xhuh = r_xhuh
+print op__r_xhuh
+let r_carduh = 0.5/abs(vcarduh0#branch)
+let op__r_carduh = r_carduh
+print op__r_carduh
+quit
+.endc
+.end
