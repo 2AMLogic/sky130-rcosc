@@ -16,7 +16,7 @@ Three benches share one fragment and differ only in the netlist they embed
 |---|---|---|
 | `oscillator-drift` | `design/rcosc.spice` | the present xhrpoly (reference) |
 | `oscillator-drift-seg16` | `design/rcosc_seg16.spice` | 16 short xhrpoly segments |
-| `oscillator-drift-seg47` | `design/rcosc_seg47.spice` | 47 minimum-length xhrpoly segments |
+| `oscillator-drift-seg38` | `design/rcosc_seg38.spice` | 38 shortest-drawable xhrpoly segments (0.504 µm) |
 
 The held code is the Section 7.1 sweeps' code nearest 16 MHz at each resistor
 corner (`tt` 139, `ll` 218, `hh` 48; `harness/resistor_tc.py` `HELD_CODES`),
@@ -53,7 +53,9 @@ five-unit member under the fleet's whole-job ceiling (`5 x 600 + 120 s`).
 `drift-record` finds each member's report at `<set-out>/<variant>-<corner>/report.json`
 (or takes one explicitly with `--report <variant>=<corner>=<path>`). It holds
 every report to the pinned PDK and to its bench's embedded DUT (the report's
-deck digest), requires every unit to have run with a finite `f_clk`, and
+deck digest) and to the staged request
+beside it (same measurement window, transient and solver settings as the bench,
+and evidence that the run executed them), requires every unit to have run with a finite `f_clk`, and
 refuses a unit at another code. A variant-corner without a report is listed
 `not run` and fails the record, so an unrun member stays visible.
 

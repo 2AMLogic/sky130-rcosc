@@ -44,7 +44,7 @@ probes every `sky130_fd_pr` resistor a schematic can place, three series
 composites sized to the present timing resistor and the uhrpoly body-card
 control at deck B's bias over −40 to 125 °C on `tt`, `ll` and `hh` (one `op`
 a unit). `oscillator-drift/`, `oscillator-drift-seg16/` and
-`oscillator-drift-seg47/` read `CLK_OUT` at the held code over the same
+`oscillator-drift-seg38/` read `CLK_OUT` at the held code over the same
 temperatures for the reference DUT and the two composite netlists. Both are
 characterization; commands are in their READMEs:
 
@@ -63,9 +63,10 @@ The survey record is
 [20261229-181948-58fcc20](resistor-tc/records/20261229-181948-58fcc20.md),
 status `pass`, batch fleet: every modelled body coefficient is positive and
 xhrpoly's is the smallest; the uhrpoly body's card (−22.0 % at 125 °C) is
-not applied; 47 minimum-length xhrpoly segments drift −0.80 % / +1.82 %
-against the reference's −2.71 % / +6.16 %, a gain that rests on the xhrpoly
-head carrying no coefficient.
+not applied. The record's 47-segment string (−0.80 % / +1.82 %) is shorter
+than the PDK can draw; the drawable candidate is 38 segments, +2.67 % at
+125 °C in a local probe, against the reference's +6.16 %. See the corrections
+in [resistor-tc/README.md](resistor-tc/README.md).
 
 ## Experiments: `oscillator/` and `oscillator-timing/`
 

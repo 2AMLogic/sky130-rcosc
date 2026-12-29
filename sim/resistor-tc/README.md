@@ -11,7 +11,7 @@ three resistor corners (`tt`, `ll`, `hh`). One `op` per unit, read as
 | Path | What it holds |
 |---|---|
 | `testbench/resistor_tc.spice` | The deck: every probed resistor between a 0.5 V source and a 0 V ammeter, the composites as series strings, and `carduh`, the deck B uhrpoly body's 25 °C resistance on a plain resistor under the body card's own `tc1`/`tc2` (`tnom = 25`). `harness/resistor_tc.py` writes it (`survey_fragment()`); change the device table there, not the file. |
-| `testbench/tb.json` | The manifest: `corners: ["tt", "ll", "hh"]`, the five temperatures, the `op` and the fifteen measurements. |
+| `testbench/tb.json` | The manifest: `corners: ["tt", "ll", "hh"]`, the five temperatures, the `op` and the nineteen measurements. |
 | `records/<record-id>.{md,json}` | One append-only record per `rtc-record`. The Markdown is the summary; the JSON holds every reading, each resistor's drift against its 25 °C value at every corner, the first-order secant coefficient, the composites' costs and sensitivities, and the body-card composite's numbers. |
 | `corners/<record-id>/` | The record's bundle: the `klt sim` report, the staged request, and per unit the kept deck and engine log. |
 
@@ -26,7 +26,7 @@ python3 -m harness.cli rtc-record resistor-tc resistor-tc/_klt/survey/report.jso
 ```
 
 `rtc-record` holds the report to the pinned PDK and the testbench's deck
-digest, requires every unit to have run with a finite reading, and requires
+digest and to the staged request beside it, requires every unit to have run with a finite reading, and requires
 the control to show the gap it exists for: the uhrpoly subcircuit within
 1 % of zero at 125 °C while its body card reads below −20 %. A record is
 written whatever the verdict; only a `pass` record exits 0.
@@ -38,7 +38,50 @@ why, never by replacing it.
 
 | Record | Backend | Status | Reading |
 |---|---|---|---|
-| `20261229-181948-58fcc20` | batch | pass | Every modelled body coefficient is positive and xhrpoly's (+514 ppm/°C; −2.71 % / +6.16 % at −40 / 125 °C) is the smallest, so no series or parallel combination of bodies cancels it. The only negative modelled coefficient is the uhrpoly head's (quadratic); the uhrpoly body's card (−22.0 % at 125 °C) is not applied. Of the sized composites, 47 minimum-length xhrpoly segments (head-dominated) drift −0.80 % / +1.82 % and 16 short segments −2.09 % / +4.74 %; both gains rest on the xhrpoly head carrying no coefficient, which the PDK source's commented-out head card would erase. |
+| `20261229-181948-58fcc20` (see corrections below) | batch | pass | Every modelled body coefficient is positive and xhrpoly's (+514 ppm/°C; −2.71 % / +6.16 % at −40 / 125 °C) is the smallest, so no series or parallel combination of bodies cancels it. The only negative modelled coefficient is the uhrpoly head's (quadratic); the uhrpoly body's card (−22.0 % at 125 °C) is not applied. Of the sized composites, 47 minimum-length xhrpoly segments (head-dominated) drift −0.80 % / +1.82 % and 16 short segments −2.09 % / +4.74 %; both gains rest on the xhrpoly head carrying no coefficient, which the PDK source's commented-out head card would erase. |
 
 Characterization only: nothing here signs off a spec row, and the drift limit
 (R6, ±2.5 %) is not changed.
+
+## Corrections to `20261229-181948-58fcc20` (2026-12-29, PR #78 review)
+
+The record's readings stand. Four things in it are wrong or incomplete; the
+record itself is not edited.
+
+1. **The 47-segment string cannot be drawn.** Its segments are 0.167 µm long
+   and the PDK's layout generators stop at 0.50 µm. It is a model experiment,
+   not a candidate, and so are the 0.15 µm probes and the `xhuh` composite
+   (0.15 µm uhrpoly). The candidate is now 38 segments of 0.504 µm.
+2. **Parasitic capacitance was undercounted for xhrpoly**, which has a
+   capacitor on each terminal and an effective width of `w - 0.001`. By the
+   model arithmetic:
+
+   | String | Recorded | Corrected |
+   |---|---:|---:|
+   | reference | 10.05 fF | 20.50 fF |
+   | 16 segments | 11.86 fF | 24.18 fF |
+   | 47 segments | 15.64 fF | 31.89 fF |
+   | 38 segments (not in the record) | — | 29.65 fF |
+
+3. **met2 to met5 were not surveyed.**
+4. **"Smallest coefficient" means the 25 to 125 °C secant.** Over the whole
+   −40 to 125 °C range li1's worst absolute drift (5.70 %) is smaller than
+   xhrpoly's (6.16 %); both exceed 2.5 %.
+
+The bundle also has no copy of its staged request, so its transient and
+measurement settings are tied to it only by the report and kept decks.
+
+A survey of the corrected deck (job `klt-sim-c436420ce70d`) was refused by
+the fleet with `batch_no_capacity` after a 600 s wait, so **there is no record
+of the corrected device table yet**. Two single-unit local probes of it at
+`tt` (not a record, `tt` only, 25 and 125 °C only) read at 125 °C:
+
+| Probed | Drift, 25 to 125 °C |
+|---|---:|
+| 38 segments of 0.504 µm | +2.665 % |
+| met2 | +31.1 % |
+| met3, met4 | +33.7 % |
+| met5 | +34.5 % |
+
+So the drawable string is outside ±2.5 % at the hot end on the resistor term
+alone, and none of met2 to met5 is a candidate.

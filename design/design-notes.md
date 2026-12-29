@@ -1375,36 +1375,43 @@ to 0.05 %):
 | met1, 0.124 ohm/sq | 12.82 ohm | -20.66 % | +32.29 % | yes, +3179 ppm/C |
 
 - **No modelled body cancels another.** Every modelled body coefficient is
-  positive and xhrpoly's is the smallest, so a series or parallel
-  combination of bodies has a coefficient between its members' and can only
-  be worse than the present resistor: the reference is already the best
-  body. The only negative modelled coefficient in the family belongs to the
-  uhrpoly head (quadratic, and beside a body whose card the simulator does
-  not apply), and the xhrpoly head carries none at all. The control in the
-  record shows the exclusion: the uhrpoly subcircuit reads -0.26 % at
-  125 C where its body card, on a plain resistor, reads -22.00 %.
+  positive (xhrpoly has the smallest 25 to 125 C secant; li1 has a smaller
+  worst absolute drift over -40 to 125 C, 5.70 % against 6.16 %, and both
+  exceed 2.5 %), so a series or parallel combination of bodies has a
+  coefficient between its members' and cannot cancel it. met2 to met5 are not
+  in that record; local probes at `tt` read +31 to +35 % at 125 C. The only
+  negative modelled coefficient in the family belongs to the uhrpoly head
+  (quadratic, and beside a body whose card the simulator does not apply), and
+  the xhrpoly head carries none at all. The control in the record shows the
+  exclusion: the uhrpoly subcircuit reads -0.26 % at 125 C where its body
+  card, on a plain resistor, reads -22.00 %.
 - **Head dilution is the one modelled lever.** A string of short xhrpoly
   segments keeps more of its resistance in the heads, which the model gives
   no coefficient, so the body's drift scales with the body share. Sized to
   the reference's 25 C resistance: 16 segments of 2.85 x 2.925 um (head share
-  24 %) drift -2.09 % / +4.74 %; 47 minimum-length segments (2.85 x 0.167 um,
-  head share 71 %) drift -0.80 % / +1.82 %, inside the bound on the resistor
-  term alone. The poly body area is 133 and 22 um^2 against the reference's
-  188 um^2, but the heads, contacts and spacing a layout adds per segment are
-  not in the model and would dominate a 47-segment string's footprint; the
-  model attaches 11.9 and 15.6 fF of poly parasitic to the strings against
-  the reference's 10.1 fF. A 1 % error in the head share (the head's
-  mismatch coefficient is 6.3 %/sqrt(area), 3.7 % a head at W 2.85; its
-  corner factor +-12.5 % against the body's -14.8 / +13.8 %) moves the
-  47-segment string's hot drift by 0.04 %.
+  24 %) drift -2.09 % / +4.74 %. The record's other string, 47 segments of
+  0.167 um (-0.80 % / +1.82 %), is **below the PDK's 0.50 um drawable
+  minimum** and so is a model experiment, not a candidate. The shortest
+  drawable string is 38 segments of 2.85 x 0.504 um (head share 57 %): +2.66 %
+  at 125 C (a local single-unit probe at `tt`, not a record) and about -1.2 %
+  at -40 C (model arithmetic), outside the bound at hot on the resistor term
+  alone. Poly body area is 133 um^2 (16) and 55 um^2 (38) against the
+  reference's 188 um^2, but the heads, contacts and spacing a layout adds per
+  segment are not in the model and would dominate a 38-segment footprint. The
+  model puts a poly capacitor on each terminal of each segment: 24.2 and
+  29.7 fF for the strings against the reference's 20.5 fF (the record's
+  10.1, 11.9 and 15.6 fF counted one). A 1 % error in the head share (the
+  head's mismatch coefficient is 6.3 %/sqrt(area), 3.7 % a head at W 2.85;
+  its corner factor +-12.5 % against the body's -14.8 / +13.8 %) moves the
+  38-segment string's hot drift by about 0.04 %.
 - **That lever rests on an omission.** The xhrpoly head's zero coefficient is
   the active model's silence, not a characterised value: the PDK source
   carries an alternative head model commented out ("to be verified",
-  `tc1 = -4.3e-4`, `tc2 = 12e-6` at 30 C). Under it the 16- and 47-segment
-  strings would read +6.31 % / +0.00 % and +6.42 % / +5.33 %, no better than
-  the reference at hot and worse at cold. The strings are therefore study
-  netlists (`design/rcosc_seg16.spice`, `design/rcosc_seg47.spice`), not a
-  design change, until the head's coefficient is characterised.
+  `tc1 = -4.3e-4`, `tc2 = 12e-6` at 30 C). Under it the 16-segment string
+  would read +6.31 % / +0.00 % (the record's 47-segment experiment +6.42 % /
+  +5.33 %), no better than the reference at hot. The strings are therefore
+  study netlists (`design/rcosc_seg16.spice`, `design/rcosc_seg38.spice`),
+  not a design change, until the head's coefficient is characterised.
 - **What the exclusion costs.** Sized by spec Section 2.4's rule on the two
   body cards (slopes balanced at 25 C), xhrpoly and uhrpoly in series put
   1291 ohm of uhrpoly beside 6339 ohm of xhrpoly (ratio 0.204) and imply
@@ -1414,9 +1421,9 @@ to 0.05 %):
   candidate; the numbers are the case for raising the model or simulator
   issue spec Section 11 asks for.
 
-**Is 2.5 % reachable with a PDK resistor?** On the simulator's own models,
-only through the head's omitted coefficient (47 segments, -0.80 % / +1.82 %
-on the resistor term), and that is not a claim the models support. With
+**Is 2.5 % reachable with a PDK resistor?** Not with any drawable string
+probed: even counting on the head's omitted coefficient, 38 segments read
++2.66 % at 125 C on the resistor term alone. With
 modelled bodies alone the resistor term is -2.71 % / +6.16 % at best, and
 the resistor is one of two temperature-sensitive terms: the comparator
 delay (17.9 % of the core period at the nominal point) and the bias current
@@ -1427,15 +1434,18 @@ probe and not a record).** The drift bench `sim/oscillator-drift/` read the
 reference DUT at `tt`, code 139, 1.80 V, over [1, 5] us at the declared
 solver settings: `CLK_OUT` 15.9947 MHz at 25 C and 15.0314 MHz at 125 C,
 -6.03 % at the hot end against the resistor's own -5.79 % (1 / 1.0616 - 1).
-With the comparator delay at 17.9 % of the core period, the RC term alone
-accounts for -4.8 % of frequency (0.821 x 6.16 % of period); the remaining
--1.3 % is the comparator delay growing with temperature (about 7.5 % over
-100 C, bias current included), the same direction as the resistor. By the
-same split the 47-segment string (+1.82 % on the resistor at 125 C) would
-read about -2.8 % at the hot end with the code held, outside the bound even
-on the simulator's generous head model, and the card-implied xhrpoly +
-uhrpoly composite (+1.46 %) about -2.5 %: at the bound with nothing left
-for the supply term. The held-code drift of all three netlists over the
+Those two readings establish the total hot drift only. **How it splits is an
+estimate, not a measurement.** Assuming the comparator delay's 17.9 % share
+of the core period (read at code 125 and 25 C) also holds at code 139, the RC
+term would account for about -4.8 % of frequency (0.821 x 6.16 % of period),
+leaving about -1.3 % for everything else: comparator delay, bias current and
+the other terms of the ramp law, none of which the drift bench measures hot.
+Carrying that residual over unchanged, the 38-segment string (+2.66 % on the
+resistor at 125 C from the model arithmetic) would read about -3.4 % at the
+hot end with the code held, and the card-implied xhrpoly + uhrpoly composite
+(+1.46 %) about -2.5 %: an extrapolation, to be replaced by the fleet record
+or a hot phase-time measurement.
+The held-code drift of all three netlists over the
 full range at `tt`, `ll` and `hh` is the bench's record; it is outstanding
 on the fleet's capacity (its nine members stayed `pending` on 2026-12-29),
 and the design does not claim R6 either way. Closing the gap remains work for
