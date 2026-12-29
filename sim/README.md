@@ -1314,7 +1314,7 @@ reports ("differ in more than their supply rows"), and nothing was recorded
 for those corners. Check `corners.process` in a staged request, or the
 corner in `corner_id`, before submitting.
 
-`tt` codes 3–6 came from the `tt` root and 7–8 from the mis-staged `ll` root
+`tt` codes 1–6 came from the `tt` root and 7–8 from the mis-staged `ll` root
 (`oscillator-convergence/_klt/refined17/`), every unit `pass`, 1769 to
 1809 s a unit:
 
@@ -1331,9 +1331,14 @@ python3 -m harness.cli osc-record oscillator-convergence \
     --refined-report oscillator-convergence/_klt/refined17/merged/tt/refined-klt-report.json
 ```
 
-Record
-[20261229-033023-b3d4b9](oscillator-convergence/records/20261229-033023-b3d4b9.md):
-248 refined codes at `tt`, 245 pairs, 235 `pass` and 10 `unresolved`.
+This wrote
+[20261229-033023-b3d4b9](oscillator-convergence/records/20261229-033023-b3d4b9.md)
+(248 codes). `tt` 1–2 came home after it and was attached, and the same two
+calls with `refined17/tt/out/tt-001-002/report.json` added (into
+`merged2/tt`) wrote
+[20261229-033427-b3d4b9](oscillator-convergence/records/20261229-033427-b3d4b9.md),
+which supersedes it: 250 refined codes at `tt`, 248 pairs, 238 `pass` and 10
+`unresolved`.
 
 A stopped or killed client leaves its `pending` jobs holding launch
 reservations, and they never launch on their own. After a daemon roll stopped
@@ -1345,10 +1350,9 @@ Also from this pass: `ll` 6 and 12 each had one unit killed for memory
 unit limit twice, in jobs an earlier session launched. Consider
 `--member-units 1` for those codes.
 
-Open at the refined setting: `tt` 1–2 and 9–14; `hh` 213–214, 233–234,
-237–238 and 241–255; `ll` 1–20, 23–24, 27–30 and 35–36 (57 codes). `tt` 1–2
-was still running as `klt-sim-f430cf157e3a` when this was written
-(`_klt/refined17/tt/tt-001-002/`).
+Open at the refined setting: `tt` 9–14; `hh` 213–214, 233–234, 237–238 and
+241–255; `ll` 1–20, 23–24, 27–30 and 35–36 (55 codes). No job of this pass
+was left uncollected or `pending` that is known to this session.
 
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 

@@ -1235,16 +1235,16 @@ enclosures, and edge-count pairs):
   terminate.
 
 **The refined `tt` sweep extended a tenth time (2026-12-29, batch fleet,
-schematic stage, append-only; netlist `adc604e0…`, unchanged).** Codes 3–8
+schematic stage, append-only; netlist `adc604e0…`, unchanged).** Codes 1–8
 are merged into the `tt` refined report; record
-[20261229-033023-b3d4b9](../sim/oscillator-convergence/records/20261229-033023-b3d4b9.md)
-(`fail` for the same reasons as above). The refined setting holds `tt` 0,
-3–8 and 15–255 (248 codes), 245 adjacent pairs, all strictly decreasing:
-235 `pass`, 10 `unresolved`. The five pairs added (3–4 to 7–8) all `pass`,
-47.3 to 48.3 kHz. 139 is still the nearest code at both settings. `hh` and
+[20261229-033427-b3d4b9](../sim/oscillator-convergence/records/20261229-033427-b3d4b9.md)
+(`fail` for the same reasons as above; it supersedes `20261229-033023-b3d4b9`,
+written before codes 1–2 came home). The refined setting holds `tt` 0–8 and
+15–255 (250 codes), 248 adjacent pairs, all strictly decreasing: 238 `pass`,
+10 `unresolved`. The eight pairs added (0–1 to 7–8) all `pass`, 47.3 to
+49.0 kHz. 139 is still the nearest code at both settings. `hh` and
 `ll` gained nothing: the members meant for them were staged at the `tt`
-corner by mistake (`sim/README.md`). Still open (57 codes): `tt` 1–2 and
-9–14; `hh` 213–214, 233–234, 237–238 and 241–255; `ll` 1–20, 23–24, 27–30
+corner by mistake (`sim/README.md`). Still open (55 codes): `tt` 9–14; `hh` 213–214, 233–234, 237–238 and 241–255; `ll` 1–20, 23–24, 27–30
 and 35–36.
 
 ## Headroom at the passive extremes (recorded 2026-12-26, tt MOS)
@@ -1374,14 +1374,14 @@ sized so that neither option clips it.
   default-setting sweeps at the declared settings are complete (2026-12-27,
   batch fleet): every adjacent step strictly decreasing and under 80 kHz at
   `tt`, `ll` and `hh`, 139, 218 and 48 nearest 16 MHz (15.9877, 16.0193 and
-  15.9966 MHz). The refined setting holds 248, 228 and 235 codes at `tt`,
-  `ll` and `hh` (records `20261229-033023-b3d4b9`, `20261228-224909-eb57ba`
-  and `20261228-223856-9e9cdd`). Of the 245, 223 and 231 adjacent pairs
-  measured at both settings, 235, 215 and 231 pass the solver comparison and
+  15.9966 MHz). The refined setting holds 250, 228 and 235 codes at `tt`,
+  `ll` and `hh` (records `20261229-033427-b3d4b9`, `20261228-224909-eb57ba`
+  and `20261228-223856-9e9cdd`). Of the 248, 223 and 231 adjacent pairs
+  measured at both settings, 238, 215 and 231 pass the solver comparison and
   the rest are `unresolved` on an edge count; every shared code moves under
   90 ppm under refinement. All three corners name the same nearest code at
   both settings. The complete refined sweeps that Section 6.3 needs before a
-  `code_opt` is calibrated are open at every corner (`tt` 1–2 and 9–14; `ll` 1–20,
+  `code_opt` is calibrated are open at every corner (`tt` 9–14; `ll` 1–20,
   23–24, 27–30 and 35–36; `hh` 213–214, 233–234, 237–238 and 241–255), as
   are the independent enclosures.
 - **Standby current after disable (recorded, met over a 30 us standby).**
