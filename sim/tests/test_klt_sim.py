@@ -968,6 +968,35 @@ class CliTests(PdkTestCase):
         self.assertIn("invalid toolchain pins", stderr)
         self.assertFalse((self.tmp / "malformed").exists())
 
+    def test_klt_request_never_accepts_an_unidentified_pdk_as_pinned(self):
+        pins = {**PINS, "pdk_version": "unknown"}
+        pins_file = self.tmp / "pins.json"
+        pins_file.write_text(json.dumps(pins))
+        sources = self.variant / "SOURCES"
+
+        def stage(name, *extra):
+            with patch.object(toolchain, "PINS_FILENAME", str(pins_file)):
+                return self.run_cli(
+                    "klt-request", str(self.experiment), "--out", str(self.tmp / name), *extra
+                )
+
+        for case in ("empty", "missing"):
+            with self.subTest(case):
+                if case == "empty":
+                    sources.write_text("")
+                else:
+                    sources.unlink()
+                version = self.variant_pdk().version
+                self.assertEqual(version, "unknown")
+                drifts = toolchain.check(version, "ngspice-999", "999", pins)
+                self.assertEqual([d.tool for d in drifts], ["pdk"])
+                rc, _, stderr = stage(case)
+                self.assertEqual(rc, 3)
+                self.assertIn("records no version marker", stderr)
+                self.assertFalse((self.tmp / case).exists())
+                rc, _, stderr = stage(f"{case}-allowed", "--allow-toolchain-drift")
+                self.assertEqual((rc, stderr), (0, ""))
+
     def test_klt_request_takes_a_per_corner_timeout(self):
         out = self.tmp / "timed"
         rc, _, stderr = self.run_cli(

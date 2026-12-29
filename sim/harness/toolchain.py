@@ -170,13 +170,16 @@ def _version_tuple(text: str) -> tuple[int, ...]:
 def pdk_drift(pdk_version: str, pins: dict) -> list[Drift]:
     """The PDK half of :func:`check`: zero or one drift. ``pins`` are validated."""
     pinned = pins.get("pdk_version")
-    if not pinned or pdk_version == pinned:
+    if not pinned:
         return []
+    # Before equality: a pin of "unknown" must not match an unidentified install.
     if pdk_version == "unknown":
         detail = (
             "this PDK install records no version marker, so the "
             "models it ships cannot be identified"
         )
+    elif pdk_version == pinned:
+        return []
     else:
         detail = (
             "different PDK revision — the device models, and therefore "
