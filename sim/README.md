@@ -1303,6 +1303,53 @@ Open at the refined setting: `tt` 1–14; `hh` 213–214, 233–234, 237–238 a
 enclosures. Stage them with the calls above, `--codes` set to those
 stretches.
 
+### The refined `tt` sweep extended a tenth time (`--codes`, 2026-12-29)
+
+**`--corners` selects the process corner and must be changed with
+`--codes`.** The calls above that show `--corners tt` with a comment such as
+`# hh: --codes ...` mean `--corners hh --codes ...`. This pass kept
+`--corners tt` for all three roots, so the `hh` and `ll` members it launched
+ran at `tt`. `klt-merge-request` refused them against the `hh` and `ll`
+reports ("differ in more than their supply rows"), and nothing was recorded
+for those corners. Check `corners.process` in a staged request, or the
+corner in `corner_id`, before submitting.
+
+`tt` codes 3–6 came from the `tt` root and 7–8 from the mis-staged `ll` root
+(`oscillator-convergence/_klt/refined17/`), every unit `pass`, 1769 to
+1809 s a unit:
+
+```sh
+python3 -m harness.cli klt-merge-request oscillator-convergence \
+    oscillator-convergence/runs/20261228-224502-b3d4b9/refined-klt-report.json \
+    oscillator-convergence/_klt/refined17/tt/out/tt-003-004/report.json \
+    oscillator-convergence/_klt/refined17/tt/out/tt-005-006/report.json \
+    oscillator-convergence/_klt/refined17/ll/out/tt-007-008/report.json \
+    --as refined --out "$PWD/oscillator-convergence/_klt/refined17/merged/tt"
+klt sim-merge ...                       # the command klt-merge-request prints
+python3 -m harness.cli osc-record oscillator-convergence \
+    oscillator-convergence/runs/20261228-224502-b3d4b9/klt-report.json --corners tt \
+    --refined-report oscillator-convergence/_klt/refined17/merged/tt/refined-klt-report.json
+```
+
+Record
+[20261229-033023-b3d4b9](oscillator-convergence/records/20261229-033023-b3d4b9.md):
+248 refined codes at `tt`, 245 pairs, 235 `pass` and 10 `unresolved`.
+
+A stopped or killed client leaves its `pending` jobs holding launch
+reservations, and they never launch on their own. After a daemon roll stopped
+four clients here, 35 such jobs were cancelled. With four clients running,
+launches also hit the 900 s provisioning timeout; use one client.
+
+Also from this pass: `ll` 6 and 12 each had one unit killed for memory
+(`engine_killed`, two units on a 32 GiB host), and `tt` 11–12 hit the 3500 s
+unit limit twice, in jobs an earlier session launched. Consider
+`--member-units 1` for those codes.
+
+Open at the refined setting: `tt` 1–2 and 9–14; `hh` 213–214, 233–234,
+237–238 and 241–255; `ll` 1–20, 23–24, 27–30 and 35–36 (57 codes). `tt` 1–2
+was still running as `klt-sim-f430cf157e3a` when this was written
+(`_klt/refined17/tt/tt-001-002/`).
+
 ## Experiments: `comparator-delay/` and `comparator-delay-rc/`
 
 The core phase-time check at the nominal point (tt, 25 C, 1.80 V, TRIM code
