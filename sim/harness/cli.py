@@ -925,10 +925,11 @@ def cmd_drift_record(args: argparse.Namespace) -> int:
         return 1
     reports: dict[str, dict[str, Path]] = {variant: {} for variant in tbs}
     if args.set_out:
+        set_out = absolute_path(args.set_out)
         for variant in tbs:
             for corner in resistor_tc.RESISTOR_CORNERS:
-                reports[variant][corner] = klt_sim.member_report(
-                    absolute_path(args.set_out), Path(absolute_path(args.set_out)) / f"{variant}-{corner}" / "x.request.json")
+                member = resistor_tc.drift_member_name(variant, corner)
+                reports[variant][corner] = set_out / member / "report.json"
     for item in args.report or []:
         try:
             variant, corner, path = item.split("=", 2)

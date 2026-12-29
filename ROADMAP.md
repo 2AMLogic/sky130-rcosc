@@ -128,7 +128,7 @@ run without settling its oscillator half:
   would give -0.033 %; whether Section 6.3 step 3 allows or asks for that, and
   the cause of the low ramp's remaining -12 ps, have no issue yet. The other
   corners wait on a passing nominal point.
-- **The timing resistor's temperature coefficient (#74, study recorded).**
+- **The timing resistor's temperature coefficient (#74, open for held-code oscillator drift).**
   Every PDK resistor's modelled drift is on record
   ([survey](sim/resistor-tc/records/20261229-181948-58fcc20.md)), with
   three sized composites and the numbers the uhrpoly exclusion costs; the

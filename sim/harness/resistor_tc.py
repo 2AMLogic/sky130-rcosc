@@ -861,6 +861,11 @@ def drift_experiment(variant: str) -> str:
 DRIFT_VARIANTS = ("reference",) + DUT_VARIANTS
 
 
+def drift_member_name(variant: str, corner: str) -> str:
+    """The staged request stem and its batch-set output directory name."""
+    return f"{variant}-{corner}"
+
+
 def stage_drift(tbs: Mapping[str, Testbench], pdk: Pdk, out_root: Path, *, pdk_revision: str | None,
                 timeout_s: float | None = None, capacity_retries: int | None = None) -> tuple[list[Path], Path, Path]:
     """Stage one ``klt sim`` request a (variant, corner) of the drift benches
@@ -875,7 +880,7 @@ def stage_drift(tbs: Mapping[str, Testbench], pdk: Pdk, out_root: Path, *, pdk_r
         tb = tbs[variant]
         for corner_name in RESISTOR_CORNERS:
             corner = resolve_corners([corner_name])[0]
-            name = f"{variant}-{corner_name}"
+            name = drift_member_name(variant, corner_name)
             request, _, _ = prepare(
                 tb, pdk, [corner], out_root / name, pdk_revision=pdk_revision, request_name=name,
                 supply_v=trim_row(HELD_CODES[corner_name]), timeout_s=timeout_s,

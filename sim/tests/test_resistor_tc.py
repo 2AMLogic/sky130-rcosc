@@ -12,8 +12,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from harness import resistor_tc as rtc
+from harness import cli, resistor_tc as rtc
 from harness.klt_sim import read_json
 from harness.pdk import SIM_DIR
 from harness.testbench import load
@@ -268,10 +269,10 @@ class DriftBenchTests(unittest.TestCase):
             case.setUp()
             pdk = case.find_pdk()
             with tempfile.TemporaryDirectory() as tmp:
-                requests, out, report = rtc.stage_drift(tbs, pdk, Path(tmp) / "root", pdk_revision=None)
-                self.assertEqual(len(requests), 3 * len(rtc.DRIFT_VARIANTS))
-                self.assertEqual([r.parent.name for r in requests][:3],
-                                 ["reference-tt", "reference-ll", "reference-hh"])
+                root = Path(tmp) / "root"
+                requests, out, report = rtc.stage_drift(tbs, pdk, root, pdk_revision=None)
+                names = [f"{v}-{c}" for v in rtc.DRIFT_VARIANTS for c in rtc.RESISTOR_CORNERS]
+                self.assertEqual(requests, [root / name / f"{name}.request.json" for name in names])
                 body = read_json(requests[-1]).body
                 self.assertEqual(body["corners"]["supply_v"]["vt0"], rtc.trim_row(rtc.HELD_CODES["hh"])["vt0"])
                 self.assertEqual(report.name, "set-report.json")
@@ -358,18 +359,21 @@ class RecordTests(PdkTestCase):
         record_id = message.split("record ")[1].split(";")[0]
         self.assertTrue(any("pinned PDK model library" in p for p in self._record("resistor-tc", record_id)["problems"]))
 
-    def test_the_drift_record_needs_every_variant_corner(self):
-        tbs = {v: self._tb(rtc.drift_experiment(v)) for v in rtc.DRIFT_VARIANTS}
-        reports = {}
-        for variant, tb in tbs.items():
-            reports[variant] = {}
+    def test_drift_record_collects_every_batch_set_member(self):
+        set_out = self.tmp / "out"
+        for variant in rtc.DRIFT_VARIANTS:
+            tb = self._tb(rtc.drift_experiment(variant))
             for corner in rtc.RESISTOR_CORNERS:
-                reports[variant][corner] = self._write(pinned(drift_report(tb, corner), self.pdk),
-                                                       f"{variant}-{corner}.json")
-        rc, message = rtc.check_drift(tbs, self.pdk, reports, repo_root=self.root, out=None)
-        self.assertEqual(rc, 0, message)
-        record_id = message.split("record ")[1].split(";")[0]
-        record = self._record("oscillator-drift", record_id)
+                member = set_out / f"{variant}-{corner}"
+                member.mkdir(parents=True)
+                (member / "report.json").write_text(json.dumps(pinned(drift_report(tb, corner), self.pdk)))
+
+        sim_dir = self.root / "sim"
+        with patch.object(cli, "SIM_DIR", sim_dir), patch.object(cli, "_resolve_pdk", return_value=self.pdk):
+            rc = cli.main(["drift-record", "--set-out", str(set_out)])
+        self.assertEqual(rc, 0)
+        record_path, = (sim_dir / "oscillator-drift" / "records").glob("*.json")
+        record = json.loads(record_path.read_text())
         run = record["variants"]["seg47"]["corners"]["tt"]
         self.assertAlmostEqual(run["drift_pct"]["125"], -6.0)
         self.assertEqual(run["held_code"], 139)
