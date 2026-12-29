@@ -1340,7 +1340,6 @@ and its cause is not identified. The graded law is unchanged: which form
 Section 6.3 step 3 should use is a question for the spec, not for a re-run.
 The point's R6 evidence stays incomplete, and no other corner was recorded.
 
-## Temperature coefficient: how the resistor network avoids the inert uhrpoly coefficient
 ## Temperature coefficient: the resistor survey and what it leaves open (#74)
 
 Every resistor in the DUT is xhrpoly (`res_high_po`, `tc1 = +514 ppm/C`),
