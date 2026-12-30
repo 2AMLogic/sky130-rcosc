@@ -1,0 +1,142 @@
+{
+  "netlist": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-74/sim/resistor-tc/_klt/survey/frozen/resistor_tc.spice",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "tt",
+        "sections": [
+          {
+            "lib": "libs.tech/combined/sky130.lib.spice",
+            "section": "tt"
+          }
+        ]
+      },
+      {
+        "name": "ll",
+        "sections": [
+          {
+            "lib": "libs.tech/combined/sky130.lib.spice",
+            "section": "ll"
+          }
+        ]
+      },
+      {
+        "name": "hh",
+        "sections": [
+          {
+            "lib": "libs.tech/combined/sky130.lib.spice",
+            "section": "hh"
+          }
+        ]
+      }
+    ],
+    "temperature_c": [
+      -40.0,
+      -20.0,
+      0.0,
+      25.0,
+      125.0
+    ]
+  },
+  "options": {
+    "stage_model_inputs": false,
+    "ngspice_init": [
+      "set numdgt=10"
+    ],
+    "keep_artifacts": true,
+    "portable_artifacts": true,
+    "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "timeout_s": 120.0
+  },
+  "analysis_steps": [
+    {
+      "name": "op",
+      "analysis": {
+        "kind": "op",
+        "args": ""
+      },
+      "measurements": [
+        {
+          "name": "r_xhp",
+          "expr": "0.5/abs(vxhp0#branch)"
+        },
+        {
+          "name": "r_xhb",
+          "expr": "0.5/abs(vxhb0#branch)"
+        },
+        {
+          "name": "r_xh015",
+          "expr": "0.5/abs(vxh0150#branch)"
+        },
+        {
+          "name": "r_uhb",
+          "expr": "0.5/abs(vuhb0#branch)"
+        },
+        {
+          "name": "r_uh015",
+          "expr": "0.5/abs(vuh0150#branch)"
+        },
+        {
+          "name": "r_gp",
+          "expr": "0.5/abs(vgp0#branch)"
+        },
+        {
+          "name": "r_nd",
+          "expr": "0.5/abs(vnd0#branch)"
+        },
+        {
+          "name": "r_pd",
+          "expr": "0.5/abs(vpd0#branch)"
+        },
+        {
+          "name": "r_pw",
+          "expr": "0.5/abs(vpw0#branch)"
+        },
+        {
+          "name": "r_l1",
+          "expr": "0.5/abs(vl10#branch)"
+        },
+        {
+          "name": "r_m1",
+          "expr": "0.5/abs(vm10#branch)"
+        },
+        {
+          "name": "r_m2",
+          "expr": "0.5/abs(vm20#branch)"
+        },
+        {
+          "name": "r_m3",
+          "expr": "0.5/abs(vm30#branch)"
+        },
+        {
+          "name": "r_m4",
+          "expr": "0.5/abs(vm40#branch)"
+        },
+        {
+          "name": "r_m5",
+          "expr": "0.5/abs(vm50#branch)"
+        },
+        {
+          "name": "r_seg16",
+          "expr": "0.5/abs(vseg160#branch)"
+        },
+        {
+          "name": "r_seg38",
+          "expr": "0.5/abs(vseg380#branch)"
+        },
+        {
+          "name": "r_xhuh",
+          "expr": "0.5/abs(vxhuh0#branch)"
+        },
+        {
+          "name": "r_carduh",
+          "expr": "0.5/abs(vcarduh0#branch)"
+        }
+      ]
+    }
+  ]
+}

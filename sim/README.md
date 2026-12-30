@@ -68,6 +68,14 @@ than the PDK can draw; the drawable candidate is 38 segments, +2.67 % at
 125 °C in a local probe, against the reference's +6.16 %. See the corrections
 in [resistor-tc/README.md](resistor-tc/README.md).
 
+The corrected survey is
+[20261229-231859-9e7e594](resistor-tc/records/20261229-231859-9e7e594.md)
+(`pass`). The first drift record,
+[20261230-025147-d49558b](oscillator-drift/records/20261230-025147-d49558b.md),
+is `error`: 7 of 9 runs, missing the 38-segment string at `tt` and `ll`.
+Neither string stays within +-2.5 %; see
+[oscillator-drift/README.md](oscillator-drift/README.md).
+
 ## Experiments: `oscillator/` and `oscillator-timing/`
 
 `oscillator/` is the trim code sweep of `design/rcosc.spice` (one unit per

@@ -72,7 +72,49 @@ why, never by replacing it.
 
 | Record | Backend | Status | Reading |
 |---|---|---|---|
-| _(none yet)_ | | | The 2026-12-29 submission left its three reference members `pending` on the fleet's shared vCPU budget for 77 minutes (`klt-sim-0a62b6cfde8d`, `klt-sim-62ae832d234d`, `klt-sim-4cd86c2bd29f` for `tt`, `ll`, `hh`; the six composite members were refused with `batch_no_capacity`), so they were cancelled to release their reservations. The staged command above reruns the set; a member the fleet launches after its client stops waiting is collected with `klt sim <its request> --backend batch --attach <job id> -o <set-out>/<member> --report-out <set-out>/<member>/report.json`. Two single-unit local probes of the reference at `tt` (25 and 125 °C, code 139) read 15.9947 and 15.0314 MHz, -6.03 % at the hot end; they are a probe, not a record (`design/design-notes.md`). |
+| [20261230-025147-d49558b](records/20261230-025147-d49558b.md) | batch | **error** (7 of 9) | Reference and 16-segment string complete; 38-segment string at `hh` only. `seg38/tt` and `seg38/ll` have no report: the fleet did not launch them before the 02:50 UTC cutoff (shared vCPU budget). |
+
+## Reading of `20261230-025147-d49558b` (incomplete)
+
+The study is **open**: 35 of the 45 points are measured. The ten missing
+points are the 38-segment string at `tt` and `ll`.
+
+| Variant | Largest absolute sampled drift | Where | Sampled points | Within +-2.5 % |
+|---|---:|---|---:|---|
+| reference | 6.950 % | `ll`, 125 C | 15 of 15 | no |
+| 16 segments | 6.001 % | `ll`, 125 C | 15 of 15 | no |
+| 38 segments | at least 2.957 % | `hh`, 125 C (the only corner run) | 5 of 15 | no |
+
+Against the reference, the 16-segment string removes 0.94 to 0.95 points of
+the 125 C drift at each corner (worst case 6.950 % to 6.001 %, a 14 %
+reduction). The 38-segment string at `hh` reads -2.957 % at 125 C against the
+reference's -5.331 % at the same corner, 2.37 points or 45 % less. Its
+worst case over the three corners is not known. Its miss of +-2.5 % is
+already established by the one point, under this model.
+
+The resistor-side costs of the three, from the
+[survey record](../resistor-tc/records/20261229-231859-9e7e594.md):
+
+| Variant | Poly body area | Poly-to-substrate capacitance, both terminals (added) | Head share | Change in 125 C resistor drift per 1 % relative head-share error |
+|---|---:|---:|---:|---:|
+| reference | 188 um^2 | 20.50 fF (-) | 1.5 % | 0.001 points |
+| 16 segments | 133 um^2 | 24.18 fF (+3.68 fF) | 24.1 % | 0.015 points |
+| 38 segments | 55 um^2 | 29.65 fF (+9.15 fF) | 57.3 % | 0.035 points |
+
+The reference's row is the same model arithmetic (`head_share`,
+`ratio_sensitivity` in `harness/resistor_tc.py`) applied to its single
+segment. Poly area counts bodies only, not the heads, contacts or spacing a
+layout adds for each segment.
+
+**Confidence.** Each improvement comes from resistance moved into the xhrpoly
+head, to which the simulated model gives no temperature coefficient. That is
+an omission in the model, not a measured zero. Under the head card the PDK
+source keeps commented out, the survey's resistor-only drift at `tt` would be
++6.31 % (16 segments) and +6.39 % (38 segments) at 125 C against +4.74 % and
++2.66 % as simulated, no better than the reference's +6.16 %. The oscillator
+improvements above should therefore be treated as unconfirmed until silicon
+or a characterised head model says otherwise. The head-share sensitivity is
+small beside that uncertainty.
 
 Characterization at schematic level: no spec row is signed off, and the drift
 limit (R6, ±2.5 %) is not changed.

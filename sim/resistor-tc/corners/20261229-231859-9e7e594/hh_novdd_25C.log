@@ -1,0 +1,71 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Warning: Model issue on line 38814 :
+  .model rndiff r tc1=    1.422000000000000e-03     tc2=    6.569000000000 ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 38815 :
+  .model rpdiff r tc1=    1.259000000000000e-03     tc2=    2.204000000000 ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 38819 :
+  .model sky130_fd_pr__res_generic_l1 r tc1=    6.045000000000000e-04      ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 38820 :
+  .model sky130_fd_pr__res_generic_m1 r tc1=    3.179000000000000e-03      ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 38821 :
+  .model sky130_fd_pr__res_generic_m2 r tc1=    3.161000000000000e-03      ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 38822 :
+  .model sky130_fd_pr__res_generic_m3 r tc1=    3.424000000000000e-03      ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 38823 :
+  .model sky130_fd_pr__res_generic_m4 r tc1=    3.424000000000000e-03      ...
+unrecognized parameter (tref) - ignored
+
+Warning: Model issue on line 38824 :
+  .model sky130_fd_pr__res_generic_m5 r tc1=    3.500000000000000e-03      ...
+unrecognized parameter (tref) - ignored
+
+klt_step_begin 0 unknown1
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Warning: xpw.xdnw2:diodeint: IKR too small - model effect disabled!
+Warning: xpw.xdnw1:diodeint: IKR too small - model effect disabled!
+Warning: xpd.xd1:diodeint: IKR too small - model effect disabled!
+Warning: xpd.xd0:diodeint: IKR too small - model effect disabled!
+Warning: xnd.xd1:ndiode: IKR too small - model effect disabled!
+Warning: xnd.xd0:ndiode: IKR too small - model effect disabled!
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+klt_step_end 0 op1
+op__r_xhp = 8.6852293566e+03
+op__r_xhb = 3.6721335155e+03
+op__r_xh015 = 1.8090704164e+02
+op__r_uhb = 4.0883077561e+03
+op__r_uh015 = 8.3525058807e+01
+op__r_gp = 5.6129694430e+02
+op__r_nd = 1.3117893048e+03
+op__r_pd = 2.2724610730e+03
+op__r_pw = 4.7460427427e+03
+op__r_l1 = 1.4826564631e+03
+op__r_m1 = 1.5180660574e+01
+op__r_m2 = 1.4679291120e+01
+op__r_m3 = 5.5117164328e+00
+op__r_m4 = 5.5117164328e+00
+op__r_m5 = 3.6524027586e+00
+op__r_seg16 = 8.6461030819e+03
+op__r_seg38 = 8.6170440300e+03
+op__r_xhuh = 8.6769695160e+03
+op__r_carduh = 3.5035000000e+03
+ngspice-47 done
