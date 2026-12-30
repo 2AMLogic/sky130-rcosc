@@ -70,10 +70,13 @@ in [resistor-tc/README.md](resistor-tc/README.md).
 
 The corrected survey is
 [20261229-231859-9e7e594](resistor-tc/records/20261229-231859-9e7e594.md)
-(`pass`). The first drift record,
-[20261230-025147-d49558b](oscillator-drift/records/20261230-025147-d49558b.md),
-is `error`: 7 of 9 runs, missing the 38-segment string at `tt` and `ll`.
-Neither string stays within +-2.5 %; see
+(`pass`). The drift record
+[20261230-053511-8ec4833](oscillator-drift/records/20261230-053511-8ec4833.md)
+is `pass` with all 45 points; it supersedes the partial
+[20261230-025147-d49558b](oscillator-drift/records/20261230-025147-d49558b.md)
+(7 of 9 runs). The worst sampled drift is 6.95 % (reference), 6.00 %
+(16 segments) and 4.58 % (38 segments), all at `ll`, 125 °C, so none stays
+within +-2.5 %; see
 [oscillator-drift/README.md](oscillator-drift/README.md).
 
 ## Experiments: `oscillator/` and `oscillator-timing/`

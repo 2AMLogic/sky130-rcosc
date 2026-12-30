@@ -91,7 +91,7 @@ alone, and none of met2 to met5 is a candidate.
 [`20261229-231859-9e7e594`](records/20261229-231859-9e7e594.md), which
 supersedes the statement above that there was no such record, and the local
 probes. The oscillator measurement is in
-[oscillator-drift](../oscillator-drift/README.md) (incomplete, 7 of 9 runs).
+[oscillator-drift](../oscillator-drift/README.md) (complete, 45 points).
 
 25 C resistance of each composite against the reference (7630.28 ohm at `tt`,
 6505.96 at `ll`, 8685.23 at `hh`):

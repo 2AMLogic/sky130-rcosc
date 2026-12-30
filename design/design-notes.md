@@ -1445,12 +1445,16 @@ resistor at 125 C from the model arithmetic) would read about -3.4 % at the
 hot end with the code held, and the card-implied xhrpoly + uhrpoly composite
 (+1.46 %) about -2.5 %: an extrapolation, to be replaced by the fleet record
 or a hot phase-time measurement.
-The held-code drift of all three netlists over the
-full range at `tt`, `ll` and `hh` is the bench's record; it is outstanding
-on the fleet's capacity (its nine members stayed `pending` on 2026-12-29),
-and the design does not claim R6 either way. Closing the gap remains work for
-the corner campaign (#16), by a model or simulator fix that applies the
-uhrpoly body coefficient (the card-implied composite above), or by a
+**Update (2026-12-30).** The held-code drift of all three netlists over the
+full range at `tt`, `ll` and `hh` is now on record
+([20261230-053511-8ec4833](../sim/oscillator-drift/records/20261230-053511-8ec4833.md))
+and replaces the extrapolation above for the 38-segment string: it reads
+-3.65 % at `tt`, 125 C (estimated about -3.4 %) and -4.58 % at `ll`, 125 C,
+its worst sampled point. The reference's worst is -6.95 % and the 16-segment
+string's -6.00 %. None is within +-2.5 %, and the design does not claim R6.
+The card-implied composite has no oscillator record. Closing the gap remains
+work for the corner campaign (#16), by a model or simulator fix that applies
+the uhrpoly body coefficient (the card-implied composite above), or by a
 modelled mechanism (the comparator delay's own temperature dependence, with
 `d` reduced by a faster comparator). The trim bank is sized so that none of
 these clips it.

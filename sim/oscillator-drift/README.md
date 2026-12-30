@@ -38,7 +38,7 @@ and not a frequency enclosure.
 
 ## Running it
 
-The nine (variant, corner) runs are one fleet submission. From `sim/`:
+The nine (variant, corner) runs can be one fleet submission. From `sim/`:
 
 ```
 python3 -m harness.cli drift-request --out "$PWD/oscillator-drift/_klt/drift" --timeout-s 600
@@ -73,24 +73,38 @@ why, never by replacing it.
 | Record | Backend | Status | Reading |
 |---|---|---|---|
 | [20261230-025147-d49558b](records/20261230-025147-d49558b.md) | batch | **error** (7 of 9) | Reference and 16-segment string complete; 38-segment string at `hh` only. `seg38/tt` and `seg38/ll` have no report: the fleet did not launch them before the 02:50 UTC cutoff (shared vCPU budget). |
+| [20261230-053511-8ec4833](records/20261230-053511-8ec4833.md) | batch | **pass** (9 of 9) | All 45 points. Supersedes `025147-d49558b` because that record lacks `seg38/tt` and `seg38/ll`: it reuses its seven runs' reports, requests, decks and logs unchanged and adds the two missing runs. |
 
-## Reading of `20261230-025147-d49558b` (incomplete)
+## Reading of `20261230-053511-8ec4833`
 
-The study is **open**: 35 of the 45 points are measured. The ten missing
-points are the 38-segment string at `tt` and `ll`.
+All 45 points are measured. Each variant's drift is against its own 25 C
+reading at the corner's held code.
 
-| Variant | Largest absolute sampled drift | Where | Sampled points | Within +-2.5 % |
+| Variant | Largest absolute sampled drift | Where | Sampled points | Within +-2.5 % at every point |
 |---|---:|---|---:|---|
 | reference | 6.950 % | `ll`, 125 C | 15 of 15 | no |
 | 16 segments | 6.001 % | `ll`, 125 C | 15 of 15 | no |
-| 38 segments | at least 2.957 % | `hh`, 125 C (the only corner run) | 5 of 15 | no |
+| 38 segments | 4.581 % | `ll`, 125 C | 15 of 15 | no |
 
-Against the reference, the 16-segment string removes 0.94 to 0.95 points of
-the 125 C drift at each corner (worst case 6.950 % to 6.001 %, a 14 %
-reduction). The 38-segment string at `hh` reads -2.957 % at 125 C against the
-reference's -5.331 % at the same corner, 2.37 points or 45 % less. Its
-worst case over the three corners is not known. Its miss of +-2.5 % is
-already established by the one point, under this model.
+Against the reference's worst case, the 16-segment string removes 0.95 points
+(14 % less) and the 38-segment string 2.37 points (34 % less). At 125 C the
+16-segment string removes 0.94 to 0.95 points at each corner, and the
+38-segment string 2.37 points at each (39 % less at `tt`, 34 % at `ll`, 45 %
+at `hh`). All nine variant/corner combinations miss +-2.5 % at 125 C. At `ll`,
+-40 C, the reference (+3.052 %) and the 16-segment string (+2.563 %) miss it
+too; only the 38-segment string's misses are confined to 125 C.
+
+The code was chosen for the reference and is not recalibrated per variant, so
+the strings' `f(25 C)` differ from the reference's (38 segments at `ll`:
+15.7894 MHz against 16.0213 MHz). The drift figures are ratios and do not
+include that offset.
+
+The seven reused runs were submitted with `klt` 0.10.16 and the two new ones
+with 0.10.17; the record lists each run's job and version. To rebuild a set
+directory from a bundle, place each member's report as
+`<out>/<variant>-<corner>/report.json`, its request beside it as
+`<variant>-<corner>.request.json`, and each deck and log under the unit
+directory the report names (`<unit>/corner.cir`, `<unit>/ngspice.log`).
 
 The resistor-side costs of the three, from the
 [survey record](../resistor-tc/records/20261229-231859-9e7e594.md):

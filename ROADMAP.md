@@ -117,8 +117,8 @@ trim range cannot clip ([CLAUDE.md](CLAUDE.md)).
 
 ## Next
 
-Beside that chain, two spec checks are outstanding, and one study has
-run without settling its oscillator half:
+Beside that chain, two spec checks are outstanding, and one study is
+measured with its improvement still unconfirmed:
 
 - **Comparator delay share and core phase times (#30, #55, #75).** The
   current record is
@@ -131,18 +131,16 @@ run without settling its oscillator half:
   would give -0.033 %; whether Section 6.3 step 3 allows or asks for that, and
   the cause of the low ramp's remaining -12 ps, have no issue yet. The other
   corners wait on a passing nominal point.
-- **The timing resistor's temperature coefficient (#74, open for held-code oscillator drift).**
+- **The timing resistor's temperature coefficient (#74, study measured).**
   Every PDK resistor's modelled drift is on record
-  ([survey](sim/resistor-tc/records/20261229-181948-58fcc20.md), with its
-  [corrections](sim/resistor-tc/README.md); met2 to met5 and the drawable
-  38-segment string are not yet on record), with
-  three sized composites and the numbers the uhrpoly exclusion costs; the
-  held-code oscillator drift of the reference and the two segmented
-  strings over -40 to 125 °C (`sim/oscillator-drift/`) waits on the batch
-  fleet, which never launched its members on 2026-12-29 (cancelled after
-  77 minutes `pending`). R6 is not
-  claimed: with modelled bodies the resistor term is -2.71 % / +6.16 % at
-  best, and the comparator delay's own temperature dependence adds to it.
+  ([survey](sim/resistor-tc/records/20261229-231859-9e7e594.md), with its
+  [caveats](sim/resistor-tc/README.md)), and so is the held-code oscillator
+  drift of the reference and the two segmented strings over -40 to 125 °C
+  ([drift](sim/oscillator-drift/records/20261230-053511-8ec4833.md)). The
+  worst sampled drift, at `ll` and 125 °C, is 6.95 % (reference), 6.00 %
+  (16 segments) and 4.58 % (38 segments). The improvement rests on the
+  xhrpoly head having no modelled coefficient
+  ([reading](sim/oscillator-drift/README.md)). R6 is not claimed.
 - **Transient-noise stimulus for the R11 jitter row (#31).** A stimulus is
   qualified at the nominal point, code 125
   ([record](sim/noise-stimulus/records/20261225-174640-ae13942.md)), and

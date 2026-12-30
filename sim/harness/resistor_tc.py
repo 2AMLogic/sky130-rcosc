@@ -51,7 +51,9 @@ from pathlib import Path
 from . import toolchain as toolchain_mod
 from .cornerprobe import engine_banner, report_diagnostics, retain_bytes
 from .corners import resolve_corners
-from .klt_sim import Capture, build_request, executed_model_digests, read_json, read_report
+from .klt_sim import (
+    Capture, build_request, executed_model_digests, fleet_jobs, read_json, read_report, shard_leaves,
+)
 from .oscrecord import staged_request, verify_execution
 from .pdk import Pdk
 from .report import (
@@ -1045,9 +1047,14 @@ def check_drift(tbs: Mapping[str, Testbench], pdk: Pdk, reports: Mapping[str, Ma
                 extra = [f"{tag}: {problem}" for problem in request_problems + escaped]
                 local += extra
                 problems += extra
+                job_ids = list(dict.fromkeys(job["job_id"] for job in fleet_jobs(report)
+                                             if job and job.get("job_id")))
                 entry["corners"][corner] = {
                     "status": "error" if local else "pass",
                     "held_code": HELD_CODES[corner],
+                    "klt_version": klt_summary.get("klt_version"),
+                    "job_ids": job_ids,
+                    "job_id": job_ids[0] if len(job_ids) == 1 else None,
                     "f_hz": {f"{temp:g}": values.get(F_READING) for temp, values in by_temp.items()},
                     "drift_pct": held_code_drift(by_temp),
                     "voh_v": {f"{temp:g}": values.get("voh") for temp, values in by_temp.items()},
@@ -1059,6 +1066,11 @@ def check_drift(tbs: Mapping[str, Testbench], pdk: Pdk, reports: Mapping[str, Ma
         status = "error" if problems else "pass"
         env = environment(pdk, banner or "unknown", repo_root, git, tc_summary)
         env["pdk"].pop("path", None)
+        runs = _drift_runs(variants)
+        if runs:
+            versions = _klt_versions([run["klt_version"] for _, run in runs])
+            klt_summary["klt_versions"] = versions
+            klt_summary["klt_version"] = versions[0] if len(versions) == 1 else None
         record = {
             "record_id": record_id,
             "experiment": first_tb.experiment,
@@ -1083,9 +1095,7 @@ def check_drift(tbs: Mapping[str, Testbench], pdk: Pdk, reports: Mapping[str, Ma
         mark_incomplete(bundle, f"drift check aborted: {type(exc).__name__}: {exc}")
         raise
     finalize_bundle(bundle)
-    ran = sum(1 for entry in variants.values() for corner in entry["corners"].values()
-              if corner["status"] != "not run")
-    message = (f"{status.upper()}: record {record_id}; {ran} of {3 * len(variants)} variant-corner runs; "
+    message = (f"{status.upper()}: record {record_id}; {len(runs)} of {3 * len(variants)} variant-corner runs; "
                "held-code CLK_OUT drift -40 to 125 C")
     print(message)
     print(f"record: {experiment_dir / RECORDS_DIR / (record_id + '.md')}")
@@ -1095,10 +1105,34 @@ def check_drift(tbs: Mapping[str, Testbench], pdk: Pdk, reports: Mapping[str, Ma
     return (0 if status == "pass" else 1), message
 
 
+def _drift_runs(variants: Mapping) -> list[tuple[str, Mapping]]:
+    """``(<variant>/<corner>, run)`` for every run that has a report."""
+    return [(f"{variant}/{corner}", run) for variant, entry in variants.items()
+            for corner, run in entry["corners"].items() if run["status"] != "not run"]
+
+
+def _klt_versions(stamps: list) -> list[str | None]:
+    """Distinct clients across reports, including merged shards and unknown stamps."""
+    versions = {version or None for version in shard_leaves(stamps)}
+    return sorted(versions, key=lambda version: (version is None, version))
+
+
+def _format_klt_versions(stamps: list) -> str:
+    return ", ".join(version or "n/a" for version in _klt_versions(stamps)) or "n/a"
+
+
 def render_drift_markdown(record: Mapping) -> str:
     status = record["status"]
     env = record["environment"]
     klt = record["klt"]
+    stamps = []
+    run_rows = []
+    for name, run in _drift_runs(record["variants"]):
+        # Only legacy records omit the per-run field. An explicit null is unknown.
+        stamp = run.get("klt_version", klt.get("klt_version"))
+        stamps.append(stamp)
+        jobs = ", ".join(run.get("job_ids", [])) or run.get("job_id") or "n/a"
+        run_rows.append(f"| {name} | {jobs} | {_format_klt_versions([stamp])} |")
     temps = record["temperatures_c"]
     head = " | ".join(f"{t:g} C" for t in temps)
     lines = [
@@ -1112,7 +1146,9 @@ def render_drift_markdown(record: Mapping) -> str:
         "",
         "## Provenance",
         "",
-        f"- Run through `klt sim` (klt {klt.get('klt_version')}, backend {klt.get('backend')}); "
+        "- Run through `klt sim` (klt "
+        f"{_format_klt_versions(stamps)}, "
+        f"backend {klt.get('backend')}); "
         "every report is kept in the bundle with home-directory paths replaced by `$HOME`",
         f"- ngspice: {env['ngspice']}",
         f"- PDK: {env['pdk'].get('name')} {env['pdk'].get('variant')} "
@@ -1138,6 +1174,7 @@ def render_drift_markdown(record: Mapping) -> str:
             f25 = run["f_hz"].get("25")
             lines.append(f"| {entry['label']} | {corner} | "
                          f"{'n/a' if f25 is None else f'{f25 / 1e6:.4f} MHz'} | {cells} |")
+    lines += ["", "## Runs", "", "| Run | Fleet job | Client klt |", "|---|---|---|", *run_rows]
     lines += [
         "",
         "## Reading",

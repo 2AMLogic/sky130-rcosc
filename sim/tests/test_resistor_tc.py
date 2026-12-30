@@ -261,6 +261,19 @@ class DriftArithmeticTests(unittest.TestCase):
 
 
 class DriftBenchTests(unittest.TestCase):
+    def test_archived_drift_records_keep_their_client_and_job_provenance(self):
+        records = SIM_DIR / "oscillator-drift/records"
+        partial = json.loads((records / "20261230-025147-d49558b.json").read_text())
+        version = partial["klt"]["klt_version"]
+        markdown = rtc.render_drift_markdown(partial)
+        self.assertIn(f"(klt {version}, backend batch)", markdown)
+        self.assertIn(f"| reference/tt | n/a | {version} |", markdown)
+
+        complete = json.loads((records / "20261230-053511-8ec4833.json").read_text())
+        run = complete["variants"]["seg38"]["corners"]["tt"]
+        self.assertIn(f"| seg38/tt | {run['job_id']} | {run['klt_version']} |",
+                      rtc.render_drift_markdown(complete))
+
     def test_every_variant_bench_embeds_its_committed_netlist(self):
         for variant in rtc.DRIFT_VARIANTS:
             slug = rtc.drift_experiment(variant)
@@ -408,6 +421,28 @@ class RecordTests(PdkTestCase):
                 request = self._stage(rtc.drift_experiment(variant), [corner], self.tmp / name)
                 report = pinned(drift_report(tb, corner), self.pdk)
                 executed(report, request)
+                env = report["environment"]
+                env["backend"]["resolved"] = "batch"
+                units = [unit["corner_id"] for unit in report["corners"]]
+                job = {
+                    "job_id": f"job-{name}",
+                    "corner_ids": units,
+                    "worker_environment": {
+                        "ngspice_init": env["ngspice_init"], "threads_per_worker": 1,
+                        "simulator": {"binary_sha256": "a" * 64, "version_banner": "ngspice-47"},
+                    },
+                }
+                version = "klt-b" if variant == "seg38" else "klt-a"
+                report["provenance"]["klt_version"] = version
+                first = {**job, "corner_ids": units[:2]}
+                second = {**job, "job_id": f"{name}-2", "corner_ids": units[2:]}
+                if corner == "tt":  # klt sim-merge with a merge as its second input
+                    env["remote"] = [first, [second]]
+                    report["provenance"]["klt_version"] = [version, ["klt-a"]]
+                elif corner == "ll":
+                    env["remote"] = {"fleet": [first, None, second]}
+                else:
+                    env["remote"] = job
                 (set_out / name).mkdir(parents=True)
                 (set_out / name / "report.json").write_text(json.dumps(report))
 
@@ -417,10 +452,39 @@ class RecordTests(PdkTestCase):
         self.assertEqual(rc, 0)
         record_path, = (sim_dir / "oscillator-drift" / "records").glob("*.json")
         record = json.loads(record_path.read_text())
-        run = record["variants"]["seg38"]["corners"]["tt"]
+        corners = record["variants"]["seg38"]["corners"]
+        run = corners["tt"]
         self.assertAlmostEqual(run["drift_pct"]["125"], -6.0)
         self.assertEqual(run["held_code"], 139)
         self.assertEqual(run["status"], "pass")
+        self.assertEqual(run["job_ids"], ["job-seg38-tt", "seg38-tt-2"])
+        self.assertEqual(run["klt_version"], ["klt-b", ["klt-a"]])
+        self.assertIsNone(corners["ll"]["job_id"])
+        self.assertEqual(corners["ll"]["job_ids"], ["job-seg38-ll", "seg38-ll-2"])
+        self.assertEqual(corners["hh"]["job_id"], "job-seg38-hh")
+        markdown = record_path.with_suffix(".md").read_text()
+        self.assertIn("(klt klt-a, klt-b, backend", markdown)
+        self.assertIn("| seg38/tt | job-seg38-tt, seg38-tt-2 | klt-a, klt-b |", markdown)
+        self.assertIn("| seg38/ll | job-seg38-ll, seg38-ll-2 | klt-b |", markdown)
+        self.assertIsNone(record["klt"]["klt_version"])
+        self.assertEqual(record["klt"]["klt_versions"], ["klt-a", "klt-b"])
+
+    def test_an_unstamped_run_keeps_its_unknown_client_version(self):
+        report = pinned(drift_report(self._tb("oscillator-drift"), "tt"), self.pdk)
+        del report["provenance"]["klt_version"]
+        rc, message = self._check_reference(self._drift("reference", "tt", report))
+        self.assertEqual(rc, 0, message)
+        record = self._record("oscillator-drift", message.split("record ")[1].split(";")[0])
+        self.assertIsNone(record["variants"]["reference"]["corners"]["tt"]["klt_version"])
+        self.assertIsNone(record["klt"]["klt_version"])
+        self.assertEqual(record["klt"]["klt_versions"], ["0.10.16.dev1", None])
+
+        # Earlier writers could assign a record-wide version despite an unstamped run.
+        record["klt"]["klt_version"] = "0.10.16.dev1"
+        markdown = rtc.render_drift_markdown(record)
+        self.assertIn("(klt 0.10.16.dev1, n/a, backend", markdown)
+        self.assertIn("| reference/tt | n/a | n/a |", markdown)
+        self.assertIn("| reference/ll | n/a | 0.10.16.dev1 |", markdown)
 
     def test_a_variant_corner_without_a_report_stays_visible(self):
         tbs = {v: self._tb(rtc.drift_experiment(v)) for v in rtc.DRIFT_VARIANTS}

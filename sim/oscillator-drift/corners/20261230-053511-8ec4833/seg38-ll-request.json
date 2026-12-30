@@ -1,0 +1,133 @@
+{
+  "netlist": "$HOME/GitHub/sky130-rcosc/.loom/worktrees/issue-74/sim/oscillator-drift/_klt/drift/seg38-ll/frozen/drift.spice",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "ll",
+        "sections": [
+          {
+            "lib": "libs.tech/combined/sky130.lib.spice",
+            "section": "ll"
+          }
+        ]
+      }
+    ],
+    "temperature_c": [
+      -40.0,
+      -20.0,
+      0.0,
+      25.0,
+      125.0
+    ],
+    "supply_v": {
+      "vt0": [
+        0.0
+      ],
+      "vt1": [
+        1.8
+      ],
+      "vt2": [
+        0.0
+      ],
+      "vt3": [
+        1.8
+      ],
+      "vt4": [
+        1.8
+      ],
+      "vt5": [
+        0.0
+      ],
+      "vt6": [
+        1.8
+      ],
+      "vt7": [
+        1.8
+      ],
+      "vvdd": [
+        1.8
+      ]
+    }
+  },
+  "options": {
+    "stage_model_inputs": false,
+    "ngspice_init": [
+      "set numdgt=10",
+      "* measurements sha256=79ee2107526170fe41c058ff376c91df3bb91bb104204f8f6e30886f4ef8d345"
+    ],
+    "keep_artifacts": true,
+    "portable_artifacts": true,
+    "ngspice_options": {
+      "reltol": 0.0001,
+      "vntol": 1e-07,
+      "chgtol": 1e-17
+    },
+    "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "timeout_s": 600.0
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "0.05n 5u 0 0.2n"
+  },
+  "measurements": [
+    {
+      "name": "t_start",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "0",
+        "to": "1u",
+        "max": 400
+      }
+    },
+    {
+      "name": "f_clk",
+      "unit": "Hz",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "1u",
+        "to": "5u",
+        "max": 400,
+        "reduce": [
+          "period"
+        ],
+        "value_from": "frequency"
+      }
+    },
+    {
+      "name": "n_rise",
+      "crossings": {
+        "signal": "v(clk_out)",
+        "level": 0.9,
+        "edge": "rise",
+        "from": "1u",
+        "to": "5u",
+        "max": 400
+      }
+    },
+    {
+      "name": "voh",
+      "expr": "vecmax(v(clk_out))"
+    },
+    {
+      "name": "vol",
+      "expr": "vecmin(v(clk_out))"
+    }
+  ],
+  "analysis_overrides": [
+    {
+      "match": {},
+      "args": "0.05n 5u 0 0.2n"
+    }
+  ],
+  "batch": {
+    "capacity_retries": 3
+  }
+}
