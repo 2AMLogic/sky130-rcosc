@@ -10,6 +10,23 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #82**: sim: complete the held-code drift study of the timing resistor (#74)
+- **PR #80**: sim: resistor-tc record and partial oscillator-drift record (7 of 9 runs)
+- **Issue #74** (closed): Study a temperature-compensated timing resistor for the frequency drift row
+
+### 2026-12-29
+
+- **PR #79**: feat(layout): characterize an extracted SKY130 fine-trim cell
+- **PR #78**: sim: study a temperature-compensated timing resistor for the R6 drift row (#74)
+- **PR #77**: sim: converged core phase-time record at tt on the Section 7.1 window (#75)
+- **PR #73**: Use the PDK comparison directly when staging simulation requests
+- **PR #70**: sim: refined tt Section 7.1 sweep extended to 250 of 256 codes (part of #15)
+- **Issue #76** (closed): Draw one fine-trim cell and extract its real step size
+- **Issue #75** (closed): Re-run the comparator delay and phase-time record with converged solver settings, then add corners
+- **Issue #71** (closed): Use the PDK comparison directly when staging simulation requests
+
 ### 2026-12-28
 
 - **PR #68**: sim: refined Section 7.1 sweeps extended a ninth time at tt, hh and ll (part of #15)
