@@ -408,6 +408,8 @@ class RecordTests(PdkTestCase):
                 request = self._stage(rtc.drift_experiment(variant), [corner], self.tmp / name)
                 report = pinned(drift_report(tb, corner), self.pdk)
                 executed(report, request)
+                report["environment"]["remote"] = {"job_id": f"job-{name}"}
+                report.setdefault("provenance", {})["klt_version"] = "klt-b" if variant == "seg38" else "klt-a"
                 (set_out / name).mkdir(parents=True)
                 (set_out / name / "report.json").write_text(json.dumps(report))
 
@@ -421,6 +423,10 @@ class RecordTests(PdkTestCase):
         self.assertAlmostEqual(run["drift_pct"]["125"], -6.0)
         self.assertEqual(run["held_code"], 139)
         self.assertEqual(run["status"], "pass")
+        self.assertEqual((run["job_id"], run["klt_version"]), ("job-seg38-tt", "klt-b"))
+        markdown = record_path.with_suffix(".md").read_text()
+        self.assertIn("(klt klt-a, klt-b, backend", markdown)
+        self.assertIn("| seg38/tt | job-seg38-tt | klt-b |", markdown)
 
     def test_a_variant_corner_without_a_report_stays_visible(self):
         tbs = {v: self._tb(rtc.drift_experiment(v)) for v in rtc.DRIFT_VARIANTS}

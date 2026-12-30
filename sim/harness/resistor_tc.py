@@ -1048,6 +1048,8 @@ def check_drift(tbs: Mapping[str, Testbench], pdk: Pdk, reports: Mapping[str, Ma
                 entry["corners"][corner] = {
                     "status": "error" if local else "pass",
                     "held_code": HELD_CODES[corner],
+                    "klt_version": klt_summary.get("klt_version"),
+                    "job_id": ((report.get("environment") or {}).get("remote") or {}).get("job_id"),
                     "f_hz": {f"{temp:g}": values.get(F_READING) for temp, values in by_temp.items()},
                     "drift_pct": held_code_drift(by_temp),
                     "voh_v": {f"{temp:g}": values.get("voh") for temp, values in by_temp.items()},
@@ -1095,6 +1097,12 @@ def check_drift(tbs: Mapping[str, Testbench], pdk: Pdk, reports: Mapping[str, Ma
     return (0 if status == "pass" else 1), message
 
 
+def _drift_runs(record: Mapping) -> list[tuple[str, Mapping]]:
+    """``(<variant>/<corner>, run)`` for every run that has a report."""
+    return [(f"{variant}/{corner}", run) for variant, entry in record["variants"].items()
+            for corner, run in entry["corners"].items() if run["status"] != "not run"]
+
+
 def render_drift_markdown(record: Mapping) -> str:
     status = record["status"]
     env = record["environment"]
@@ -1112,7 +1120,10 @@ def render_drift_markdown(record: Mapping) -> str:
         "",
         "## Provenance",
         "",
-        f"- Run through `klt sim` (klt {klt.get('klt_version')}, backend {klt.get('backend')}); "
+        # Runs reused from an earlier submission may come from another client.
+        "- Run through `klt sim` (klt "
+        f"{', '.join(sorted({str(run.get('klt_version')) for _, run in _drift_runs(record)}))}, "
+        f"backend {klt.get('backend')}); "
         "every report is kept in the bundle with home-directory paths replaced by `$HOME`",
         f"- ngspice: {env['ngspice']}",
         f"- PDK: {env['pdk'].get('name')} {env['pdk'].get('variant')} "
@@ -1138,6 +1149,9 @@ def render_drift_markdown(record: Mapping) -> str:
             f25 = run["f_hz"].get("25")
             lines.append(f"| {entry['label']} | {corner} | "
                          f"{'n/a' if f25 is None else f'{f25 / 1e6:.4f} MHz'} | {cells} |")
+    lines += ["", "## Runs", "", "| Run | Fleet job | Client klt |", "|---|---|---|"]
+    lines += [f"| {name} | {run.get('job_id') or 'n/a'} | {run.get('klt_version')} |"
+              for name, run in _drift_runs(record)]
     lines += [
         "",
         "## Reading",
