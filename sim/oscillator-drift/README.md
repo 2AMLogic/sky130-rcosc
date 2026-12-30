@@ -90,8 +90,9 @@ Against the reference's worst case, the 16-segment string removes 0.95 points
 (14 % less) and the 38-segment string 2.37 points (34 % less). At 125 C the
 16-segment string removes 0.94 to 0.95 points at each corner, and the
 38-segment string 2.37 points at each (39 % less at `tt`, 34 % at `ll`, 45 %
-at `hh`). All three variants miss +-2.5 % only at 125 C among the sampled
-temperatures, and all three miss it there at every corner.
+at `hh`). All nine variant/corner combinations miss +-2.5 % at 125 C. At `ll`,
+-40 C, the reference (+3.052 %) and the 16-segment string (+2.563 %) miss it
+too; only the 38-segment string's misses are confined to 125 C.
 
 The code was chosen for the reference and is not recalibrated per variant, so
 the strings' `f(25 C)` differ from the reference's (38 segments at `ll`:

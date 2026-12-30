@@ -427,6 +427,17 @@ class RecordTests(PdkTestCase):
         markdown = record_path.with_suffix(".md").read_text()
         self.assertIn("(klt klt-a, klt-b, backend", markdown)
         self.assertIn("| seg38/tt | job-seg38-tt | klt-b |", markdown)
+        self.assertIsNone(record["klt"]["klt_version"])
+        self.assertEqual(record["klt"]["klt_versions"], ["klt-a", "klt-b"])
+
+        # A record without per-run versions keeps its record-wide one.
+        record["klt"]["klt_version"] = "klt-old"
+        for entry in record["variants"].values():
+            for stored in entry["corners"].values():
+                del stored["klt_version"], stored["job_id"]
+        markdown = rtc.render_drift_markdown(record)
+        self.assertIn("(klt klt-old, backend", markdown)
+        self.assertIn("| seg38/tt | n/a | klt-old |", markdown)
 
     def test_a_variant_corner_without_a_report_stays_visible(self):
         tbs = {v: self._tb(rtc.drift_experiment(v)) for v in rtc.DRIFT_VARIANTS}

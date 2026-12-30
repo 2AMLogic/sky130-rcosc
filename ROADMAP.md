@@ -117,8 +117,8 @@ trim range cannot clip ([CLAUDE.md](CLAUDE.md)).
 
 ## Next
 
-Beside that chain, two spec checks are outstanding, and one study has
-run without settling its oscillator half:
+Beside that chain, two spec checks are outstanding, and one study is
+measured with its improvement still unconfirmed:
 
 - **Comparator delay share and core phase times (#30, #55, #75).** The
   current record is

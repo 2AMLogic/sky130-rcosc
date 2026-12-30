@@ -497,7 +497,11 @@
         "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
       ]
     },
-    "klt_version": "0.10.16.dev569+ge2573700e937",
+    "klt_version": null,
+    "klt_versions": [
+      "0.10.16.dev569+ge2573700e937",
+      "0.10.17.dev127+g6e1caf0e336e"
+    ],
     "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
     "pdk_revision_comparison": {
       "status": "match",

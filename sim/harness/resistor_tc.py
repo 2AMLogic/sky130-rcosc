@@ -1061,6 +1061,13 @@ def check_drift(tbs: Mapping[str, Testbench], pdk: Pdk, reports: Mapping[str, Ma
         status = "error" if problems else "pass"
         env = environment(pdk, banner or "unknown", repo_root, git, tc_summary)
         env["pdk"].pop("path", None)
+        if klt_summary:
+            # The summary comes from the last report read, but runs reused from
+            # an earlier submission may come from another client.
+            versions = sorted({run["klt_version"] for entry in variants.values()
+                               for run in entry["corners"].values() if run.get("klt_version")})
+            klt_summary["klt_versions"] = versions
+            klt_summary["klt_version"] = versions[0] if len(versions) == 1 else None
         record = {
             "record_id": record_id,
             "experiment": first_tb.experiment,
@@ -1103,6 +1110,12 @@ def _drift_runs(record: Mapping) -> list[tuple[str, Mapping]]:
             for corner, run in entry["corners"].items() if run["status"] != "not run"]
 
 
+def _run_klt_version(record: Mapping, run: Mapping) -> str:
+    """A run's client version; records without per-run versions store one for
+    the whole record."""
+    return str(run.get("klt_version") or record["klt"].get("klt_version") or "n/a")
+
+
 def render_drift_markdown(record: Mapping) -> str:
     status = record["status"]
     env = record["environment"]
@@ -1120,9 +1133,8 @@ def render_drift_markdown(record: Mapping) -> str:
         "",
         "## Provenance",
         "",
-        # Runs reused from an earlier submission may come from another client.
         "- Run through `klt sim` (klt "
-        f"{', '.join(sorted({str(run.get('klt_version')) for _, run in _drift_runs(record)}))}, "
+        f"{', '.join(sorted({_run_klt_version(record, run) for _, run in _drift_runs(record)}))}, "
         f"backend {klt.get('backend')}); "
         "every report is kept in the bundle with home-directory paths replaced by `$HOME`",
         f"- ngspice: {env['ngspice']}",
@@ -1150,7 +1162,7 @@ def render_drift_markdown(record: Mapping) -> str:
             lines.append(f"| {entry['label']} | {corner} | "
                          f"{'n/a' if f25 is None else f'{f25 / 1e6:.4f} MHz'} | {cells} |")
     lines += ["", "## Runs", "", "| Run | Fleet job | Client klt |", "|---|---|---|"]
-    lines += [f"| {name} | {run.get('job_id') or 'n/a'} | {run.get('klt_version')} |"
+    lines += [f"| {name} | {run.get('job_id') or 'n/a'} | {_run_klt_version(record, run)} |"
               for name, run in _drift_runs(record)]
     lines += [
         "",
