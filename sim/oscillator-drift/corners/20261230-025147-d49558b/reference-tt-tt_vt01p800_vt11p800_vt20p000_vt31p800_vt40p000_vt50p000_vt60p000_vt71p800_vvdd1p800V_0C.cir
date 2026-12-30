@@ -1,0 +1,35 @@
+* klt sim -- generated corner deck, do not edit
+.lib $PDK_ROOT/sky130A/libs.tech/combined/sky130.lib.spice tt
+.include $REQUEST_DIR/netlist.cir
+.temp 0.0
+.options reltol=0.0001 vntol=1e-07 chgtol=1e-17
+.control
+save all
+alter vt0=1.8
+alter vt1=1.8
+alter vt2=0.0
+alter vt3=1.8
+alter vt4=0.0
+alter vt5=0.0
+alter vt6=0.0
+alter vt7=1.8
+alter vvdd=1.8
+set filetype=ascii
+tran 0.05n 5u 0 0.2n
+echo klt_expr_begin voh
+let voh = vecmax(v(clk_out))
+print voh
+echo klt_expr_end
+echo klt_expr_begin vol
+let vol = vecmin(v(clk_out))
+print vol
+echo klt_expr_end
+let __klt_xing_0 = v(clk_out)
+write $CORNER_DIR/crossings_0.raw __klt_xing_0
+let __klt_xing_1 = v(clk_out)
+write $CORNER_DIR/crossings_1.raw __klt_xing_1
+let __klt_xing_2 = v(clk_out)
+write $CORNER_DIR/crossings_2.raw __klt_xing_2
+quit
+.endc
+.end

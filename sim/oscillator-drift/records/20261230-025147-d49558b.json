@@ -1,0 +1,706 @@
+{
+  "artifacts_copied": [
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n40C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n40C"
+    },
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n40C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n40C"
+    },
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n20C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n20C"
+    },
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n20C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n20C"
+    },
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_0C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_0C"
+    },
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_0C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_0C"
+    },
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C"
+    },
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C"
+    },
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_125C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_125C"
+    },
+    {
+      "file": "reference-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_125C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_125C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n40C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n40C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n40C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n40C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n20C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n20C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n20C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n20C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_0C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_0C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_0C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_0C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_25C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_25C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_25C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_25C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_125C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_125C"
+    },
+    {
+      "file": "reference-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_125C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_125C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C"
+    },
+    {
+      "file": "reference-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n40C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n40C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n40C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n40C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n20C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n20C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n20C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_n20C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_0C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_0C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_0C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_0C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_25C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_125C.cir",
+      "kind": "deck",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_125C"
+    },
+    {
+      "file": "seg16-tt-tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_125C.log",
+      "kind": "log",
+      "unit": "tt_vt01p800_vt11p800_vt20p000_vt31p800_vt40p000_vt50p000_vt60p000_vt71p800_vvdd1p800V_125C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n40C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n40C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n40C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n40C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n20C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n20C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n20C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_n20C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_0C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_0C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_0C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_0C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_25C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_25C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_25C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_25C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_125C.cir",
+      "kind": "deck",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_125C"
+    },
+    {
+      "file": "seg16-ll-ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_125C.log",
+      "kind": "log",
+      "unit": "ll_vt00p000_vt11p800_vt20p000_vt31p800_vt41p800_vt50p000_vt61p800_vt71p800_vvdd1p800V_125C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C"
+    },
+    {
+      "file": "seg16-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n40C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_n20C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_0C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_25C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C.cir",
+      "kind": "deck",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C"
+    },
+    {
+      "file": "seg38-hh-hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C.log",
+      "kind": "log",
+      "unit": "hh_vt00p000_vt10p000_vt20p000_vt30p000_vt41p800_vt51p800_vt60p000_vt70p000_vvdd1p800V_125C"
+    }
+  ],
+  "claim": "Characterization only: the held-code frequency drift f(T)/f(25 C) - 1 of this timing resistor. No spec row is signed off by this record; the resistor survey under sim/resistor-tc/ is the other half of the study.",
+  "environment": {
+    "git": {
+      "branch": "feature/issue-74",
+      "commit": "d49558be6fed1e51872a64ea54d3606b7b1e7389",
+      "dirty": false,
+      "short": "d49558b"
+    },
+    "harness_upstream": "https://github.com/2AMLogic/gf180-sar-adc/tree/main/sim/harness",
+    "harness_version": "1.2.0",
+    "host": "loom-crew-10",
+    "ngspice": "ngspice-47 : Circuit level simulation program",
+    "pdk": {
+      "discovered_via": "search_root:~/.ciel",
+      "name": "sky130",
+      "variant": "sky130A",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "platform": "Linux-7.0.0-1021-aws-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "toolchain": {
+      "conforms": true,
+      "drift": [],
+      "drift_allowed": false,
+      "pinned": true,
+      "pins": {
+        "ngspice_min_major": 47,
+        "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "python_min": "3.9"
+      }
+    },
+    "user": "ubuntu"
+  },
+  "experiment": "oscillator-drift",
+  "held_codes": {
+    "hh": 48,
+    "ll": 218,
+    "tt": 139
+  },
+  "klt": {
+    "backend": "batch",
+    "executed_model_digests": {
+      "corner_section_libs": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    },
+    "klt_version": "0.10.16.dev569+ge2573700e937",
+    "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+    "pdk_revision_comparison": {
+      "status": "match",
+      "worker_stamp": {
+        "revision_token": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "stamp_scheme": "sources-sha256",
+        "stamp_scope": "executed",
+        "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+        "variant": "sky130A"
+      }
+    },
+    "reported_pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "pdk_model_lib": "libs.tech/combined/sky130.lib.spice",
+  "problems": [
+    "seg38/tt: no report",
+    "seg38/ll: no report"
+  ],
+  "r6_bound_pct": 2.5,
+  "record_id": "20261230-025147-d49558b",
+  "status": "error",
+  "temperatures_c": [
+    -40.0,
+    -20.0,
+    0.0,
+    25.0,
+    125.0
+  ],
+  "variants": {
+    "reference": {
+      "corners": {
+        "hh": {
+          "drift_pct": {
+            "-20": 1.2742288392013856,
+            "-40": 1.408212147600052,
+            "0": 0.847846947421238,
+            "125": -5.330603772678821,
+            "25": 0.0
+          },
+          "f_hz": {
+            "-20": 16216416.091212554,
+            "-40": 16237870.00997524,
+            "0": 16148142.195176834,
+            "125": 15158825.082377337,
+            "25": 16012381.705675825
+          },
+          "held_code": 48,
+          "problems": [],
+          "report": "reference-hh-klt-report.json",
+          "status": "pass",
+          "voh_v": {
+            "-20": 1.8492936156,
+            "-40": 1.8513849974,
+            "0": 1.8477519027,
+            "125": 1.8434798128,
+            "25": 1.8464349346
+          },
+          "vol_v": {
+            "-20": -0.02373285327,
+            "-40": -0.02558009968,
+            "0": -0.02235587011,
+            "125": -0.01713785301,
+            "25": -0.02102955777
+          }
+        },
+        "ll": {
+          "drift_pct": {
+            "-20": 2.3936777892221484,
+            "-40": 3.0520807349589285,
+            "0": 1.4443023197174165,
+            "125": -6.949929693433021,
+            "25": 0.0
+          },
+          "f_hz": {
+            "-20": 16404832.370755024,
+            "-40": 16510317.30098145,
+            "0": 16252729.762758154,
+            "125": 14907861.876086218,
+            "25": 16021333.274623115
+          },
+          "held_code": 218,
+          "problems": [],
+          "report": "reference-ll-klt-report.json",
+          "status": "pass",
+          "voh_v": {
+            "-20": 1.8492827553,
+            "-40": 1.8513877177,
+            "0": 1.8477423023,
+            "125": 1.8434816369,
+            "25": 1.8464334665
+          },
+          "vol_v": {
+            "-20": -0.02372807497,
+            "-40": -0.02557987264,
+            "0": -0.02234397043,
+            "125": -0.01713650549,
+            "25": -0.02102912473
+          }
+        },
+        "tt": {
+          "drift_pct": {
+            "-20": 1.7514789542037557,
+            "-40": 2.099980990191286,
+            "0": 1.1021658725728578,
+            "125": -6.0225073696770215,
+            "25": 0.0
+          },
+          "f_hz": {
+            "-20": 16274873.71290098,
+            "-40": 16330615.670489023,
+            "0": 16171017.842575658,
+            "125": 15031445.637286242,
+            "25": 15994729.39378696
+          },
+          "held_code": 139,
+          "problems": [],
+          "report": "reference-tt-klt-report.json",
+          "status": "pass",
+          "voh_v": {
+            "-20": 1.8492878163,
+            "-40": 1.8513934874,
+            "0": 1.8477480052,
+            "125": 1.8434809864,
+            "25": 1.846436302
+          },
+          "vol_v": {
+            "-20": -0.02373066425,
+            "-40": -0.02557953202,
+            "0": -0.02235470563,
+            "125": -0.01713671569,
+            "25": -0.02102933639
+          }
+        }
+      },
+      "dut": {
+        "body_sha256": "97e6c7fe0e7359657750b181f2bbb5d51a92e9d7a33d93cca0ce2c961c012a72",
+        "path": "../../../design/rcosc.spice",
+        "sha256": "adc604e04027a5d334aaa48e2a08771bc5fda19e956b13d29e8594f5c2f8ffe1"
+      },
+      "label": "reference (design/rcosc.spice)"
+    },
+    "seg16": {
+      "corners": {
+        "hh": {
+          "drift_pct": {
+            "-20": 0.9329490091203319,
+            "-40": 0.9404589142212094,
+            "0": 0.6481628128254036,
+            "125": -4.3887824670356785,
+            "25": 0.0
+          },
+          "f_hz": {
+            "-20": 16149189.489428228,
+            "-40": 16150391.068116972,
+            "0": 16103623.930380462,
+            "125": 15297716.795288157,
+            "25": 15999918.409169815
+          },
+          "held_code": 48,
+          "problems": [],
+          "report": "seg16-hh-klt-report.json",
+          "status": "pass",
+          "voh_v": {
+            "-20": 1.8492848194,
+            "-40": 1.8513860474,
+            "0": 1.847727399,
+            "125": 1.8434804342,
+            "25": 1.8464353689
+          },
+          "vol_v": {
+            "-20": -0.02372568465,
+            "-40": -0.02557919437,
+            "0": -0.02235559853,
+            "125": -0.0171462222,
+            "25": -0.02102881827
+          }
+        },
+        "ll": {
+          "drift_pct": {
+            "-20": 2.0383366874891173,
+            "-40": 2.5629309860314864,
+            "0": 1.2428512823277282,
+            "125": -6.000895793688954,
+            "25": 0.0
+          },
+          "f_hz": {
+            "-20": 16262606.532163594,
+            "-40": 16346215.016417306,
+            "0": 16135824.123059465,
+            "125": 14981334.42497118,
+            "25": 15937741.696016442
+          },
+          "held_code": 218,
+          "problems": [],
+          "report": "seg16-ll-klt-report.json",
+          "status": "pass",
+          "voh_v": {
+            "-20": 1.8492577265,
+            "-40": 1.8513891892,
+            "0": 1.8477258452,
+            "125": 1.8434811917,
+            "25": 1.8464380642
+          },
+          "vol_v": {
+            "-20": -0.02373331557,
+            "-40": -0.02557913667,
+            "0": -0.02235480783,
+            "125": -0.01714175227,
+            "25": -0.02102743836
+          }
+        },
+        "tt": {
+          "drift_pct": {
+            "-20": 1.4021622280533608,
+            "-40": 1.6194897490363402,
+            "0": 0.9010708387978905,
+            "125": -5.078287477536914,
+            "25": 0.0
+          },
+          "f_hz": {
+            "-20": 16191597.298621284,
+            "-40": 16226299.514277691,
+            "0": 16111584.507904017,
+            "125": 15156818.259976113,
+            "25": 15967704.181895448
+          },
+          "held_code": 139,
+          "problems": [],
+          "report": "seg16-tt-klt-report.json",
+          "status": "pass",
+          "voh_v": {
+            "-20": 1.8492798043,
+            "-40": 1.851384755,
+            "0": 1.8477593252,
+            "125": 1.8434808722,
+            "25": 1.8464397228
+          },
+          "vol_v": {
+            "-20": -0.02373277542,
+            "-40": -0.02558016718,
+            "0": -0.0223544005,
+            "125": -0.01714705911,
+            "25": -0.02102930047
+          }
+        }
+      },
+      "dut": {
+        "body_sha256": "b04bf2207815edfd53b68aed947e4f89582373c1d4e26ca3ee0cc3a0c4c2adb6",
+        "path": "../../../design/rcosc_seg16.spice",
+        "sha256": "706b110c468feef3b25c66bf7a6f42aeb2e1ad1d96ffcc95cff5303948a32685"
+      },
+      "label": "16 short xhrpoly segments (zero-TC head dilutes the body) (design/rcosc_seg16.spice)"
+    },
+    "seg38": {
+      "corners": {
+        "hh": {
+          "drift_pct": {
+            "-20": 0.403921619139358,
+            "-40": 0.22024279843597672,
+            "0": 0.3349129898305492,
+            "125": -2.95665149443316,
+            "25": 0.0
+          },
+          "f_hz": {
+            "-20": 16037646.269254081,
+            "-40": 16008307.017299673,
+            "0": 16026623.433008911,
+            "125": 15500857.645978155,
+            "25": 15973127.354616124
+          },
+          "held_code": 48,
+          "problems": [],
+          "report": "seg38-hh-klt-report.json",
+          "status": "pass",
+          "voh_v": {
+            "-20": 1.8492822191,
+            "-40": 1.8513879358,
+            "0": 1.8477298777,
+            "125": 1.8434814136,
+            "25": 1.8464342569
+          },
+          "vol_v": {
+            "-20": -0.02373330274,
+            "-40": -0.02558038894,
+            "0": -0.02235555793,
+            "125": -0.01713989124,
+            "25": -0.02102897309
+          }
+        },
+        "ll": {
+          "status": "not run"
+        },
+        "tt": {
+          "status": "not run"
+        }
+      },
+      "dut": {
+        "body_sha256": "55b0ebae51d6e1519b08d573283809ee7fc03120258bb3c05393105015da7833",
+        "path": "../../../design/rcosc_seg38.spice",
+        "sha256": "db45fb2f646527a30025258901e9990db7f923eb724f8fc59db2142feb6ad759"
+      },
+      "label": "38 shortest-drawable xhrpoly segments (head-dominated) (design/rcosc_seg38.spice)"
+    }
+  },
+  "written_utc": "2026-12-30T02:51:47.689890+00:00"
+}

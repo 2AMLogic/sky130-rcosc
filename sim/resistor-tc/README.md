@@ -39,6 +39,7 @@ why, never by replacing it.
 | Record | Backend | Status | Reading |
 |---|---|---|---|
 | `20261229-181948-58fcc20` (see corrections below) | batch | pass | Every modelled body coefficient is positive and xhrpoly's (+514 ppm/°C; −2.71 % / +6.16 % at −40 / 125 °C) is the smallest, so no series or parallel combination of bodies cancels it. The only negative modelled coefficient is the uhrpoly head's (quadratic); the uhrpoly body's card (−22.0 % at 125 °C) is not applied. Of the sized composites, 47 minimum-length xhrpoly segments (head-dominated) drift −0.80 % / +1.82 % and 16 short segments −2.09 % / +4.74 %; both gains rest on the xhrpoly head carrying no coefficient, which the PDK source's commented-out head card would erase. |
+| [`20261229-231859-9e7e594`](records/20261229-231859-9e7e594.md) | batch | pass | The corrected device table: 19 readings on `tt`, `ll`, `hh` at five temperatures (15 units). At `tt`, 125 C: reference +6.16 %, 16 segments +4.74 %, 38 segments of 0.504 um +2.66 %; met2 to met5 +31 % to +35 %; uhrpoly control -0.26 % against its body card's -22.00 %. |
 
 Characterization only: nothing here signs off a spec row, and the drift limit
 (R6, ±2.5 %) is not changed.
@@ -85,3 +86,17 @@ of the corrected device table yet**. Two single-unit local probes of it at
 
 So the drawable string is outside ±2.5 % at the hot end on the resistor term
 alone, and none of met2 to met5 is a candidate.
+
+**Update (2026-12-30).** The corrected deck has since been recorded in
+[`20261229-231859-9e7e594`](records/20261229-231859-9e7e594.md), which
+supersedes the statement above that there was no such record, and the local
+probes. The oscillator measurement is in
+[oscillator-drift](../oscillator-drift/README.md) (incomplete, 7 of 9 runs).
+
+25 C resistance of each composite against the reference (7630.28 ohm at `tt`,
+6505.96 at `ll`, 8685.23 at `hh`):
+
+| String | `tt` | `ll` | `hh` |
+|---|---:|---:|---:|
+| 16 segments | 7616.32 ohm (-0.18 %) | 6533.24 ohm (+0.42 %) | 8646.10 ohm (-0.45 %) |
+| 38 segments | 7620.74 ohm (-0.12 %) | 6594.46 ohm (+1.36 %) | 8617.04 ohm (-0.79 %) |
