@@ -1,0 +1,170 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * klt sim -- generated corner deck, do not edit
+
+Doing analysis at TEMP = 125.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        1.8
+vss                                          0
+en                                           0
+trim0                                      1.8
+trim1                                      1.8
+trim2                                        0
+trim3                                      1.8
+trim4                                        0
+trim5                                        0
+trim6                                        0
+trim7                                      1.8
+clk_out                            3.29979e-05
+enb                                        1.8
+bias_top                           2.49805e-06
+bias                               2.65697e-08
+xr_bias.rb                         3.13322e-08
+biasp                                      1.8
+ref_top                            1.34598e-05
+refp                               8.97318e-06
+xr_ref1.rb                          8.9763e-06
+refn                               4.48659e-06
+xr_ref2.rb                         4.48971e-06
+xr_ref3.rb                         3.11732e-09
+cmp_h_dl                                   1.8
+cap                                0.000100942
+cmp_h_src                            0.0108579
+cmp_h_out                                  1.8
+cmp_h_b1                            2.6825e-06
+cmph                                       1.8
+cmp_l_dl                           2.80241e-07
+cmp_l_src                              0.62415
+cmp_l_out                          2.79871e-07
+cmp_l_b1                                   1.8
+cmpl                                 7.395e-05
+sn                                         1.8
+lat_sn_mid                           0.0200558
+rn                                         1.8
+lat_rn_mid                             1.45254
+chg                                0.000295738
+chgb                                       1.8
+lat_q_mid                          0.000147863
+lat_qb_m1                              1.45661
+lat_qb_m2                            0.0162117
+drv_b1                                     1.8
+drv                                 4.0325e-05
+rt0                                4.41136e-05
+xr_t0.rb                            4.3239e-05
+rt1                                4.79021e-05
+xr_t1.rb                           4.70276e-05
+rt2                                5.16906e-05
+xr_t2.rb                           5.08161e-05
+rt3                                5.54791e-05
+xr_t3.rb                           5.46046e-05
+rt4                                5.92677e-05
+xr_t4.rb                           5.83931e-05
+rt5                                6.30562e-05
+xr_t5.rb                           6.21817e-05
+rt6                                6.68447e-05
+xr_t6.rb                           6.59702e-05
+rt7                                7.06333e-05
+xr_t7.rb                           6.97587e-05
+rt8                                7.44218e-05
+xr_t8.rb                           7.35473e-05
+rt9                                7.82103e-05
+xr_t9.rb                           7.73358e-05
+rt10                               8.19989e-05
+xr_t10.rb                          8.11243e-05
+rt11                               8.57874e-05
+xr_t11.rb                          8.49129e-05
+rt12                               8.95759e-05
+xr_t12.rb                          8.87014e-05
+rt13                               9.33645e-05
+xr_t13.rb                          9.24899e-05
+rt14                                9.7153e-05
+xr_t14.rb                          9.62785e-05
+xr_t15.rb                          0.000100067
+t0b                                7.39499e-05
+cf0                                0.000100982
+t0dn                               0.000295738
+t0_nd_mid                          0.000147863
+t0da                                       1.8
+cd0                                0.000100982
+t1b                                7.39499e-05
+cf1                                0.000100982
+t1dn                               0.000295738
+t1_nd_mid                          0.000147863
+t1da                                       1.8
+cd1                                0.000100982
+t2b                                        1.8
+cf2                                   0.740767
+t2dn                                       1.8
+t2_nd_mid                          3.26566e-08
+t2da                                 7.395e-05
+cd2                                    0.73989
+t3b                                7.39499e-05
+cf3                                0.000100982
+t3dn                               0.000295738
+t3_nd_mid                          0.000147863
+t3da                                       1.8
+cd3                                0.000100982
+t4b                                        1.8
+cf4                                   0.740767
+t4dn                                       1.8
+t4_nd_mid                          3.26566e-08
+t4da                                 7.395e-05
+cd4                                    0.73989
+t5b                                        1.8
+cf5                                   0.740767
+t5dn                                       1.8
+t5_nd_mid                          3.26566e-08
+t5da                                 7.395e-05
+cd5                                    0.73989
+t6b                                        1.8
+cf6                                   0.740767
+t6dn                                       1.8
+t6_nd_mid                          3.26566e-08
+t6da                                 7.395e-05
+cd6                                    0.73989
+t7b                                7.39499e-05
+crng                               0.000100982
+ff_g1                                  1.79995
+ff_m                                   1.79984
+ff_mb                                      1.8
+ff_mn_mid                               1.4524
+ff_m2                              0.000147767
+ff_s                               7.42119e-05
+ff_sn_mid                            0.0200552
+ff_q                               7.41258e-05
+out_b1                                     1.8
+vt7#branch                                   0
+vt6#branch                                   0
+vt5#branch                                   0
+vt4#branch                                   0
+vt3#branch                                   0
+vt2#branch                                   0
+vt1#branch                                   0
+vt0#branch                                   0
+ven#branch                                   0
+vvss#branch                        6.00427e-07
+vvdd#branch                       -6.00428e-07
+
+
+No. of Data Rows : 93853
+klt_expr_begin voh
+voh = 1.8434808722e+00
+klt_expr_end
+klt_expr_begin vol
+vol = -1.714705911e-02
+klt_expr_end
+ASCII raw file "$CORNER_DIR/crossings_0.raw"
+ASCII raw file "$CORNER_DIR/crossings_1.raw"
+ASCII raw file "$CORNER_DIR/crossings_2.raw"
+ngspice-47 done
