@@ -192,13 +192,6 @@ def redact_home(text: str) -> str:
     return text.replace(home + "/", "$HOME/").replace(json.dumps(home)[1:-1], "$HOME")
 
 
-def retain_report(report_path: Path, target: Path, *, staging_dir: Path | None = None) -> bool:
-    """Copy the report into the bundle from disk, redacted as
-    :func:`retain_bytes` keeps the bytes a record read; returns whether
-    anything was replaced. The raw report stays in place."""
-    return retain_bytes(report_path.read_bytes(), target, staging_dir=staging_dir)
-
-
 def retain_bytes(raw: bytes, target: Path, *, staging_dir: Path | None = None) -> bool:
     """Keep the report ``raw``, the bytes it was read as, in ``target`` with
     its home directory redacted (:func:`redact_home`); returns whether
@@ -465,7 +458,8 @@ def check(
     composed_selection = (
         None if selection is None else [name for name in names if JOINT[name].composed]
     )
-    report = read_report(report_path).body
+    captured = read_report(report_path)
+    report = captured.body
     banner = engine_banner(report)
     pins = toolchain_mod.load_pins()
     drifts = toolchain_mod.check(pdk.version, banner, sys.version.split()[0], pins)
@@ -509,7 +503,7 @@ def check(
     record_id, bundle = reserve_record_id(repo_root, tb.experiment_dir, when, git)
     try:
         (bundle / LIBRARY_COPY).write_text(compose_library(pdk))
-        redacted = retain_report(report_path, bundle / REPORT_COPY)
+        redacted = retain_bytes(captured.raw, bundle / REPORT_COPY)
         copied = copy_artifacts(report, bundle)
         env = environment(pdk, banner or "unknown", repo_root, git, tc_summary)
         env["pdk"].pop("path", None)

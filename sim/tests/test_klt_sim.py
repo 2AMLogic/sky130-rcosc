@@ -32,6 +32,7 @@ from tests.pdkfixture import (
     staged_digests,
     synthetic_readings,
 )
+from tests.readonce import replaced_after_first_read
 
 SIM = Path(pdk.__file__).resolve().parent.parent
 REPO_ROOT = SIM.parent
@@ -741,13 +742,13 @@ class CheckTests(PdkTestCase):
         )
         report.write_text(text)
         target = self.tmp / "retained.json"
-        self.assertTrue(cornerprobe.retain_report(report, target))
+        self.assertTrue(cornerprobe.retain_bytes(report.read_bytes(), target))
         self.assertIn('"ngspice_binary": "$HOME/.local/bin/ngspice"', target.read_text())
         self.assertNotIn(str(home), target.read_text())
         self.assertEqual(json.loads(target.read_text())["corner_count"], 45)
         clean = self.tmp / "clean.json"
         clean.write_text(json.dumps(klt_report(synthetic_readings())))
-        self.assertFalse(cornerprobe.retain_report(clean, self.tmp / "retained-clean.json"))
+        self.assertFalse(cornerprobe.retain_bytes(clean.read_bytes(), self.tmp / "retained-clean.json"))
         self.assertEqual((self.tmp / "retained-clean.json").read_text(), clean.read_text())
 
     def test_a_local_selection_record_says_its_report_was_redacted(self):
@@ -1255,6 +1256,26 @@ class CliTests(PdkTestCase):
         rc, stdout, stderr = self.run_cli("probe-check", str(self.experiment), str(report))
         self.assertEqual((rc, stderr), (0, ""))
         self.assertIn("PASS: record", stdout)
+
+    def test_probe_check_archives_the_report_it_judged(self):
+        p = self.variant_pdk()
+        body = klt_report(synthetic_readings(), staged_digests(p, jc.bench_library_text(p)))
+        body["environment"]["ngspice_binary"] = str(Path.home() / ".local/bin/ngspice")
+        report = self.tmp / "report.json"
+        report.write_text(json.dumps(body))
+        replacement = json.dumps({"status": "error", "corner_count": 0, "corners": []})
+        with replaced_after_first_read(report, replacement):
+            rc, stdout, stderr = self.run_cli("probe-check", str(self.experiment), str(report))
+        self.assertEqual((rc, stderr), (0, ""))
+        self.assertIn("PASS: record", stdout)
+        self.assertEqual(report.read_text(), replacement)
+        [record_path] = (self.experiment / "records").glob("*.json")
+        record = json.loads(record_path.read_text())
+        self.assertEqual((record["status"], record["report_redacted"]), ("pass", True))
+        [archived] = self.experiment.glob(f"*/{record['record_id']}/{cornerprobe.REPORT_COPY}")
+        archive = json.loads(archived.read_text())
+        self.assertEqual(len(archive["corners"]), 45)
+        self.assertEqual(archive["environment"]["ngspice_binary"], "$HOME/.local/bin/ngspice")
 
 
 class CommittedConfigurationTests(unittest.TestCase):

@@ -690,7 +690,7 @@ class Member:
     file changes after the read. The request is kept in its portable form,
     its own staging directory (the directory it was staged in) as
     ``$REQUEST_DIR``, the form a retained request keeps
-    (:func:`cornerprobe.retain_report`); a request already in that form, or
+    (:func:`cornerprobe.retain_bytes`); a request already in that form, or
     naming nothing in its directory, is unchanged, so a member staged
     elsewhere (or committed earlier) compares equal. A member read for its
     request alone (``report`` is ``None``) can join a union but not a
