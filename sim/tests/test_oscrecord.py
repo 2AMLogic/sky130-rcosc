@@ -1412,8 +1412,11 @@ class ConvergenceTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, expected):
                     self.retained_fast_passive(Path(tmp), worker(change), batch=True)
         with tempfile.TemporaryDirectory() as tmp:
-            _, rec = self.retained_fast_passive(Path(tmp), lambda setting, body: None, batch=True)
+            with patch.object(klt_sim, "unit_jobs", wraps=klt_sim.unit_jobs) as lookup:
+                _, rec = self.retained_fast_passive(Path(tmp), lambda setting, body: None, batch=True)
             self.assertEqual(rec["convergence"]["pairs"][0]["solver_verdict"], "pass")
+            self.assertEqual(lookup.call_count, 2)
+            self.assertIsNot(lookup.call_args_list[0].args[0], lookup.call_args_list[1].args[0])
 
     def test_committed_truncated_fast_passive_report_does_not_supply_pair_frequencies(self):
         bundle = Path(__file__).resolve().parents[1] / "oscillator-convergence/runs/20261226-204950-22ae8a"

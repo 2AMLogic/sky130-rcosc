@@ -638,17 +638,22 @@ def worker_identity(corner_id: str, job: Mapping) -> tuple:
     return identity
 
 
-def execution_identities(report: Mapping, pin: int | None, *, verified: bool = False) -> set[tuple]:
+def execution_identities(
+    report: Mapping, pin: int | None, *, verified: bool = False,
+) -> tuple[set[tuple], list[tuple[str, Mapping]] | None]:
     """Check any requested thread count against the workers that supplied passing units.
 
+    Return the identities and the passing units' fleet jobs (``None`` for a local run).
     ``verified`` also refuses a local run that does not identify its simulator
     build and thread count, which a fleet worker must do in any case
     (:func:`worker_identity`): two unknown settings are not a matching pair.
     """
     env = report["environment"]
     if env["backend"]["resolved"] == "batch":
-        identities = {worker_identity(*pair) for pair in unit_jobs(report)}
+        jobs = unit_jobs(report)
+        identities = {worker_identity(*pair) for pair in jobs}
     else:
+        jobs = None
         build = env.get("engine_build") or {}
         threads = env.get("threads_per_worker")
         if verified and not (env.get("engine_version") and build.get("binary_sha256")
@@ -658,7 +663,7 @@ def execution_identities(report: Mapping, pin: int | None, *, verified: bool = F
     if pin is not None and (type(pin) is not int or pin < 1 or any(
             type(count) is not int or count != pin for _, _, count in identities)):
         raise ValueError(f"executed threads_per_worker differs from the requested pin {pin}")
-    return identities
+    return identities, jobs
 
 
 def verify_supply_rows(request: Mapping, report: Mapping, *, name: str) -> None:
