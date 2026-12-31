@@ -10,6 +10,13 @@ Entries are grouped by date, newest first. Each entry references the merged PR o
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #86**: perf(sim): resolve fleet job ownership once per report
+- **PR #85**: fix(sim): archive the report probe-check judged
+- **Issue #83** (closed): Resolve fleet job ownership once per simulation report
+- **Issue #81** (closed): Remove the second report read from probe-check
+
 ### 2026-12-30
 
 - **PR #82**: sim: complete the held-code drift study of the timing resistor (#74)
