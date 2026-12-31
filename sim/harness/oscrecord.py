@@ -450,11 +450,9 @@ def verify_execution(report: Mapping, request: Mapping, *, verified: bool = Fals
 
     # In a batch report the client's init is only a placeholder. Read the
     # observed init of each job that supplied a passing unit.
-    batch = env["backend"]["resolved"] == "batch"
-    identities = klt_sim.execution_identities(report, request["options"].get("threads_per_worker"),
-                                              verified=verified)
-    if batch:
-        jobs = klt_sim.unit_jobs(report)
+    identities, jobs = klt_sim.execution_identities(
+        report, request["options"].get("threads_per_worker"), verified=verified)
+    if jobs is not None:
         inits = [(job.get("worker_environment") or {}).get("ngspice_init") or {} for _, job in jobs]
         # The fleet can also supply the worker's own model digests. Require
         # those to agree with the report before comparing the two runs.
