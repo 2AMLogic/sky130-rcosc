@@ -242,24 +242,26 @@ class RampProbe:
 
 def probe_from_waves(time: Sequence[float], cap: Sequence[float], source_current: Sequence[float],
                      drive: Sequence[float], rail: float, vdd: float,
-                     grid: Sequence[float] = PROBE_GRID) -> RampProbe:
+                     grid: Sequence[float] = PROBE_GRID, *, ramps=None) -> RampProbe:
     """A :class:`RampProbe` from the up and down ramps of the probe bench. The
     source takes ``I(V) - C(V) dV/dt``, so the two sweeps give both.
     ``drive`` is ``v(drv)``, which must stay at ``rail`` (0 or ``vdd``)
-    throughout the ramps."""
-    start, stop = PROBE_UP[0], PROBE_DOWN[1]
+    throughout the ramps. The L diagnostic also measures a faster PWL pair
+    with its own (start time, end time, start V, end V) for each sweep."""
+    up_ramp, down_ramp = ramps if ramps is not None else (PROBE_UP, PROBE_DOWN)
+    start, stop = up_ramp[0], down_ramp[1]
     during = [interpolate(time, drive, start), interpolate(time, drive, stop),
               *(v for t, v in zip(time, drive) if start < t < stop)]
     worst = max(during, key=lambda v: abs(v - rail))
     if abs(worst - rail) > DRIVE_TOLERANCE * vdd:
         raise PhaseError(f"v(drv) reaches {worst:.3f} V during the probe ramps; the forced state "
                          f"is {rail:.3f} V")
-    up_slope, down_slope = ((v1 - v0) / (t1 - t0) for t0, t1, v0, v1 in (PROBE_UP, PROBE_DOWN))
+    up_slope, down_slope = ((v1 - v0) / (t1 - t0) for t0, t1, v0, v1 in (up_ramp, down_ramp))
     span = up_slope - down_slope
     current, capacitance = [], []
     for volts in grid:
         sample = []
-        for t0, t1, v0, v1 in (PROBE_UP, PROBE_DOWN):
+        for t0, t1, v0, v1 in (up_ramp, down_ramp):
             t = t0 + (t1 - t0) * (volts - v0) / (v1 - v0)
             if abs(interpolate(time, cap, t) - volts) > 0.01:
                 raise PhaseError(f"v(cap) does not follow the probe ramp at {volts} V")

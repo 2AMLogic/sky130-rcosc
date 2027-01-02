@@ -120,17 +120,19 @@ trim range cannot clip ([CLAUDE.md](CLAUDE.md)).
 Beside that chain, two spec checks are outstanding, and one study is
 measured with its improvement still unconfirmed:
 
-- **Comparator delay share and core phase times (#30, #55, #75).** The
-  current record is
-  [20261229-180849-e79ab7](sim/comparator-delay/records/20261229-180849-e79ab7.md),
-  schematic level and nominal only, on Section 7.1's window at the oscillator
-  benches' two solver settings, status `fail`: `d` is 18.0 %, within the
-  estimate, and the solver check holds (+0.003 %), but the ramp-law residual
-  (-0.075 % / -0.074 %) misses the 0.05 % bound, so the point's R6 evidence is
-  incomplete. Integrating the same probe instead of using one `R` and `C`
-  would give -0.033 %; whether Section 6.3 step 3 allows or asks for that, and
-  the cause of the low ramp's remaining -12 ps, have no issue yet. The other
-  corners wait on a passing nominal point.
+- **Comparator delay share and core phase times (#30, #55, #75, #90).** The
+  nominal schematic [phase-time record](sim/comparator-delay/records/20261229-180849-e79ab7.md)
+  still fails the 0.05 % timing check on Section 7.1's window. The solver
+  check holds (+0.003 %) and `d` is 18.0 %, but the graded ramp-law residual
+  is -0.075 % / -0.074 %, leaving the point's R6 evidence incomplete.
+  The [low-ramp diagnostic](sim/comparator-delay/records/20270102-165119-ea97ef.md)
+  traces the integral's roughly -12 ps L error mainly to the selected
+  trim branches. After the first 0.5 ns their contribution changes from
+  -12.65 / -12.68 ps at 40 mV/ns to -0.47 / -0.50 ps at 60 mV/ns.
+  The comparator terms also change with probe rate. Integrating the
+  original probe gives a total residual of -0.034 % / -0.033 %. Whether
+  Section 6.3 step 3 allows that integral remains open. The other corners
+  wait on a passing nominal point.
 - **The timing resistor's temperature coefficient (#74, study measured).**
   Every PDK resistor's modelled drift is on record
   ([survey](sim/resistor-tc/records/20261229-231859-9e7e594.md), with its
