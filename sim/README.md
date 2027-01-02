@@ -1435,6 +1435,77 @@ units 462 s `default`, 1817 s `refined`, 21 s each probe state), status `fail`:
 convergence holds), `d` 17.98 %, ramp-law residual -0.075 % / -0.074 % against
 0.05 %. Since the nominal point does not pass, no other corner was run.
 
+### Low-ramp diagnostic
+
+Issue #90 investigates the offset-zero L integral error of the #75 record.
+Repeat it from `sim/` at `tt_25c_1.80v`, code 125, with the pinned PDK,
+ngspice 47 and a `klt sim` supporting `chgtol` and `--portable-paths`.
+
+```sh
+python3 -m harness.low_ramp stage comparator-delay/_klt/low --backend local
+# Run each printed klt sim command, one unit at a time, then
+python3 -m harness.low_ramp record comparator-delay/_klt/low
+```
+
+Each request contains one nominal unit. For fleet runs use `--backend batch`
+when staging. The printed batch commands include `--wait-for-capacity 600`.
+Use a fresh output directory for each repeat. The record retains the requests
+and reports and identifies each waveform by hash.
+
+[`harness/low_ramp.py`](harness/low_ramp.py) inserts zero-volt ammeters into
+the staged copies of [phases.spice](comparator-delay/testbench/phases.spice)
+and [ramp.spice](comparator-delay-rc/testbench/ramp.spice). `V_high` and
+`V_low` sense the two comparator inputs at CAP, `V_on` the selected fine
+branches (bits 0 and 2–6), `V_off` all other trim branches, `V_fixed` the
+fixed MIM and `V_drive` the timing resistor. Positive current enters CAP.
+The summed currents must match `i(Vcap)` on the forced deck and zero on the
+running deck within 1 pA at every sample.
+
+- `default` and `refined` run the two full phase transients. Each complete
+  cycle supplies its own start (DRV falling through 0.9 V) and trip
+  (CAP falling through REFN) on the same Section 7.1 window as #75.
+- `original` forces just the low drive state with the original ±40 mV/ns
+  sweeps. First increase the midpoint count from 64 to 4096 on the same
+  50 mV probe grid, then sample the same waveforms at 1 mV spacing.
+- `tight` repeats that probe with refined tolerances and 25 ps maximum step
+  instead of 50 ps. `fast` changes only the forced slope to ±60 mV/ns,
+  close to the mean L slew. It retains the 5 ns turnaround hold. The
+  rate comparison includes the effect of the changed sweep history.
+- `held` steps CAP from 1.30 down to 0.55 V by 50 mV, allowing 1 ns per
+  transition and 19 ns per hold. Average `V_on` and `V_off` currents over
+  the last 5 ns of each hold. For a leakage sensitivity check, subtract
+  their interpolated sum from the `tight` current and repeat the integral
+  at the mean endpoints. This control stays outside the attribution sum.
+- For each rate, measure the first 0.5 ns separately. Subtract 0.5 ns
+  from the integral between the two sampled voltages (512 midpoints).
+  As a separate control, compare the DRV crossing with the highest
+  sampled CAP voltage within ±0.5 ns of it. Changing the start changes
+  the error by the signed integral from the original voltage to that
+  maximum plus `t_DRV - t_peak` (original minus alternative). This is a
+  sampled peak, with no sub-step enclosure.
+
+For each branch j, apply the existing up/down separation to its sensed
+current. The model current is `I_j(V) - C_j(V) dV/dt`. These are effective
+coefficients of the paired sweeps. The intercept can include history as
+well as leakage. With `I` from the total Vcap current and `i_j` measured in
+the running oscillator, the signed contribution from 0.5 ns to trip is
+
+```text
+integral ((i_j - I_j(V)) dt + C_j(V) dV) / I(V)
+```
+
+Interpolate V and current linearly between simulator samples, clipping at
+each interval end. Integrate at midpoints no more than 1 mV apart.
+Since the running currents sum to zero, the terms sum to the integral
+prediction minus elapsed time up to numerical error. This measures how much
+each branch departs from its forced response, including any kickback or
+charge transfer. It cannot separate mechanisms within a branch. The
+individual numbers depend on the probe rate. The record shows two sums
+for each solver. One keeps 40 mV/ns throughout. The other includes the
+40 minus 60 mV/ns integral difference and uses 60 mV/ns for the edge and
+branch comparisons. The unexplained remainder includes any change between
+#75 and the instrumented rerun. None of these diagnostics enters the grade.
+
 ## Hermetic tests (`tests/`)
 
 `sim/tests/` runs without ngspice, a PDK or the network:
