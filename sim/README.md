@@ -1437,8 +1437,23 @@ convergence holds), `d` 17.98 %, ramp-law residual -0.075 % / -0.074 % against
 
 ### Low-ramp diagnostic
 
-Issue #90 investigates the offset-zero L integral error of the #75 record.
-Repeat it from `sim/` at `tt_25c_1.80v`, code 125, with the pinned PDK,
+The [#90 record](comparator-delay/records/20270102-165119-ea97ef.md)
+is diagnostic and supersedes nothing. It accounts for the #75 offset-zero
+L integral error of −12.084 / −11.908 ps (`default` / `refined`). At the
+original 40 mV/ns, the selected trim branches contribute −12.65 / −12.68 ps
+after the first 0.5 ns. The discrepancy is concentrated 4–8 ns after the
+drive falls. The first 0.5 ns contributes +0.81 / +1.09 ps overall, and
+omitting the measured held trim current moves the prediction by just
+−0.006 ps. The 40 mV/ns sums leave −0.0066 / −0.0004 ps unexplained.
+
+The forced ramp misses the selected bank's rate-dependent current.
+At 60 mV/ns, near the running ramp's mean 59 mV/ns, the bank term shrinks
+to −0.47 / −0.50 ps. The prediction lengthens by only 5.74 ps because the
+comparator input terms shift the other way. This sensitivity matters if
+the integral is considered for Section 6.3. The graded `R*C*ln` law and its
+0.05 % limit are unchanged.
+
+Repeat the diagnostic from `sim/` at `tt_25c_1.80v`, code 125, with the pinned PDK,
 ngspice 47 and a `klt sim` supporting `chgtol` and `--portable-paths`.
 
 ```sh

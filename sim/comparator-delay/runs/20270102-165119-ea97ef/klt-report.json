@@ -1,0 +1,265 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Dec 26 16:39:28 UTC 2026\n******",
+      "binary_sha256": "ac0358a190b4e7349223b0d49eb2e090a5a832275146ff7fa679e878e9ad39eb",
+      "probe": "ok",
+      "reason": null,
+      "binary_kind": "launcher",
+      "launcher_target": "ngspice",
+      "launcher_target_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c"
+    },
+    "ngspice_init": {
+      "source": "request",
+      "lines": [
+        "set num_threads=1",
+        "set numdgt=10",
+        "* measurements sha256=99b59aa07bd938615d687a886692b6f8004ea46e4781145df1e47b4009a0b88d"
+      ],
+      "sha256": "sha256:4cec05930401137c6bcd39153074f88871c7d6dd2427326bb45264bfb1c2c422"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "da8a3931243c5acc00bb81ac67c34ac49bad43f0acc5a9c860792f0f6f2e1867",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "da8a3931243c5acc00bb81ac67c34ac49bad43f0acc5a9c860792f0f6f2e1867"
+      }
+    ],
+    "threads_per_worker": 1,
+    "max_workers": 1,
+    "ngspice_options": {
+      "reltol": 0.0001,
+      "vntol": 1e-07,
+      "chgtol": 1e-17
+    },
+    "request_identity": "sha256:e61e6fa95a899d279d846aca9cc217931f843e37fac6a2a82c4314c1f0c08e49",
+    "netlist_identity": "sha256:c56e25ea8801c731352c5bd69456b5262b7ba2585aae6455d1108200581bebae",
+    "corner_section_libs": [
+      {
+        "name": "sky130.lib.spice",
+        "path": null,
+        "scope": "external",
+        "sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      }
+    ],
+    "portable_artifacts": {
+      "substitutions": [
+        {
+          "token": "$CORNER_DIR",
+          "stands_for": "per-corner artifact directory"
+        },
+        {
+          "token": "$SECTION_LIB_DIR_0",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$REQUEST_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$ARTIFACTS_DIR",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        },
+        {
+          "token": "$HOME",
+          "stands_for": {
+            "path": null,
+            "scope": "external"
+          }
+        }
+      ]
+    },
+    "device_multiplier": {
+      "findings": [],
+      "note": "13 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XC_f1 (sky130_fd_pr__cap_mim_m3_1), XC_d1 (sky130_fd_pr__cap_mim_m3_1), XC_f2 (sky130_fd_pr__cap_mim_m3_1), XC_d2 (sky130_fd_pr__cap_mim_m3_1), XC_f3 (sky130_fd_pr__cap_mim_m3_1), +8 more. Their vendor-mult/m= pair was not cross-checked."
+    },
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local",
+      "source": "flag",
+      "requested": "local"
+    },
+    "timeout_preflight_warning": "options.timeout_s (3500s) looks implausible for a tran analysis with ~4.2e+05 timepoints (0.05n step, 21.015u window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 8.41e+03s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 1,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vcap_max\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C\",\"vcap_max\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.16.dev178+g905b310660ed.dirty",
+    "klt_git_commit": "905b310660ed8e85cf07bee4770e1343df8d49de",
+    "klt_reinstall_spec": null,
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:36Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:da8a3931243c5acc00bb81ac67c34ac49bad43f0acc5a9c860792f0f6f2e1867",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "vcap_max",
+      "unit": null,
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.2650754125,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.2650754125
+      },
+      "max": {
+        "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+        "value": 1.2650754125
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/vt0=1.800_vt1=0.000_vt2=1.800_vt3=1.800_vt4=1.800_vt5=1.800_vt6=1.800_vt7=0.000_vvdd=1.800V/25C",
+      "process": "tt",
+      "supply_v": {
+        "vvdd": 1.8,
+        "vt0": 1.8,
+        "vt1": 0.0,
+        "vt2": 1.8,
+        "vt3": 1.8,
+        "vt4": 1.8,
+        "vt5": 1.8,
+        "vt6": 1.8,
+        "vt7": 0.0
+      },
+      "temperature_c": 25.0,
+      "analysis_args": "0.05n 21.015u 0 0.2n",
+      "status": "pass",
+      "runtime_s": 479.477,
+      "peak_rss_bytes": 440733696,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vcap_max",
+          "value": 1.2650754125,
+          "unit": null,
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "fail_on_diagnostic": [],
+      "artifacts": {
+        "log": "tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/ngspice.log",
+        "raw": "tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/waveform.raw",
+        "waveform": "tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/waveform.raw.json",
+        "deck": "tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/corner.cir",
+        "raw_bytes": 181192308,
+        "values": "tt_vt01p800_vt10p000_vt21p800_vt31p800_vt41p800_vt51p800_vt61p800_vt70p000_vvdd1p800V_25C/values.json"
+      },
+      "log_sha256": "ae06c6669884ed21d1f263401651e118d4aad23617369cd8b7a399d4ca707eb1",
+      "waveform_vectors": [
+        "v(cap)",
+        "v(refp)",
+        "v(refn)",
+        "v(cmph)",
+        "v(cmpl)",
+        "v(rn)",
+        "v(sn)",
+        "v(drv)",
+        "v(clk_out)",
+        "v(en)",
+        "i(v_high)",
+        "i(v_low)",
+        "i(v_on)",
+        "i(v_off)",
+        "i(v_fixed)",
+        "i(v_drive)"
+      ],
+      "monte_carlo": null,
+      "process_sections": [
+        "tt"
+      ],
+      "process_section_lib_sha256": [
+        "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+      ]
+    }
+  ],
+  "outdir": {
+    "path": null,
+    "scope": "external"
+  }
+}
